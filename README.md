@@ -251,6 +251,51 @@ Run inside `TrueSeeBE/` or `TrueSeeFE/`:
 The same checks run in GitHub Actions on every push to `main` and on pull requests
 ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
+### Local verification checklist
+
+Before opening a pull request, run the checks for each project you changed. From the
+repository root, the following commands provide a repeatable verification sequence:
+
+```powershell
+# Backend
+cd TrueSeeBE
+npm ci
+npm run typecheck
+npm run lint
+npm run format:check
+npm test
+
+# Run integration tests only when the local PostgreSQL test database is available.
+npm run test:integration
+
+# Mobile (return to the repository root first)
+cd ..\TrueSeeFE
+npm ci
+npm run typecheck
+npm run lint
+npm run format:check
+npm test
+```
+
+If a command fails, resolve the reported issue and rerun that command before treating
+the change as verified. The test counts in the table above describe the recorded
+project baseline; actual results can change as the test suite evolves.
+
+## Troubleshooting
+
+| Symptom | Checks and suggested action |
+| --- | --- |
+| Backend health endpoint reports the database is unavailable | Confirm Docker reports the PostgreSQL service as healthy with `docker compose ps`; then check `DATABASE_URL` in `TrueSeeBE/.env` and review backend logs. |
+| PostgreSQL port `5432` is already occupied | Follow the alternate-port instructions in **Start the database** and keep the port consistent in both database URLs. |
+| Android emulator cannot reach the local API | Use `http://10.0.2.2:3000/api/v1` from the Android emulator. A physical device should use the development computer's LAN IP and the same Wi-Fi network. |
+| Mobile app still uses an old API URL after editing `.env` | Stop and restart the Expo bundler so `EXPO_PUBLIC_*` variables are reloaded. |
+| Environment configuration is missing | Compare the local `.env` files with their corresponding `.env.example` files. Never copy real secrets into issue reports or commit `.env` files. |
+| CI fails but local checks pass | Open the failing GitHub Actions job and inspect its first failing step; confirm the Node/JDK versions and environment variables match the workflow requirements. |
+
+For configuration changes, update the relevant `.env.example` file with safe placeholder
+values and document the variable's purpose. Do not commit credentials, signing keys,
+service-account files, production database URLs, or personal access tokens.
+
 ## 6. Automated Android Release (Fastlane CI/CD) & Cloud Deployment
 
 <p align="center">
@@ -295,6 +340,18 @@ git push origin milestone-4
 | **Nguyen Le Quoc Anh** | `23IT005` | **50%** — Mobile, Backend, Realtime/LiveKit Calls, Push Notifications, Deepfake ML & Render Cloud |
 
 ## Contributing
+
+Contributions should keep the backend and mobile application independently verifiable
+and preserve the repository's security and architecture conventions.
+
+1. Create a focused branch from the latest `main` (for example, `docs/improve-setup-guide`).
+2. Keep each change scoped to one concern and avoid committing generated build output,
+   local databases, `.env` files, credentials, or signing material.
+3. Run the relevant quality checks from **Quality checks** and include the actual results
+   in the pull request description. If a check cannot be run, state that explicitly.
+4. Update documentation and `.env.example` files when a change affects setup or configuration.
+5. Open a pull request against `main`, describe the motivation and user-visible impact,
+   and include screenshots for material UI changes.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`,
 `test:`, `docs:`, `chore:`, `ci:`). Never force-push `main`.
