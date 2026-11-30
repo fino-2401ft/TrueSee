@@ -144,3 +144,139 @@ Evaluated with the exported `truesee_b0.onnx` (**EfficientNet-B0 "B0-mix"**, FP3
 > Model training and desktop inference scripts are in [`models/README.md`](./models/README.md); they are not needed to run the mobile app because the exported model ships in `TrueSeeFE/assets/models/`.
 
 ---
+
+## Prerequisites
+
+| Tool | Minimum version |
+| --- | --- |
+| Node.js | 22.13 (and below 23) |
+| npm | 10 |
+| Git | any recent version |
+| Docker Desktop / Docker Engine with Compose v2 | any recent version |
+| JDK | 17 |
+| Android SDK (`ANDROID_HOME` set) | platform tools + an emulator image, or a physical phone |
+| Android device or emulator | **Android 8.0 (API 26)** or newer |
+
+iOS is configured for Expo builds but is not verified in the current release cycle.
+
+## 1. Clone and configure
+
+```powershell
+git clone https://github.com/fino-2401ft/TrueSee.git
+cd TrueSee
+Copy-Item .env.example .env
+Copy-Item TrueSeeBE/.env.example TrueSeeBE/.env
+Copy-Item TrueSeeFE/.env.example TrueSeeFE/.env
+```
+
+(bash: use `cp` instead of `Copy-Item`.) Every variable is described in its `.env.example`.
+`.env` files are git-ignored and must never be committed.
+
+## 2. Start the database
+
+```powershell
+docker compose up -d
+docker compose ps        # wait until the db service is "healthy"
+```
+
+This starts PostgreSQL 18 with a development database (`truesee`) and a test database
+(`truesee_test`, created on first start).
+
+**Port 5432 already in use?** Set another port in the root `.env` (`POSTGRES_PORT=5434`), use the
+same port in `TrueSeeBE/.env` (`DATABASE_URL=…:5434/truesee` and `TEST_DATABASE_URL=…:5434/truesee_test`),
+then run `docker compose up -d` again.
+
+## 3. Run the backend
+
+```powershell
+cd TrueSeeBE
+npm ci
+npm run prisma:migrate     # applies migrations; safe to run repeatedly
+npm run prisma:seed        # optional: base demo users, posts & chats (password Demo1234)
+npm run prisma:seed:demo   # optional: idempotent 26-user / 48-post hybrid recommendation dataset
+npm run start:dev
+```
+
+Check it: `curl.exe -i http://localhost:3000/api/v1/health` → `200 {"status":"ok","database":"up"}`.
+API docs (development only): <http://localhost:3000/api/docs>.
+
+Demo accounts after seeding (password `Demo1234`):
+- **Hybrid Demo:** `newbie@truesee.demo` (`cold_start`), `dev_fan@truesee.demo` (warm AI/Mobile hybrid), `maya@truesee.demo` (creator + 2-hop mutuals).
+- **Base Chat Demo:** `kenji@truesee.demo`, `elena@truesee.demo`, `alex@truesee.demo`, and others in `TrueSeeBE/prisma/seed.ts`.
+
+To seed a remote **Render PostgreSQL** database safely without saving secrets in files:
+
+```powershell
+$env:DATABASE_URL="postgresql://...render.com/..."
+npm --prefix "TrueSeeBE" run prisma:seed:demo
+Remove-Item Env:DATABASE_URL
+```
+
+Optional features:
+- **Cloudinary avatar & media uploads:** set all three `CLOUDINARY_*` variables in `TrueSeeBE/.env`.
+- **Voice/video calls (LiveKit Cloud):** set the three `LIVEKIT_*` variables in `TrueSeeBE/.env` (walkthrough: [`specs/007-voice-video-calls/quickstart.md`](./specs/007-voice-video-calls/quickstart.md)).
+- **Android push notifications (FCM):** place `google-services.json` in `TrueSeeFE/` and set `FIREBASE_SERVICE_ACCOUNT` in `TrueSeeBE/.env` (both are git-ignored).
+
+## 4. Run the mobile app (Android)
+
+Set the backend address in `TrueSeeFE/.env`:
+
+| Running on | `EXPO_PUBLIC_API_BASE_URL` |
+| --- | --- |
+| Live Render Cloud API | `https://truesee.onrender.com/api/v1` |
+| Android emulator | `http://10.0.2.2:3000/api/v1` |
+| Physical phone on same Wi-Fi | `http://<your-computer-LAN-IP>:3000/api/v1` |
+
+```powershell
+cd TrueSeeFE
+npm ci
+npm run android          # builds and installs the development build
+```
+
+`npm ci` applies the native patches in `TrueSeeFE/patches/` automatically. After changing `.env`,
+restart the bundler (`npm start`) so updated `EXPO_PUBLIC_*` values are inlined.
+
+## 5. Quality checks
+
+Run inside `TrueSeeBE/` or `TrueSeeFE/`:
+
+| Command | Purpose | Verified Status |
+| --- | --- | :---: |
+| `npm run typecheck` | TypeScript strict type check | PASS |
+| `npm run lint` | ESLint, zero warnings allowed (`--max-warnings=0`) | PASS |
+| `npm run format:check` / `npm run format` | Check / apply Prettier formatting | PASS |
+| `npm test` | Unit & component tests (`TrueSeeFE`: `28/28` suites, `223` tests · `TrueSeeBE`: `11/11` suites, `96` tests) | **319 / 319 PASS** |
+| `npm run test:integration` | Backend API + PostgreSQL 18 integration tests (`17/17` suites, `46` tests, incl. `recommendations.spec.ts`) | **46 / 46 PASS** |
+
+The same checks run in GitHub Actions on every push to `main` and on pull requests
+([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
+
+### Local verification checklist
+
+Before opening a pull request, run the checks for each project you changed. From the
+repository root, the following commands provide a repeatable verification sequence:
+
+```powershell
+# Backend
+cd TrueSeeBE
+npm ci
+npm run typecheck
+npm run lint
+npm run format:check
+npm test
+
+# Run integration tests only when the local PostgreSQL test database is available.
+npm run test:integration
+
+# Mobile (return to the repository root first)
+cd ..\TrueSeeFE
+npm ci
+npm run typecheck
+npm run lint
+npm run format:check
+npm test
+```
+
+If a command fails, resolve the reported issue and rerun that command before treating
+the change as verified. The test counts in the table above describe the recorded
+project baseline; actual results can change as the test suite evolves.
