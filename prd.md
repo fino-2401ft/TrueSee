@@ -948,3 +948,780 @@ Dữ liệu tách theo tài khoản đăng nhập.
 - `syncError` nullable
 
 #### sync_queue
+
+Dùng chung cho bài viết và tin nhắn.
+
+- `id`
+- `userId`
+- `operationType`: ví dụ `CREATE_POST`, `UPDATE_POST`, `DELETE_POST`, `SEND_MESSAGE`
+- `entityId`
+- `payload`
+- `status`
+- `attemptCount`
+- `nextRetryAt`
+- `lastError` nullable
+- `createdAt`
+- `updatedAt`
+
+Có index và khóa ngoại phù hợp. Không lưu file media lớn trong SQLite. Chỉ lưu đường dẫn và metadata.
+
+------------------------------------------------------------------------
+
+## 9. Thiết kế Offline Sync Engine
+
+Một Sync Engine xử lý hàng đợi của bài viết và tin nhắn. Quy tắc retry, backoff, phân loại lỗi và cô lập tài khoản là chung.
+
+### 9.1. Luồng gửi tin nhắn text
+
+```text
+User taps Send
+      |
+      v
+Generate clientMessageId (UUID)
+      |
+      v
+Insert message into SQLite
+status = queued
+      |
+      v
+Render message immediately
+      |
+      v
+Is network/API reachable?
+   /          \
+ No            Yes
+ |              |
+Keep queued     Set sending
+ |              |
+Wait for        POST message to backend
+connectivity    with clientMessageId
+                |
+                v
+        Server checks idempotency
+           /           \
+      Existing       New
+         |             |
+ Return same       Save in PostgreSQL
+ message               |
+           \           /
+                v
+       Return server message
+                |
+                v
+ Update SQLite: sent + serverMessageId
+```
+
+Tin trong nhóm đi cùng luồng này. Server kiểm tra thêm người gửi còn là thành viên.
+
+### 9.2. Luồng đăng bài
+
+```text
+User taps Post
+      |
+      v
+Reject video if duration is missing or > 30s
+      |
+      v
+Generate clientPostId (UUID)
+      |
+      v
+Store visibility
+PUBLIC by default, or FOLLOWERS if chosen
+      |
+      v
+Insert post and local media into SQLite
+status = queued
+visibility included
+      |
+      v
+Show post on own feed immediately
+      |
+      v
+Is network/API reachable?
+   /          \
+ No            Yes
+ |              |
+Keep queued     Upload local media to Cloudinary
+ |              then POST clientPostId + visibility
+ |              |
+Wait for        v
+connectivity    Server checks (authorId, clientPostId)
+                /           \
+           Existing       New
+              |             |
+          Return same    Save post
+          post              |
+                \           /
+                     v
+            Return server post
+                     |
+                     v
+      Update SQLite: sent + serverPostId
+```
+
+Ảnh và video chưa upload thì giữ file local. Thiếu file thì `failed`. Payload đồng bộ gồm `clientPostId` và `visibility` đã lưu local.
+
+### 9.3. Luồng reconnect
+
+Khi app khởi động, app trở lại foreground, hoặc mạng được khôi phục:
+
+1. Kiểm tra session.
+2. Mở SQLite và lấy queue của user hiện tại.
+3. Kiểm tra connectivity. Có thể gọi một request nhẹ để biết API sống.
+4. Lấy thao tác pending theo thứ tự tạo.
+5. Gửi từng thao tác, hoặc theo batch với concurrency giới hạn.
+6. Mỗi thao tác dùng đúng idempotency key đã lưu: `clientPostId` hoặc `clientMessageId`.
+7. Cập nhật trạng thái local theo kết quả.
+8. Sau khi đẩy queue, kéo bài và tin mới từ server bằng cursor.
+9. Upsert dữ liệu được phép xem vào SQLite.
+10. Gỡ khỏi cache những bài server không còn cho xem.
+11. Việc lỗi tạm thời tiếp tục retry theo exponential backoff.
+
+Trong một hội thoại, tin nhắn không được gửi đảo thứ tự. Bài viết của cùng một tác giả cũng giữ thứ tự tạo.
+
+### 9.4. Phân loại lỗi
+
+- **Lỗi tạm thời:** timeout, mất mạng, HTTP 5xx, rate limit có retry-after. Được retry.
+- **Lỗi vĩnh viễn:** payload không hợp lệ, video quá 30 giây, không còn quyền, file không hợp lệ, không còn là thành viên. Chuyển `failed` và hiện lý do.
+- **Unauthorized:** thử refresh session nếu có. Thất bại thì yêu cầu đăng nhập lại. Queue vẫn gắn đúng user, không gửi bằng tài khoản khác.
+- **Trùng:** server trả bản ghi đã có theo idempotency key. Client đánh dấu `sent`, không tạo bản ghi mới.
+
+### 9.5. Thứ tự và trùng lặp
+
+- Bài trên feed và tin trong một hội thoại có thứ tự ổn định.
+- Thời điểm soạn ở client và thời điểm server nhận là hai giá trị khác nhau. UI chọn một quy tắc và dùng thống nhất.
+- Không dùng timestamp làm khóa định danh.
+- Socket và REST phải upsert cùng một tin qua `clientMessageId`, không tạo hai dòng.
+- Nếu event realtime tới trước response REST, ghép bằng `clientMessageId`.
+- Bài viết không cần phát realtime trong phase 8. Kéo feed và upsert bằng `clientPostId` là đủ.
+
+------------------------------------------------------------------------
+
+## 10. API và realtime contract sơ bộ
+
+Tên endpoint là gợi ý. Với mỗi phase, viết contract của các endpoint phase đó trước hoặc cùng lúc với code. Không cần hoàn thiện contract của phase chưa làm.
+
+### 10.1. REST endpoints
+
+#### Auth (Phase 2)
+
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/refresh` nếu dùng refresh token
+- `POST /api/v1/auth/logout`
+- `GET /api/v1/auth/me`
+
+#### Users và hồ sơ (Phase 3)
+
+- `GET /api/v1/users/:id`
+- `PATCH /api/v1/users/me` chỉ cập nhật thông tin hồ sơ; không cập nhật visibility bài viết
+
+`GET /users/:id` luôn trả username, tên, avatar và bio cho người đã đăng nhập. Không trả trường privacy cấp tài khoản. Danh sách bài của hồ sơ phải lọc từng bài theo `Post.visibility` và quan hệ follow hiện tại.
+
+#### Follow (Phase 4)
+
+- `POST /api/v1/users/:id/follow`
+- `DELETE /api/v1/users/:id/follow`
+- `GET /api/v1/users/:id/followers?cursor=`
+- `GET /api/v1/users/:id/following?cursor=`
+
+Theo dõi chính mình trả lỗi. Theo dõi lần hai trả trạng thái đã theo dõi, không tạo thêm dòng.
+
+#### Posts (Phase 5–8)
+
+- `GET /api/v1/posts` feed đã lọc quyền
+- `POST /api/v1/posts` nhận `clientPostId` và `visibility` (mặc định `PUBLIC`)
+- `GET /api/v1/posts/:id` trả 403 hoặc 404 nếu không được xem
+- `PATCH /api/v1/posts/:id` sửa nội dung và `visibility` của chính bài viết
+- `DELETE /api/v1/posts/:id`
+- `GET /api/v1/users/:id/posts?cursor=` cùng quy tắc lọc quyền
+- `POST /api/v1/posts/sync` cho batch bài pending, nếu chọn đồng bộ theo lô
+
+Bài không được xem thì không trả nội dung và không trả URL media.
+
+#### Tương tác và tìm kiếm (Phase 9)
+
+- `POST /api/v1/posts/:id/likes`
+- `DELETE /api/v1/posts/:id/likes`
+- `GET /api/v1/posts/:id/comments`
+- `POST /api/v1/posts/:id/comments`
+- `PATCH /api/v1/comments/:id`
+- `DELETE /api/v1/comments/:id`
+- `GET /api/v1/users/search?q=`
+
+#### Uploads (Phase 6 trở đi)
+
+- `POST /api/v1/uploads/signature` hoặc endpoint cấp thông tin upload an toàn.
+- Client upload thẳng Cloudinary bằng tham số đã ký.
+- `POST /api/v1/uploads/complete` nếu backend cần xác nhận metadata.
+- Server từ chối video có `duration` lớn hơn 30 hoặc thiếu `duration`. Mã lỗi ổn định, ví dụ `VIDEO_DURATION_EXCEEDED`.
+
+#### Conversations và messages (Phase 10 và 12)
+
+- `GET /api/v1/conversations`
+- `POST /api/v1/conversations/direct`
+- `POST /api/v1/conversations/group` với tên và danh sách thành viên; tổng số thành viên đang active lúc tạo phải ít nhất 3, tính cả người tạo
+- `PATCH /api/v1/conversations/:id` đổi tên nhóm
+- `POST /api/v1/conversations/:id/members`
+- `DELETE /api/v1/conversations/:id/members/:userId`
+- `POST /api/v1/conversations/:id/leave`
+- `POST /api/v1/conversations/:id/transfer-owner`
+- `GET /api/v1/conversations/:id/messages?cursor=`
+- `POST /api/v1/conversations/:id/messages`
+- `POST /api/v1/messages/sync` nếu đồng bộ theo lô
+- `GET /api/v1/messages/sync?cursor=`
+
+#### Calls (Phase 14)
+
+- `POST /api/v1/calls`
+- `POST /api/v1/calls/:id/join-token`
+- `POST /api/v1/calls/:id/end`
+
+#### Notifications (Phase 13)
+
+- `POST /api/v1/devices/push-tokens`
+- `DELETE /api/v1/devices/push-tokens/:id`
+
+Phase 15 được phép có endpoint model Large để nhận clip tối đa 10 giây, nhưng chỉ được gọi khi người dùng chọn Large và đồng ý rõ ràng. Mặc định là On-device (Small).
+
+### 10.2. Socket.IO events
+
+Dùng từ phase chat.
+
+Client gửi:
+
+- `conversation:join`
+- `conversation:leave`
+- `message:send` nếu chọn gửi qua socket. Vẫn phải lưu DB và chống trùng
+- `message:read` chỉ nếu phase sau làm read receipt
+- `typing:start` và `typing:stop` chỉ nếu phase sau làm typing
+
+Server gửi:
+
+- `message:new`
+- `message:sent`
+- `message:failed`
+- `conversation:updated`
+- `user:presence` chỉ nếu phase sau làm presence
+- `call:incoming` và `call:status` chỉ từ phase 14
+
+Socket.IO không phải nơi lưu bền. PostgreSQL là nguồn chính. REST sync khôi phục dữ liệu sau mất kết nối.
+
+------------------------------------------------------------------------
+
+## 11. UX/UI yêu cầu
+
+Chỉ làm màn hình của phase đang triển khai.
+
+### 11.1. Màn hình theo phase
+
+Phase 2:
+
+1. Splash và khởi tạo app.
+2. Đăng ký.
+3. Đăng nhập.
+
+Phase 3:
+
+4. Hồ sơ của tôi, gồm xem và sửa thông tin cá nhân.
+5. Cài đặt tài khoản, gồm đăng xuất.
+
+Phase 4 và 9:
+
+6. Hồ sơ người khác, gồm nút theo dõi, số follower và following.
+7. Danh sách follower và following.
+8. Tìm người dùng.
+
+Phase 5–8:
+
+9. Home và feed.
+10. Tạo và sửa bài, gồm chọn `visibility` là `PUBLIC` hoặc `FOLLOWERS`.
+11. Chi tiết bài.
+
+Phase 9 thêm like và comment trên chi tiết bài.
+
+Phase 10–12:
+
+12. Danh sách hội thoại.
+13. Chi tiết chat 1-1.
+14. Xem trước media.
+15. Tạo nhóm.
+16. Thông tin nhóm và thành viên.
+17. Chi tiết chat nhóm.
+
+Phase 13: phần cài đặt thông báo nếu có công tắc.
+
+Phase 14:
+
+18. Cuộc gọi đến.
+19. Cuộc gọi thoại.
+20. Cuộc gọi video.
+
+Phase 15: một màn chọn clip và xem kết quả phân tích. Không đưa màn này vào navigation ở các phase trước.
+
+Không có route web.
+
+### 11.2. Trạng thái giao diện bắt buộc
+
+- Loading.
+- Empty.
+- Error.
+- Offline.
+- Uploading.
+- Pending sync, cho cả bài viết và tin nhắn.
+- Failed kèm retry.
+- Không có quyền xem bài.
+- Permission denied cho thư viện ảnh, camera hoặc microphone khi phase đó cần quyền.
+
+### 11.3. Bài viết và chat khi offline
+
+- Có dấu hiệu offline, không chặn cả màn hình.
+- Bài hoặc tin vừa gửi hiện ngay.
+- Mục đang chờ có trạng thái "Đang chờ gửi".
+- Gửi xong thì "Đã gửi".
+- Lỗi thì "Chưa gửi" và có nút thử lại.
+- Không xóa nội dung người dùng vừa soạn khi lỗi.
+- Có mạng thì tự đồng bộ, không đòi người dùng bấm thêm.
+- Có thể hiện số mục đang chờ gửi.
+- Bài `FOLLOWERS` của người mình chưa theo dõi không được hiển thị nội dung; hồ sơ vẫn hiện username, tên, avatar và bio, kèm nút theo dõi. Một hồ sơ có thể có cả bài `PUBLIC` và `FOLLOWERS`.
+- Video quá 30 giây bị báo trước khi lưu offline.
+
+------------------------------------------------------------------------
+
+## 12. Bảo mật và quyền riêng tư cho media
+
+- App không chứa Cloudinary API secret.
+- Backend cấp chữ ký upload có hạn và giới hạn thư mục hoặc resource type.
+- Backend xác minh quyền tạo bài hoặc tin trước khi nhận metadata media.
+- Kiểm tra MIME, dung lượng và thời lượng. Không chỉ nhìn đuôi file.
+- Video bài viết và video chat: `duration <= 30`. Thiếu thời lượng thì từ chối.
+- Feed và danh sách chat dùng thumbnail. Tải bản đủ khi người dùng mở.
+- Xóa media không được xóa asset còn được chỗ khác tham chiếu.
+- Không ghi URL có token truy cập vào log.
+- URL media của bài không được trả cho người không có quyền xem.
+- Không mã hóa đầu cuối. Bảo vệ bằng HTTPS, kiểm tra quyền và token lưu ở nơi an toàn của hệ điều hành.
+
+------------------------------------------------------------------------
+
+## 13. Tiêu chí thoát theo phase
+
+Một phase chỉ xong khi các mục của phase đó đạt và người dùng xác nhận. Không dùng một checklist chung gồm cả cuộc gọi và deepfake.
+
+### Phase 1 --- Nền tảng
+
+- [ ] Đã đọc repository và không ghi đè phần đang có nếu chưa cần.
+- [ ] App mobile và backend chạy được ở local.
+- [ ] Prisma migration chạy được.
+- [ ] Có `.env.example`, không commit `.env`.
+- [ ] Có hướng dẫn chạy local.
+
+### Phase 2 --- Xác thực
+
+- [ ] Đăng ký, đăng nhập, đăng xuất thành công trên app.
+- [ ] API riêng tư từ chối khi chưa đăng nhập.
+- [ ] Password không lưu plain text.
+- [ ] Token không nằm trong SQLite dạng không mã hóa.
+
+### Phase 3 --- Hồ sơ
+
+- [ ] Xem và sửa hồ sơ của mình.
+- [ ] Người khác vẫn thấy username, tên, avatar và bio.
+- [ ] Không có trường privacy cấp tài khoản trong model User.
+
+### Phase 4 --- Theo dõi
+
+- [ ] Theo dõi có hiệu lực ngay, không có bước duyệt.
+- [ ] Bỏ theo dõi được.
+- [ ] Không theo dõi chính mình và không tạo follow trùng.
+- [ ] Thấy số lượng và danh sách follower, following.
+
+### Phase 5 --- Bài text và feed
+
+- [ ] Tạo, sửa, xóa bài text của mình.
+- [ ] Feed phân trang.
+- [ ] Feed và chi tiết bài tôn trọng quyền `PUBLIC` và `FOLLOWERS`.
+- [ ] Người không được xem không nhận nội dung bài từ API.
+
+### Phase 6 --- Ảnh bài viết
+
+- [ ] Đăng được ảnh lên Cloudinary và hiện trên feed.
+- [ ] App không chứa secret Cloudinary.
+- [ ] File không được ghi vào PostgreSQL.
+
+### Phase 7 --- Video bài viết
+
+- [ ] Đăng được video có thời lượng từ 30 giây trở xuống.
+- [ ] Video dài hơn 30 giây hoặc không đọc được thời lượng bị từ chối ở client và server.
+
+### Phase 8 --- Đăng bài offline
+
+- [ ] Tạo bài offline, thấy ngay trên feed của mình.
+- [ ] Force-close rồi mở lại vẫn còn bài pending.
+- [ ] Có mạng thì tự đồng bộ.
+- [ ] Retry không tạo bài trùng.
+- [ ] Đổi tài khoản không thấy bài pending của nhau.
+- [ ] Media pending còn đến khi upload thành công hoặc người dùng xử lý lỗi.
+- [ ] Bài tạo offline giữ đúng `visibility` sau khi mở lại app và sau khi đồng bộ.
+
+### Phase 9 --- Tương tác và tìm kiếm
+
+- [ ] Like và unlike không tạo dữ liệu trùng.
+- [ ] Comment hiện đúng và chỉ chủ comment sửa hoặc xóa comment của mình.
+- [ ] Không like hoặc comment bài không có quyền xem.
+- [ ] Tìm được người dùng theo username hoặc tên.
+
+### Phase 10 --- Chat 1-1 online
+
+- [ ] Tạo hoặc mở hội thoại 1-1.
+- [ ] Gửi và nhận text realtime.
+- [ ] Gửi và nhận ảnh.
+- [ ] Gửi và nhận video không quá 30 giây. Video dài hơn bị từ chối.
+- [ ] Lịch sử nằm trên server và có phân trang.
+- [ ] Có trạng thái sending, sent và failed.
+
+### Phase 11 --- Chat 1-1 offline
+
+- [ ] Gửi text offline và thấy ngay.
+- [ ] Force-close rồi mở lại vẫn còn tin pending.
+- [ ] Có mạng thì tự đồng bộ.
+- [ ] Retry không tạo tin trùng.
+- [ ] Tin đến trong lúc offline được tải bù sau reconnect.
+- [ ] Dữ liệu nhiều tài khoản không trộn.
+- [ ] Media pending được giữ đến khi upload thành công hoặc người dùng xử lý lỗi.
+
+Phase 14 chưa được bắt đầu khi phase 11 chưa được xác nhận.
+
+### Phase 12 --- Chat nhóm
+
+- [ ] Tạo nhóm với ít nhất 3 thành viên đang active, tính cả người tạo.
+- [ ] Chủ nhóm thêm, xóa thành viên và đổi tên.
+- [ ] Thành viên rời nhóm được.
+- [ ] Người ngoài nhóm không đọc và không gửi tin.
+- [ ] Gửi text, ảnh và video tối đa 30 giây.
+- [ ] Tin nhóm gửi offline tự đồng bộ và không bị trùng khi retry.
+- [ ] Không có gọi nhóm.
+
+### Phase 13 --- Thông báo
+
+- [ ] Có push cho tin nhắn mới, gồm nhóm.
+- [ ] Không đẩy thông báo cho người gửi.
+- [ ] Bấm thông báo mở đúng hội thoại.
+- [ ] Có thông báo like hoặc comment.
+- [ ] Token được đăng ký và thu hồi.
+
+### Phase 14 --- Gọi 1-1
+
+- [ ] Gọi thoại và gọi video 1-1 khi online, trên thiết bị thật nếu môi trường cho phép.
+- [ ] Có xử lý quyền camera và microphone.
+- [ ] Có xử lý mất mạng và kết thúc cuộc gọi.
+- [ ] Không lưu file cuộc gọi.
+- [ ] Không giới hạn cuộc gọi ở 30 giây.
+
+### Phase 15 --- Deepfake hybrid (Small on-device + Large server, người dùng chọn)
+
+- [ ] Chỉ chạy khi phase này được xác nhận bắt đầu.
+- [ ] Clip dài hơn 10 giây bị từ chối.
+- [ ] Có hai model: On-device (Small) và Server (Large); người dùng chọn được.
+- [ ] Mặc định là On-device (Small); Small chạy được khi mất mạng.
+- [ ] Server (Large) chỉ chạy khi online, người dùng chọn Large, và đồng ý upload rõ ràng.
+- [ ] Không upload clip nếu người dùng từ chối; offline thì Large không khả dụng.
+- [ ] Kết quả kèm model đã chạy; không trở thành nhãn của một tài khoản.
+- [ ] Các phase trước không còn sót UI hoặc API giả của tính năng này.
+
+### Phase 16 --- Hardening
+
+- [ ] Có unit test cho sync bài viết, sync tin nhắn và idempotency.
+- [ ] Có tài liệu API của các phase đã làm.
+- [ ] Không commit secrets.
+- [ ] Có hướng dẫn chạy và bản build mobile kiểm thử được.
+
+------------------------------------------------------------------------
+
+## 14. Kế hoạch triển khai
+
+Mỗi phase là một lượt làm việc. Hết phase thì dừng, nêu file đã đổi, cách chạy, test đã chạy và kết quả. Chờ xác nhận rồi mới làm phase sau. Không gộp nhiều phase vào một lượt để "xong MVP".
+
+### Phase 1 --- Nền tảng local
+
+- Đọc repository.
+- Xác định Expo hay React Native CLI, package, script, lint, test và quy ước.
+- Không tạo lại project nếu cấu trúc đã có.
+- Tạo `ARCHITECTURE.md`, `.env.example` và hướng dẫn chạy nếu chưa có.
+- Dựng NestJS, PostgreSQL, Prisma và app mobile nếu chưa có.
+
+**Xong khi:** app và backend chạy local, migration chạy được.
+
+### Phase 2 --- Đăng ký, đăng nhập, đăng xuất
+
+- Register, login, logout, me.
+- Vòng đời token và nơi lưu an toàn.
+- Validation và mã lỗi ổn định.
+
+**Xong khi:** đăng nhập trên app và gọi được API được bảo vệ.
+
+### Phase 3 --- Hồ sơ
+
+- Đọc và sửa hồ sơ.
+- Không thêm trường privacy cấp tài khoản vào User.
+
+**Xong khi:** hồ sơ cá nhân đọc/sửa được và các trường username, tên, avatar, bio hiển thị đúng.
+
+### Phase 4 --- Theo dõi
+
+- Bảng follow.
+- Theo dõi, bỏ theo dõi, danh sách và số lượng.
+- Chặn tự theo dõi và bản ghi trùng.
+
+**Xong khi:** quan hệ follow một chiều có hiệu lực ngay.
+
+### Phase 5 --- Bài viết text và feed
+
+- Tạo, sửa, xóa bài text.
+- `clientPostId`.
+- Chọn visibility cho từng bài (`PUBLIC` mặc định hoặc `FOLLOWERS`).
+- Feed cursor, chỉ trả bài được phép xem.
+
+**Xong khi:** hai tài khoản kiểm tra được bài `PUBLIC` và `FOLLOWERS`, bao gồm trường hợp cùng một tác giả có hai loại bài.
+
+### Phase 6 --- Ảnh bài viết
+
+- Signed upload Cloudinary.
+- Metadata ảnh.
+- Hiện ảnh trên feed và chi tiết bài.
+
+**Xong khi:** ảnh đăng được và người không có quyền không nhận URL.
+
+### Phase 7 --- Video bài viết tối đa 30 giây
+
+- Đọc thời lượng ở client.
+- Server từ chối video trên 30 giây hoặc thiếu thời lượng.
+- Hiện video hợp lệ trên feed.
+
+**Xong khi:** video 30 giây đăng được, video dài hơn bị chặn ở cả hai đầu.
+
+### Phase 8 --- Đăng bài offline
+
+- Bảng local của bài và media, gồm `visibility`.
+- Đưa `CREATE_POST`, sửa nội dung, sửa `visibility` và xóa vào `sync_queue`.
+- Retry, backoff, idempotency.
+- Giữ file local đến khi upload xong.
+- Test mất mạng, kill app, mạng chập chờn và retry.
+
+**Xong khi:** toàn bộ acceptance criteria của FR-SOC-09 đạt.
+
+### Phase 9 --- Thích, bình luận, tìm người dùng
+
+- Like idempotent.
+- Comment có phân trang.
+- Tìm người dùng.
+- Mọi thao tác đều kiểm tra quyền xem bài.
+
+**Xong khi:** tương tác và tìm kiếm hoạt động với cả hai mức visibility của bài viết.
+
+### Phase 10 --- Chat 1-1 online
+
+- Hội thoại direct.
+- Text qua REST và Socket.IO.
+- Lịch sử và phân trang.
+- Ảnh và video chat tối đa 30 giây.
+- Reconnect và resync cơ bản khi đang online trở lại.
+
+**Xong khi:** hai tài khoản nhắn text và media online ổn định.
+
+### Phase 11 --- Chat 1-1 offline
+
+- Chat đọc từ SQLite trước.
+- Hàng đợi tin, retry, idempotency.
+- Tải bù tin sau reconnect.
+- Hàng đợi media.
+- Test mất mạng, kill app, mạng chập chờn và đổi tài khoản.
+
+**Xong khi:** toàn bộ acceptance criteria của FR-CHAT-05 đạt. Đây là cổng trước khi làm cuộc gọi.
+
+### Phase 12 --- Chat nhóm
+
+- Tạo nhóm tối thiểu 3 người.
+- Thêm, xóa, rời nhóm, chuyển chủ nhóm, đổi tên.
+- Text, ảnh, video tối đa 30 giây.
+- Offline sync dùng cùng Sync Engine với chat 1-1.
+
+**Xong khi:** tiêu chí phase 12 ở mục 13 đạt. Không làm gọi nhóm.
+
+### Phase 13 --- Push notification
+
+- Đăng ký token FCM.
+- Thông báo tin 1-1 và tin nhóm.
+- Thông báo like và comment.
+- Điều hướng vào đúng hội thoại.
+
+**Xong khi:** thông báo tới thiết bị và mở đúng màn hình.
+
+### Phase 14 --- Gọi thoại và video 1-1
+
+Chỉ bắt đầu sau khi người dùng xác nhận phase 11 đã xong.
+
+- LiveKit cho gọi thoại và gọi video.
+- API token cuộc gọi.
+- Signaling cuộc gọi đến.
+- Trạng thái lỗi, quyền thiết bị, mất mạng và kết thúc.
+- Kiểm tra trên thiết bị thật nếu có điều kiện.
+
+**Xong khi:** cuộc gọi 1-1 hoạt động. Thời lượng cuộc gọi không bị giới hạn 30 giây.
+
+### Phase 15 --- Deepfake hybrid (Small on-device + Large server, người dùng chọn)
+
+Chỉ bắt đầu khi được yêu cầu riêng, sau các phase nền tảng.
+
+- Chọn clip trên máy; từ chối clip dài hơn 10 giây.
+- UI chọn model: On-device (Small) hoặc Server (Large); mặc định Small.
+- Small chạy trên máy (kể cả khi mất mạng). Large chỉ khi có mạng + người dùng chọn + consent upload.
+- Không upload khi offline với Large, hoặc khi người dùng từ chối consent.
+- Hiện kết quả cho clip kèm model đã chạy; không gắn vào tài khoản.
+- Server không lưu clip lâu dài; xóa file tạm sau khi xử lý theo chính sách retention được chốt ở đầu phase 15.
+
+**Xong khi:** tiêu chí phase 15 ở mục 13 đạt.
+
+### Phase 16 --- Hardening
+
+- Rà soát quyền xem bài và quyền thành viên nhóm.
+- Test sync và idempotency.
+- Hiệu năng danh sách dài.
+- Logging không lộ bí mật.
+- Pipeline build mobile.
+- Tài liệu chạy dự án.
+
+**Xong khi:** có bản build kiểm thử và tài liệu triển khai local.
+
+------------------------------------------------------------------------
+
+## 15. Hướng dẫn dành cho Cursor Agent
+
+1. Đọc hết PRD trước khi sửa code.
+2. Chỉ triển khai một phase. Không làm trước endpoint, bảng, màn hình hoặc dependency của phase sau.
+3. Không triển khai deepfake, LiveKit, FCM hoặc chat nhóm khi phase hiện tại chưa tới đó.
+4. Không làm ứng dụng web.
+5. Không làm mã hóa đầu cuối.
+6. Trước khi code một phase, đọc repository và báo cáo công nghệ, cấu trúc, phần đã có, phần còn thiếu so với phase đó, và xung đột với PRD. Chưa sửa file trong bước báo cáo này nếu người dùng chưa bảo triển khai.
+7. Không xóa hoặc viết lại code đang có nếu chưa chứng minh cần thiết.
+8. Dùng TypeScript strict. Tránh `any` nếu không có lý do.
+9. Không để business logic trong React component hoặc NestJS controller.
+10. Không hardcode API URL, secret, Cloudinary credential hoặc LiveKit secret.
+11. Tạo `.env.example`. Không commit `.env`.
+12. Đổi database thì có Prisma migration.
+13. Endpoint của phase đang làm phải có validation, auth, kiểm tra quyền và mã lỗi ổn định.
+14. Viết test cho logic của phase đang làm. Với phase 8 và 11, test tối thiểu gồm idempotency, queue còn sau khi tái khởi động, retry, resync và cô lập tài khoản.
+15. NetInfo báo online chưa đủ để coi server sống. Phải xử lý timeout và lỗi request.
+16. Không dùng Socket.IO thay cho database hoặc API đồng bộ.
+17. Không lưu file lớn trong SQLite. Chỉ lưu metadata và đường dẫn.
+18. Không xóa bài hoặc tin pending, và không xóa file local, trước khi server xác nhận.
+19. Mọi API đọc bài phải lọc theo `Post.visibility` và quan hệ follow hiện tại. Không lọc mỗi ở UI.
+20. Video tải lên trên 30 giây phải bị từ chối ở client và server.
+21. Hết phase, báo cáo file đã tạo hoặc sửa, cách chạy, test đã chạy và kết quả. Sau đó dừng và chờ xác nhận.
+22. Nếu yêu cầu mới mâu thuẫn với phase hiện tại, hỏi trước khi mở rộng phạm vi.
+
+### Prompt khởi đầu cho Cursor Agent
+
+```text
+Read PRD.md completely before making changes.
+
+Implement only the next uncompleted phase. Do not implement later phases
+in the same change. In particular, do not start group chat, push
+notifications, LiveKit calls, or on-device deepfake detection early.
+
+There is no web client and no end-to-end encryption.
+
+Before editing, inspect the repository and report:
+1. Current structure and technologies.
+2. Which phases are already done.
+3. The single next phase and its exit criteria.
+4. Conflicts with this PRD.
+
+Product rules that apply as soon as their phase starts:
+- Follow is instant and one-way. No follow requests.
+- Each post has visibility PUBLIC (default) or FOLLOWERS.
+- PUBLIC posts are visible to any signed-in user.
+- FOLLOWERS posts are visible only to the author and current followers.
+- Visibility is stored on Post, not User.
+- Username, display name, avatar, and bio stay visible.
+- Posts and direct messages created offline stay in SQLite and sync
+  automatically, using clientPostId or clientMessageId idempotency.
+- Uploaded videos are rejected when duration is missing or greater
+  than 30 seconds. Live calls are not capped at 30 seconds.
+- Voice and video calls start only after offline 1-1 chat has passed
+  its exit criteria and the user confirms.
+- Deepfake detection is a final phase. Try on-device inference first for
+  clips up to 10 seconds. Server fallback requires explicit user consent
+  and must not label a user account.
+
+Wait for approval before implementing the next phase.
+```
+
+------------------------------------------------------------------------
+
+## 16. Rủi ro và phương án giảm thiểu
+
+| Rủi ro | Tác động | Giảm thiểu |
+| --- | --- | --- |
+| Mất mạng lúc gửi bài hoặc tin | Trùng hoặc mất dữ liệu | SQLite queue và idempotency key |
+| App bị tắt khi đang sync | Trạng thái lệch | Ghi queue và trạng thái trước khi gửi |
+| Socket rơi | Mất event | REST resync bằng cursor |
+| Upload media lỗi | Bài hoặc tin media dở | Giữ file local và retry |
+| Đổi tài khoản trên một máy | Lộ dữ liệu local | Tách SQLite theo user |
+| Đổi visibility bài viết | Máy khác còn cache bài cũ | Server là nguồn đúng; lần sync sau xóa bài không còn quyền xem |
+| Follow không cần duyệt | Bài `FOLLOWERS` trở nên xem được ngay sau một lần bấm theo dõi | Đúng với quyết định sản phẩm. UI nói rõ theo dõi xong sẽ xem được bài |
+| Secret Cloudinary lộ | Người khác upload hoặc xóa asset | Signed upload, secret chỉ ở backend |
+| Làm quá nhiều phase một lúc | Trễ và khó kiểm thử | Dừng sau mỗi phase, chờ xác nhận |
+| Làm cuộc gọi trước khi chat offline ổn định | Lệch ưu tiên | Phase 14 khóa bởi tiêu chí phase 11 |
+| Video 30 giây bị vượt | Sai phạm vi media | Chặn ở client và server |
+| Deepfake bị làm sớm hoặc gắn nhãn người dùng | Sai phạm vi và rủi ro sản phẩm | Chỉ phase 15, clip tối đa 10 giây, không nhãn tài khoản |
+| Clip bị upload khi chưa đồng ý | Rủi ro riêng tư | Large chỉ khi user chọn + consent; HTTPS; xóa file tạm theo retention đã chốt |
+
+------------------------------------------------------------------------
+
+## 17. Giả định và câu hỏi đã đóng
+
+Các câu hỏi mở của bản 1.0 được chốt như sau:
+
+1. **Có làm web trong phạm vi hiện tại không?** Không. Chỉ mobile iOS và Android.
+2. **Quan hệ người dùng là gì?** Theo dõi một chiều, có hiệu lực ngay, không duyệt. Không làm kết bạn.
+3. **Ai được xem bài?** Mỗi bài có visibility riêng: `PUBLIC` là mặc định, mọi người đã đăng nhập được xem; `FOLLOWERS` chỉ tác giả và người đang theo dõi tác giả được xem. Tên, avatar và bio vẫn hiện. Một tài khoản có thể có cả hai loại bài.
+4. **Cuộc gọi có làm ngay không?** Không. Làm sau khi chat offline 1-1 đạt tiêu chí thoát và được xác nhận.
+5. **Có chat nhóm không?** Có, là phase riêng sau chat 1-1 offline. Không có gọi nhóm.
+6. **Có mã hóa đầu cuối không?** Không.
+7. **Video dài bao nhiêu?** Video tải lên ở bài viết và chat tối đa 30 giây. Cuộc gọi không bị giới hạn này.
+8. **Deepfake làm đến đâu?** Phase cuối: model nhỏ trên máy (offline) + model lớn trên server (online); người dùng chọn; mặc định Small; Large cần consent; clip tối đa 10 giây. Không làm trong các phase nền tảng.
+
+Giả định còn lại:
+
+- PostgreSQL là database server duy nhất.
+- SQLite là database local trên mobile.
+- Cloudinary lưu ảnh và video tải lên.
+- LiveKit chỉ dùng ở phase gọi 1-1.
+- Người xem bài và người chat đều đã đăng nhập. Không có khách xem công khai qua web.
+- Thành viên mới của nhóm xem được lịch sử tin đang có trên server.
+- Nhóm phải có tối thiểu 3 thành viên đang active khi tạo, tính cả người tạo; nhóm sau đó có thể còn dưới 3 người khi thành viên rời.
+- Like, comment và đổi thành viên nhóm cần mạng trong các phase đã xếp.
+
+Chưa cần chốt trước khi làm các phase đầu:
+
+- Chính sách độ mạnh của mật khẩu, miễn là có một chính sách được cấu hình.
+- Dung lượng file tối đa, miễn là có giới hạn ở backend và vẫn chứa được một video 30 giây hợp lệ.
+- Checkpoint Small/Large cụ thể của phase deepfake và chính sách retention của server. Chốt ở đầu phase 15 theo `docs/deepfake-model-strategy.md`.
+
+------------------------------------------------------------------------
+
+## 18. Quyết định sản phẩm quan trọng
+
+**Làm từng phase và dừng để xác nhận.** Không triển khai toàn bộ lộ trình trong một lượt. Phase sau chưa được tạo "cho đủ".
+
+**Dữ liệu người dùng tạo ra không được mất.** Bài viết và tin nhắn được ghi vào SQLite trước khi coi là đã nhận thao tác gửi. Có mạng thì Sync Engine đẩy lên backend. `clientPostId` và `clientMessageId` giúp retry không tạo bản ghi trùng. Socket.IO chỉ để realtime. PostgreSQL là nơi lưu chính thức.
+
+**Quyền xem bài nằm trên từng bài viết.** `PUBLIC` là mặc định và mọi người đã đăng nhập được xem; `FOLLOWERS` chỉ cho tác giả và người đang theo dõi tác giả xem. Một tài khoản có thể có bài ở cả hai chế độ. Theo dõi không cần duyệt. Chat không dùng quyền này làm điều kiện gửi.
+
+**Cuộc gọi đứng sau chat offline.** Phase gọi chỉ mở khi chat 1-1 offline đã đạt tiêu chí và người dùng xác nhận. Chat nhóm làm trước cuộc gọi, và không gồm gọi nhóm.
+
+**Không có web và không có mã hóa đầu cuối.**
+
+**Video tải lên dài tối đa 30 giây.** Giới hạn này không áp vào cuộc gọi.
+
+**Deepfake là phase cuối.** Hai model pretrained: Small trên thiết bị (mất mạng vẫn chạy) và Large trên server khi có kết nối; người dùng chọn model; mặc định Small; Large chỉ sau consent; clip tối đa 10 giây. Không gắn kết quả vào một tài khoản và không được làm sớm.
