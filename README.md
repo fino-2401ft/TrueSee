@@ -251,32 +251,50 @@ Run inside `TrueSeeBE/` or `TrueSeeFE/`:
 The same checks run in GitHub Actions on every push to `main` and on pull requests
 ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
-### Local verification checklist
+## 6. Automated Android Release (Fastlane CI/CD) & Cloud Deployment
 
-Before opening a pull request, run the checks for each project you changed. From the
-repository root, the following commands provide a repeatable verification sequence:
+<p align="center">
+  <img src="docs/figures/truesee_cicd_fastlane_pipeline.png" width="100%" alt="TrueSee Automated CI/CD, Fastlane Release & Cloud Pipeline" />
+</p>
+
+Pushing a tag matching `milestone-*` or `v*` (or running manually via **Actions → Release Android (Fastlane) → Run workflow**) executes [`.github/workflows/release-android.yml`](./.github/workflows/release-android.yml):
+
+1. Installs dependencies (`npm ci`, applying native patches) and runs the mobile quality gate (`typecheck`, `lint`, `format:check`, `test`).
+2. Sets up Ruby & Fastlane **after** the JS quality gate (so `vendor/bundle/` gems are never linted by ESLint).
+3. Normalizes `EXPO_PUBLIC_API_BASE_URL` (trimming trailing `/` or `/health`), sets `EXPO_PUBLIC_APP_ENV=development` (matching `src/infrastructure/config.ts`), and runs `npx expo prebuild --platform android --no-install` — our inline config plugin inside [`TrueSeeFE/app.config.ts`](./TrueSeeFE/app.config.ts) (`injectReleaseSigning` / `withReleaseSigning`) injects `signingConfigs.release` reading `MYAPP_UPLOAD_*` Gradle properties while local builds fall back to `debug.keystore`.
+4. Decodes the PKCS12 keystore from GitHub Secrets, builds and signs `TrueSee_<tag>_Android.apk` (and optional `.aab`) via [`TrueSeeFE/fastlane/Fastfile`](./TrueSeeFE/fastlane/Fastfile).
+5. Verifies the APK signature with `apksigner verify --verbose`, uploads artifacts, publishes directly to **[GitHub Releases (`milestone-4`)](https://github.com/fino-2401ft/TrueSee/releases/latest)**, and deletes all temporary sensitive files (`if: always()`).
+
+Backend continuous deployment runs on **Render PaaS** (`https://truesee.onrender.com/api/v1/health` → `{"status":"ok","database":"up"}`) with fail-fast Zod startup validation and PostgreSQL 18.
+
+Required **GitHub Repository Secrets** (`Settings → Secrets and variables → Actions`):
+
+| Secret | Required | Purpose |
+| --- | :---: | --- |
+| `ANDROID_KEYSTORE_BASE64` | Yes | Base64-encoded contents of `truesee-release.keystore` |
+| `ANDROID_KEYSTORE_PASSWORD` | Yes | Store password for the release keystore |
+| `ANDROID_KEY_ALIAS` | Yes | Alias inside the release keystore |
+| `ANDROID_KEY_PASSWORD` | Yes | Key password for that alias |
+| `EXPO_PUBLIC_API_BASE_URL` | Recommended | Live backend URL ending in `/api/v1` (e.g. `https://truesee.onrender.com/api/v1`) |
+| `GOOGLE_SERVICES_JSON_BASE64` | Optional | Base64-encoded `google-services.json` for FCM push notifications |
+
+Trigger a new signed release from the terminal:
 
 ```powershell
-# Backend
-cd TrueSeeBE
-npm ci
-npm run typecheck
-npm run lint
-npm run format:check
-npm test
-
-# Run integration tests only when the local PostgreSQL test database is available.
-npm run test:integration
-
-# Mobile (return to the repository root first)
-cd ..\TrueSeeFE
-npm ci
-npm run typecheck
-npm run lint
-npm run format:check
-npm test
+git tag -a milestone-4 -m "Milestone 4 Release"
+git push origin milestone-4
 ```
 
-If a command fails, resolve the reported issue and rerun that command before treating
-the change as verified. The test counts in the table above describe the recorded
-project baseline; actual results can change as the test suite evolves.
+## Team (50% – 50%)
+
+**Vietnam–Korea University of Information and Communication Technology (VKU)** — Faculty of Computer Science
+
+| Member | Student ID | Contribution |
+| --- | :---: | :---: |
+| **Vo Thanh Long** | `23IT147` | **50%** — Mobile, Backend, Offline Sync, Hybrid Recommendations, On-Device Deepfake, CI/CD & Docs |
+| **Nguyen Le Quoc Anh** | `23IT005` | **50%** — Mobile, Backend, Realtime/LiveKit Calls, Push Notifications, Deepfake ML & Render Cloud |
+
+## Contributing
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`,
+`test:`, `docs:`, `chore:`, `ci:`). Never force-push `main`.
