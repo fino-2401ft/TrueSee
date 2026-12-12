@@ -7,6 +7,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { Public } from '../common/public.decorator.js';
 import { HealthService, type HealthStatus } from './health.service.js';
 
 class HealthStatusDto implements HealthStatus {
@@ -18,6 +19,7 @@ class HealthStatusDto implements HealthStatus {
 }
 
 /** Public liveness endpoint (Constitution V v1.0.1): no auth, no writes, no extra data. */
+@Public()
 @ApiTags('health')
 @Controller('health')
 export class HealthController {

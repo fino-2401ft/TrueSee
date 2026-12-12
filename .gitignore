@@ -24,6 +24,16 @@ TrueSeeFE/ios/
 # Local database data (if a bind mount is ever used instead of the named volume)
 docker/postgres/data/
 
+# Local deepfake checkpoints and inference venv (download separately; do not commit)
+models/**/*.pth
+models/**/*.pt
+models/**/*.onnx
+models/**/*.tflite
+models/**/*.h5
+models/.venv/
+models/samples/*
+!models/samples/.gitkeep
+
 # Logs and OS/editor files
 *.log
 npm-debug.log*
