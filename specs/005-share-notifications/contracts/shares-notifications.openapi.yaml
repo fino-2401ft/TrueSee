@@ -1,0 +1,326 @@
+openapi: 3.0.3
+info:
+  title: TrueSee Share & In-App Notifications API
+  version: 1.0.0
+  description: >
+    Idempotent share-to-profile, profile shares listing, post detail with visibility,
+    and private in-app social notifications. All routes require authenticated bearer token.
+    Push/FCM is out of scope.
+servers:
+  - url: /api/v1
+tags:
+  - name: Posts
+  - name: Users
+  - name: Notifications
+paths:
+  /posts/{id}/share:
+    post:
+      tags: [Posts]
+      summary: Share a post to the caller's profile (idempotent)
+      operationId: sharePost
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PostId'
+      responses:
+        '204':
+          description: Share recorded or already present
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Caller cannot view the post
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /posts/{id}:
+    get:
+      tags: [Posts]
+      summary: Get a single post if the caller may view it
+      operationId: getPost
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PostId'
+      responses:
+        '200':
+          description: Post projection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Forbidden by visibility rules
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{id}/shares:
+    get:
+      tags: [Users]
+      summary: List posts shared onto a user's profile
+      operationId: listUserShares
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page of profile shares
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSharePage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: List the caller's in-app notifications
+      operationId: listNotifications
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: unreadOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Notification page including unreadCount
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /notifications/{id}/read:
+    post:
+      tags: [Notifications]
+      summary: Mark one notification as read (idempotent)
+      operationId: markNotificationRead
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '204':
+          description: Marked read
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Mark all of the caller's notifications as read
+      operationId: markAllNotificationsRead
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: All marked read
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    PostId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    NotificationId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+
+  responses:
+    Unauthenticated:
+      description: Missing or invalid session
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+
+    Post:
+      type: object
+      description: Existing post projection (author, text, media, counts)
+      additionalProperties: true
+
+    ProfileShareItem:
+      type: object
+      required: [shareId, sharedAt, sharerId, available]
+      properties:
+        shareId:
+          type: string
+          format: uuid
+        sharedAt:
+          type: string
+          format: date-time
+        sharerId:
+          type: string
+          format: uuid
+        available:
+          type: boolean
+        post:
+          allOf:
+            - $ref: '#/components/schemas/Post'
+          nullable: true
+        unavailableReason:
+          type: string
+          enum: [NOT_FOUND, FORBIDDEN]
+
+    ProfileSharePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileShareItem'
+        nextCursor:
+          type: string
+          nullable: true
+
+    NotificationType:
+      type: string
+      enum: [LIKE, COMMENT, SHARE, FOLLOW]
+
+    NotificationActor:
+      type: object
+      required: [id, isFollowedByMe]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          nullable: true
+        displayName:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
+        isFollowedByMe:
+          type: boolean
+
+    NotificationItem:
+      type: object
+      required: [id, type, createdAt, readAt, actor]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/NotificationType'
+        createdAt:
+          type: string
+          format: date-time
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        actor:
+          $ref: '#/components/schemas/NotificationActor'
+        postId:
+          type: string
+          format: uuid
+          nullable: true
+        commentId:
+          type: string
+          format: uuid
+          nullable: true
+        previewText:
+          type: string
+          nullable: true
+        postThumbnailUrl:
+          type: string
+          nullable: true
+        postTextPreview:
+          type: string
+          nullable: true
+
+    NotificationPage:
+      type: object
+      required: [items, nextCursor, unreadCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationItem'
+        nextCursor:
+          type: string
+          nullable: true
+        unreadCount:
+          type: integer
+          minimum: 0

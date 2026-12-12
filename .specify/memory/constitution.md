@@ -1,31 +1,32 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 1.0.0 → 1.0.1 (PATCH)
-Bump rationale: Narrow clarification of the existing Principle V authentication allowlist,
-approved by the owner on 2026-11-22 during the Roadmap Phase 1 specification. No principle is
-added, removed, or redefined; the security posture for user data is unchanged.
+Version change: 1.1.0 → 1.2.0 (MINOR)
+Bump rationale: Owner-confirmed dual-model deepfake path — Small on-device (offline) + Large
+on server (online) with explicit user model choice; default Small; Large requires consent.
+Approved 2026-12-06.
 
 Modified principles:
-- V. Security by Default: allowlist now includes one liveness endpoint; new bullet constrains
-  what it may return (status and database reachability only; no user data, secrets, connection
-  or version details; no writes).
+- VI. Privacy & Responsible Deepfake Detection: dual pretrained models + user picker;
+  clip max 10 s; consent/retention/verdict rules retained; history stores model/routing id.
 
 Added sections: none
 Removed sections: none
 
 Affected artifacts:
-- specs/001-local-foundation/spec.md: FR-009a and the "Constitution amendment v1.0.1" dependency
-  are now satisfied; no edits required.
-- Templates: none modified (they read the constitution at runtime).
+- docs/deepfake-model-strategy.md: decision record + pretrained shortlist + calibration /
+  fine-tune rules for Phase 15 kickoff.
+- prd.md: already locked to max 10 s; no amend required for this sync.
+- ARCHITECTURE.md: Phase 15 deferral + strategy pointer.
 
-Follow-up TODOs (carried over from v1.0.0, still open):
-- TODO(PRD_SYNC): amend prd.md to match the owner-confirmed deepfake deviations.
+Follow-up TODOs:
 - TODO(SOCIAL_SCOPE): confirm reporting/moderation vs likes/comments scope.
-- TODO(DF_STACK): decide on-device runtime, inference-service language, model, thresholds at
-  Roadmap Phase 15 start.
-- TODO(DEPLOY_TARGET): decide demo hosting target in Roadmap Phase 1 or 16.
-- TODO(CLIENT_LIBS): choose state management and navigation in Roadmap Phase 1 planning.
+- TODO(DF_STACK): at Roadmap Phase 15 start, lock exact EfficientNet-B0 (Small) + Large
+  checkpoints, on-device runtime, inference-service language, and thresholds per
+  docs/deepfake-model-strategy.md.
+- TODO(DEPLOY_TARGET): decide demo hosting target in Roadmap Phase 16.
+- Resolved: TODO(PRD_SYNC) — constitution now matches PRD deepfake clip/routing rules.
+- Resolved: TODO(CLIENT_LIBS) — Zustand + Expo Router recorded in ARCHITECTURE.md.
 -->
 
 # TrueSee Constitution
@@ -149,22 +150,31 @@ payloads MUST NOT contain full private content.
 - Post privacy is per post (`Post.visibility`: `PUBLIC` default, or `FOLLOWERS`), evaluated
 against current follow state at read time. There MUST be no account-level privacy field.
 - Deepfake detection (Roadmap Phase 15 only) MUST obey:
-  - Scope: video only; analyzed clips MUST NOT exceed 30 seconds.
-  - Routing: clips ≤ 10 s MUST run on-device (offline-capable). Clips > 10 s MUST run on the
-  server when connectivity exists. When offline with a clip > 10 s, the app MUST perform a
-  partial on-device analysis and label the result clearly as "partial".
-  - Consent: no clip may leave the device without an explicit, per-upload consent prompt that
-  states which clip is sent and why. Declining MUST NOT upload anything.
+  - Scope: video only; analyzed clips MUST NOT exceed 10 seconds. Clips longer than 10 seconds
+  MUST be rejected before analysis (no silent auto-trim unless the user explicitly selects a
+  ≤ 10 s segment).
+  - Routing: two pretrained detectors — **On-device (Small)** and **Server (Large)**. The user
+  MUST be able to choose which model to run. Default selection is On-device (Small). Small MUST
+  work offline when the local runtime loads. Server (Large) MAY run only when online, the user
+  selects it, and an explicit per-upload consent prompt states which clip is sent and why.
+  Declining MUST NOT upload anything. Offline with Large selected MUST disable Large and keep
+  Small available (or show cannot-analyze if Small cannot load). No automatic upgrade from
+  Small to Large without user selection and consent.
+  - Consent: no clip may leave the device without that per-upload consent prompt.
   - Retention: server-side clips MUST be deleted immediately after analysis completes or fails;
   clips MUST NOT be retained for model training.
-  - Results: shown as a verdict (Real / Fake / Uncertain) plus confidence score, with a visible
-  limitation disclaimer. Results MAY be saved to the requesting user's private, synced
-  history containing only verdict, score, timestamp, duration, routing mode, and a small
-  thumbnail. History MUST be visible only to its owner and deletable by them.
+  - Results: shown as a verdict (Real / Fake / Uncertain) plus confidence score, which model
+  ran (Small / Large), and a visible limitation disclaimer. Results MAY be saved to the
+  requesting user's private, synced history containing only verdict, score, timestamp,
+  duration, routing mode / model id, and a small thumbnail. History MUST be visible only to
+  its owner and deletable by them.
   - Results MUST attach to the analyzed clip/post-view of the requesting user only, MUST NOT be
   published on the post, and MUST NOT label any user account as fake.
   - Model failure or unsupported device MUST produce an explicit error state; fabricated or
   placeholder results are prohibited. No model training occurs in the app.
+  - Model approach: dual pretrained detectors — small on-device, large on server — with user
+  model choice (see `docs/deepfake-model-strategy.md`); do not train from scratch for Phase
+  15; fine-tune only after measured domain gap on curated data.
   - Deepfake analysis MUST NOT run on live call streams.
 - Users MUST be able to delete their own posts, messages they authored where specified, and
 deepfake history; deletion MUST remove associated media safely and retryably.
@@ -272,23 +282,28 @@ offline compose with automatic sync. Calls: 1-1 voice/video only, after Roadmap 
 - UI language: English only.
 - Deepfake (Roadmap Phase 15): users start a check by picking a video from the device gallery or
 by tapping a **DF CHECK** button on a feed post's video. Routing, consent, retention, and
-result rules are defined in Principle VI.
+result rules are defined in Principle VI. Model selection follows
+`docs/deepfake-model-strategy.md` (dual pretrained Small/Large + user choice + calibration;
+no from-scratch training).
 - Out of scope: web client or web admin, end-to-end encryption, group calls, livestream, stories
 or reels, recommendation algorithms, uploaded videos > 30 s, model training in the app,
-labeling accounts as fake, any deepfake work before Roadmap Phase 15.
+labeling accounts as fake, any deepfake work before Roadmap Phase 15, publishing detection
+results on posts, fabricated detection scores.
 
-**PRD deviations (owner-confirmed, supersede** `prd.md` **v1.2 until it is amended)**:
+**PRD alignment (owner-confirmed)**:
 
-| Topic | `prd.md` v1.2 | Governing rule |
-| --- | --- | --- |
-| Deepfake max clip | 10 s, longer rejected | 30 s; ≤ 10 s on-device, > 10 s on server |
-| Server use | Fallback only on device failure | Primary path for clips > 10 s when online |
-| Offline, clip > 10 s | Not analyzed | Partial on-device analysis, labeled partial |
-| Entry point | Device clip only | Device clip or DF CHECK on feed post video |
-| Result storage | Shown locally only | Private synced history with thumbnail |
+| Topic | Governing rule |
+| --- | --- |
+| Deepfake max clip | 10 s; longer rejected |
+| Models | Small on-device (offline) + Large on server (online); user chooses |
+| Default model | On-device (Small) |
+| Server use | Only when user selects Large, device is online, and per-upload consent is given |
+| Offline | Small only; Large unavailable |
+| Entry point | Device clip or DF CHECK on feed post video |
+| Result storage | Private synced history with thumbnail + model/routing id |
 
-Rules preserved from the PRD despite deviations: explicit per-upload consent before any clip
-leaves the device; immediate deletion of server clips; no account labeling.
+Rules preserved: explicit per-upload consent before any clip leaves the device; immediate
+deletion of server clips; no account labeling.
 
 ## Development Workflow & Quality Gates
 
@@ -330,4 +345,4 @@ Tracking, an owner approval, and a removal deadline (a specific Roadmap Phase).
 - **PRD synchronization**: when this constitution and `prd.md` diverge, `prd.md` MUST be amended
 before the affected Roadmap Phase begins.
 
-**Version**: 1.0.1 | **Ratified**: 2026-11-22 | **Last Amended**: 2026-11-22
+**Version**: 1.2.0 | **Ratified**: 2026-11-22 | **Last Amended**: 2026-12-06

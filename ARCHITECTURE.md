@@ -1,7 +1,7 @@
 # TrueSee Architecture
 
-This document describes the structure as of **Roadmap Phase 1 — Local Foundation** and the rules
-later phases must follow. The governing document is the
+This document describes the structure as of **Roadmap Phase 3 — User Profile** and
+the rules later phases must follow. The governing document is the
 [Constitution](./.specify/memory/constitution.md); where they differ, the Constitution wins.
 
 ## Repository layout
@@ -15,22 +15,26 @@ TrueSee/
 ├── docker/postgres/init/       # creates the truesee_test database on first start
 ├── .github/workflows/ci.yml    # backend + mobile quality gate
 ├── TrueSeeBE/                  # NestJS backend
-│   ├── prisma/                 # schema (no models yet) + migrations (baseline only)
+│   ├── prisma/                 # User (+ profile fields), AuthSession, FailedSignInAttempt
 │   ├── src/
 │   │   ├── config/             # Zod-validated environment → AppConfigService
 │   │   ├── logging/            # nestjs-pino setup, central redaction, request IDs
 │   │   ├── database/           # PrismaService, startup connection check
-│   │   ├── common/             # global exception filter, error codes
-│   │   ├── health/             # GET /api/v1/health
+│   │   ├── common/             # exception filter, AppError, Zod pipe, @Public
+│   │   ├── health/             # GET /api/v1/health (@Public)
+│   │   ├── auth/               # register, login, refresh, logout, me + session guard
+│   │   ├── users/              # GET /users/:id, PATCH /users/me (Phase 3)
+│   │   ├── uploads/            # POST /uploads/signature avatar-only (Phase 3)
 │   │   ├── app.module.ts, app.setup.ts, main.ts
 │   │   └── generated/prisma/   # generated client (git-ignored)
 │   └── test/unit, test/integration
 └── TrueSeeFE/                  # Expo app (development build, Android first)
-    ├── App.tsx                 # composition root: wires config → client → use case → screen
+    ├── app/                    # Expo Router routes (composition only)
     ├── src/domain/             # pure types and rules
-    ├── src/application/        # use cases
-    ├── src/infrastructure/     # config, HTTP clients (later: storage, sockets)
-    ├── src/presentation/       # screens and components
+    ├── src/application/        # use cases + Zustand vanilla auth store
+    ├── src/infrastructure/     # config, health, auth/users/uploads APIs, SecureStore
+    ├── src/presentation/       # screens (auth, profile gate, profile, settings, home)
+    ├── src/theme/              # design tokens
     └── __tests__/              # mirrors src/
 ```
 
@@ -53,14 +57,46 @@ produces a `HealthOutcome` (a domain type), `domain/connectionState.ts` maps it 
 
 ## Backend: modules
 
-Phase 1 contains infrastructure modules only: `AppConfigModule`, `LoggingModule`,
-`DatabaseModule`, `HealthModule`, plus a global exception filter. Controllers stay thin; logic
-lives in services.
+Infrastructure: `AppConfigModule`, `LoggingModule`, `DatabaseModule`, `HealthModule`, plus a
+global exception filter. Features: `AuthModule` (Phase 2), `UsersModule` and avatar-only
+`UploadsModule` (Phase 3). Controllers stay thin; logic lives in services. A global
+`AccessTokenGuard` denies by default; only routes marked `@Public()` skip it
+(`GET /health`, `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`).
 
-**Planned** (not present — each arrives in its own Roadmap Phase, one feature module per phase,
-following [`prd.md`](./prd.md)): authentication and users starting in Phase 2, then the
-messaging, media, and deepfake-related modules of later phases. Nothing from Phases 2–16 exists
-in the code today.
+### Auth session model (Phase 2)
+
+- Opaque access and refresh tokens (32 random bytes, base64url). Only SHA-256 hashes are stored.
+- One active session per user: register/login supersedes earlier sessions (`SUPERSEDED`).
+- Refresh rotates both hashes on the same row; replaying an old refresh fails.
+- Logout revokes the session immediately (`LOGOUT`). The mobile app keeps local credentials until
+  the server confirms logout (or reports the session already dead); offline logout is blocked.
+- Cold start: restore from SecureStore → profile gate or Home → confirm with `GET /auth/me`
+  (network failure keeps signed-in UI with an offline note; hard 401 after refresh clears local
+  session).
+
+### Profile (Phase 3)
+
+- `User` adds nullable `username` (unique), `displayName`, `avatarUrl`, `bio`. No account-level
+  privacy field.
+- Incomplete profiles (missing username or displayName) hit a blocking **Profile Complete**
+  screen with Logout; Home/Settings stay gated until both fields are saved.
+- Avatar: gallery pick → `POST /uploads/signature` (`purpose: avatar`) → direct Cloudinary
+  upload → `PATCH /users/me` with allowlisted `secure_url`. Secrets stay server-side
+  (`CLOUDINARY_*`). Post media remains Phase 6+.
+
+**Planned** (each in its own Roadmap Phase per [`prd.md`](./prd.md)): Follows, Posts, then
+messaging, media, and deepfake modules.
+
+### Deepfake (Roadmap Phase 15 only — deferred)
+
+Do **not** add Deepfake modules, inference services, model assets, detection APIs, detection
+routes, or fabricated authenticity UI before Phase 15. When Phase 15 starts, follow
+[`docs/deepfake-model-strategy.md`](./docs/deepfake-model-strategy.md): **dual pretrained
+models** — Small = **EfficientNet-B0** on-device (offline) + Large on server — with an explicit
+user model picker; threshold calibration per model; no training from scratch; fine-tune only
+after a measured domain gap. Clips max 10 s; default Small; Large only when online + user
+selects it + consent. Local research download + desktop inference lives under
+[`models/`](./models/README.md) and is not the Phase 15 app module.
 
 The backend is an ES module project (`"type": "module"`), because NestJS 12 is published as ESM
 only. Relative imports therefore use `.js` extensions, and Jest runs in native ESM mode.
@@ -68,21 +104,36 @@ only. Relative imports therefore use `.js` extensions, and Jest runs in native E
 ## Data: source of truth
 
 - **PostgreSQL is authoritative** for all server data. Schema changes happen only through Prisma
-  migrations in `TrueSeeBE/prisma/migrations` (Phase 1: one empty baseline migration;
-  `_prisma_migrations` is the only table).
-- **Device storage** (offline cache, outbox) arrives in Roadmap Phase 8; until then the app holds
-  no persistent data.
+  migrations in `TrueSeeBE/prisma/migrations` (Phase 2–3: `User` + profile columns,
+  `AuthSession`, `FailedSignInAttempt`). Avatar image bytes live in Cloudinary; only `avatarUrl`
+  is stored in PostgreSQL.
+- **SecureStore** holds the auth session JSON (`truesee.auth.session`) only.
+- **SQLite** (`truesee_messenger.db`) holds local messages, local posts, and a shared
+  `sync_queue` (message + post ops). PostgreSQL remains authoritative after sync.
+- **DevicePushToken** stores Expo push tokens for Phase 13 real device notifications
+  (`EXPO_ACCESS_TOKEN` optional on the server).
 - Mobile configuration is public (`EXPO_PUBLIC_*` values are bundled into the app) and must never
-  contain secrets.
+  contain secrets (including Cloudinary).
 
 ## State management and navigation
 
 | Concern | Chosen | Status |
 | --- | --- | --- |
-| Client state | Zustand (owner decision D3) | Not installed; added when the first shared state appears (Phase 2) |
-| Navigation | Expo Router (owner decision D4) | Not installed; added when the second screen appears (Phase 2) |
+| Client state | Zustand (owner decision D3) | Installed — auth store holds `status` + `user` only (no tokens) |
+| Navigation | Expo Router (owner decision D4) | Installed — `app/` route tree below |
 
-Phase 1 uses local React state on its single screen.
+```text
+app/
+  _layout.tsx              # deps + restore; LoadingScreen while restoring
+  index.tsx                # → /home | /profile-complete | /login
+  profile-complete.tsx     # blocking gate (+ Logout)
+  (auth)/login.tsx
+  (auth)/register.tsx
+  (app)/_layout.tsx        # requires complete profile
+  (app)/home.tsx
+  (app)/profile.tsx
+  (app)/settings.tsx
+```
 
 ## Conventions
 
@@ -94,8 +145,11 @@ Every error response (except the liveness endpoint's 503) uses one envelope:
 { "error": { "code": "NOT_FOUND", "message": "Route not found", "requestId": "<uuid>" } }
 ```
 
-Clients branch on `code` only, never on `message`. Phase 1 codes: `NOT_FOUND`, `INTERNAL_ERROR`.
-Unexpected errors never expose stack traces or internal details.
+Clients branch on `code` only, never on `message`. Auth adds
+`VALIDATION_FAILED`, `EMAIL_INVALID`, `PASSWORD_POLICY_VIOLATION`, `EMAIL_ALREADY_REGISTERED`,
+`INVALID_CREDENTIALS`, `TOO_MANY_SIGN_IN_ATTEMPTS`, `INVALID_REFRESH_TOKEN`, `UNAUTHENTICATED`
+alongside `NOT_FOUND` and `INTERNAL_ERROR`. Unexpected errors never expose stack traces or
+internal details.
 
 ### Logging
 
@@ -104,16 +158,16 @@ Unexpected errors never expose stack traces or internal details.
 - Every line has `time` (ISO 8601 UTC), `level`, `msg`; request-scoped lines carry `reqId`.
 - Request ID: a valid incoming `X-Request-Id` UUID is kept, otherwise a new UUID is generated;
   it is returned in the `X-Request-Id` response header and in error envelopes.
-- Redaction is central (`TrueSeeBE/src/logging/redaction.ts`): `password`, `token`,
-  `accessToken`, `refreshToken`, `authorization`, `cookie`, `set-cookie`, `secret`,
-  `databaseUrl`, `DATABASE_URL` become `[REDACTED]`. The database URL is never logged; startup
-  logs only `host:port/database`.
+- Redaction is central (`TrueSeeBE/src/logging/redaction.ts`): `password`, `passwordHash`,
+  `email`, `token`, `accessToken`, `refreshToken`, `authorization`, `cookie`, `set-cookie`,
+  `secret`, `databaseUrl`, `DATABASE_URL` become `[REDACTED]`. The database URL is never logged;
+  startup logs only `host:port/database`.
 - Health-check requests log at `debug` level.
 
 ### Liveness endpoint rule (Constitution V, v1.0.1)
 
-`GET /api/v1/health` is the only unauthenticated endpoint besides the future register, login, and
-refresh endpoints. It performs no writes and returns only `{status, database}`:
+`GET /api/v1/health` is public together with register, login, and refresh. It performs no writes
+and returns only `{status, database}`:
 `200 {"status":"ok","database":"up"}` or `503 {"status":"degraded","database":"down"}`, within
 2 seconds (database check bounded by `HEALTH_DB_TIMEOUT_MS`). It never returns user data,
 secrets, connection details, or version information.
@@ -123,3 +177,17 @@ secrets, connection details, or version information.
 Backend configuration is validated once at startup; invalid or missing values stop the process
 with `CONFIG_INVALID` naming the variable. Every variable read by code is listed in the
 corresponding `.env.example`.
+
+## Calls (Roadmap Phase 14)
+
+Feature docs: `specs/007-voice-video-calls/`.
+
+- Nest `CallsModule` (`TrueSeeBE/src/calls/`): REST lifecycle + LiveKit JWT issuance
+  (`livekit-server-sdk`). Secrets stay server-side (`LIVEKIT_URL` / `LIVEKIT_API_KEY` /
+  `LIVEKIT_API_SECRET`, all-or-nothing like Cloudinary).
+- Prisma `Call` stores metadata only (no recordings). History is per DIRECT `conversationId`
+  with cursor pagination.
+- Signaling reuses Socket.IO namespace `/chat`: server emits `call:incoming|accepted|rejected|ended`
+  to `user:{userId}` rooms. `ChatGateway.isUserConnected` gates peer-unavailable fail-fast.
+- Mobile: LiveKit RN client on Expo **dev client** (not Expo Go); entry from DM header;
+  `IncomingCallHost`; per-DM call history. No group calls / FCM missed-call push in this phase.

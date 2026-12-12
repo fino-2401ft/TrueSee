@@ -1,0 +1,345 @@
+openapi: 3.0.3
+info:
+  title: TrueSee Posts Catch-up (Edit/Delete, Video, Idempotent Create, Comments)
+  version: 1.0.0
+  description: >
+    Extensions for Roadmap Phase 5–9 gaps: idempotent create with clientPostId,
+    PATCH/DELETE posts (text+visibility only), video duration rules, media-only text,
+    comment edit/delete. All routes require authenticated bearer token.
+servers:
+  - url: /api/v1
+tags:
+  - name: Posts
+  - name: Comments
+  - name: Uploads
+paths:
+  /posts:
+    post:
+      tags: [Posts]
+      summary: Create post (idempotent via clientPostId)
+      operationId: createPost
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePostRequest'
+      responses:
+        '201':
+          description: Created (or existing row returned for same clientPostId)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '400':
+          description: Validation (empty text without media, bad media, etc.)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          description: VIDEO_DURATION_EXCEEDED or VIDEO_DURATION_MISSING
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /posts/{id}:
+    patch:
+      tags: [Posts]
+      summary: Update own post text and/or visibility (no media changes)
+      operationId: updatePost
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PostId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePostRequest'
+      responses:
+        '200':
+          description: Updated post
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Not the author
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Posts]
+      summary: Delete own post
+      operationId: deletePost
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PostId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Not the author
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /comments/{id}:
+    patch:
+      tags: [Comments]
+      summary: Edit own comment
+      operationId: updateComment
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CommentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+      responses:
+        '200':
+          description: Updated comment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Not author or cannot view post
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Comments]
+      summary: Delete own comment
+      operationId: deleteComment
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CommentId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Not author or cannot view post
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /uploads/signature:
+    post:
+      tags: [Uploads]
+      summary: Signed upload params (extend for post video)
+      operationId: createUploadSignature
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose]
+              properties:
+                purpose:
+                  type: string
+                  enum: [avatar, post_media, post_video, chat_image, chat_video]
+      responses:
+        '200':
+          description: Short-lived signed upload parameters
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+  parameters:
+    PostId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CommentId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Unauthenticated:
+      description: Missing or invalid session
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          examples: [VIDEO_DURATION_EXCEEDED, VIDEO_DURATION_MISSING, FORBIDDEN, VALIDATION_ERROR]
+        message:
+          type: string
+    CreatePostRequest:
+      type: object
+      required: [clientPostId]
+      properties:
+        clientPostId:
+          type: string
+          format: uuid
+        text:
+          type: string
+          maxLength: 1000
+          description: May be empty if media is non-empty
+        visibility:
+          type: string
+          enum: [PUBLIC, FOLLOWERS]
+          default: PUBLIC
+        media:
+          type: array
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/PostMediaInput'
+    UpdatePostRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          maxLength: 1000
+        visibility:
+          type: string
+          enum: [PUBLIC, FOLLOWERS]
+      description: Must include at least one of text or visibility; must not include media
+    PostMediaInput:
+      type: object
+      required: [mediaType, url]
+      properties:
+        mediaType:
+          type: string
+          enum: [IMAGE, VIDEO]
+        url:
+          type: string
+          format: uri
+        durationSeconds:
+          type: number
+          description: Required when mediaType=VIDEO; must be <= 30
+    Post:
+      type: object
+      required: [id, authorId, text, visibility, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        clientPostId:
+          type: string
+          format: uuid
+          nullable: true
+        authorId:
+          type: string
+          format: uuid
+        text:
+          type: string
+        visibility:
+          type: string
+          enum: [PUBLIC, FOLLOWERS]
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostMedia'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PostMedia:
+      type: object
+      required: [id, mediaType, url]
+      properties:
+        id:
+          type: string
+          format: uuid
+        mediaType:
+          type: string
+          enum: [IMAGE, VIDEO]
+        url:
+          type: string
+          format: uri
+        durationSeconds:
+          type: number
+          nullable: true
+    Comment:
+      type: object
+      required: [id, postId, userId, content, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        postId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        parentId:
+          type: string
+          format: uuid
+          nullable: true
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time

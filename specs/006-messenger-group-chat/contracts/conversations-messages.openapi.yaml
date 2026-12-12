@@ -1,0 +1,719 @@
+openapi: 3.0.3
+info:
+  title: TrueSee Conversations & Messages API
+  version: 1.0.0
+  description: >
+    Direct and group chat REST surface. All routes require bearer auth.
+    Realtime events are documented in socket-chat-events.md. Socket is never
+    the sole durability path — clients MUST be able to send/sync via REST.
+servers:
+  - url: /api/v1
+tags:
+  - name: Conversations
+  - name: Messages
+  - name: Uploads
+paths:
+  /conversations:
+    get:
+      tags: [Conversations]
+      summary: List conversations for the caller (activity order)
+      operationId: listConversations
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Filter by peer name or group title
+      responses:
+        '200':
+          description: Page of conversation summaries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationPage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+    post:
+      tags: [Conversations]
+      summary: Create a direct or group conversation
+      operationId: createConversation
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConversationRequest'
+      responses:
+        '201':
+          description: Created (or existing direct returned with 200 — implementations MAY use 200 for idempotent direct reuse)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetail'
+        '200':
+          description: Existing direct conversation reused
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetail'
+        '400':
+          description: Validation (e.g. GROUP_MIN_MEMBERS, empty title)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: DIRECT_REQUIRES_FOLLOW or cannot message self
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /conversations/{id}:
+    get:
+      tags: [Conversations]
+      summary: Get conversation detail if caller is an active member
+      operationId: getConversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationId'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetail'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ForbiddenMember'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags: [Conversations]
+      summary: Rename group (owner)
+      operationId: patchConversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetail'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ForbiddenMember'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /conversations/{id}/members:
+    post:
+      tags: [Conversations]
+      summary: Add members to a group (owner)
+      operationId: addConversationMembers
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userIds]
+              properties:
+                userIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  minItems: 1
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetail'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ForbiddenMember'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /conversations/{id}/members/{userId}:
+    delete:
+      tags: [Conversations]
+      summary: Remove a member (owner) or leave (self)
+      operationId: removeOrLeaveConversationMember
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationId'
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Left or removed
+        '400':
+          description: OWNER_TRANSFER_REQUIRED when owner leaves without transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ForbiddenMember'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /conversations/{id}/transfer-ownership:
+    post:
+      tags: [Conversations]
+      summary: Transfer group ownership to another active member
+      operationId: transferConversationOwnership
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newOwnerId]
+              properties:
+                newOwnerId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetail'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ForbiddenMember'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /conversations/{id}/read:
+    post:
+      tags: [Conversations]
+      summary: Mark conversation read for caller (open-thread)
+      operationId: markConversationRead
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                upToMessageId:
+                  type: string
+                  format: uuid
+                  description: Optional watermark; default = latest message
+      responses:
+        '204':
+          description: Watermark and read receipts updated
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ForbiddenMember'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /conversations/{id}/messages:
+    get:
+      tags: [Messages]
+      summary: Paginated message history (newest-first cursor or older page)
+      operationId: listMessages
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ForbiddenMember'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      tags: [Messages]
+      summary: Send a message (idempotent on clientMessageId)
+      operationId: sendMessage
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '200':
+          description: Idempotent replay of existing clientMessageId
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          description: Validation / VIDEO_DURATION_EXCEEDED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ForbiddenMember'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /messages/sync:
+    get:
+      tags: [Messages]
+      summary: Cursor sync of messages across conversations for reconnect
+      operationId: syncMessages
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Return messages with createdAt > since for conversations the caller belongs to
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /messages/{id}/delivered:
+    post:
+      tags: [Messages]
+      summary: Ack delivery for the caller (recipient)
+      operationId: ackMessageDelivered
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Delivery receipt recorded
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ForbiddenMember'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /uploads/sign:
+    post:
+      tags: [Uploads]
+      summary: Existing sign endpoint — purpose includes chat_image / chat_video
+      operationId: signChatUpload
+      security:
+        - bearerAuth: []
+      description: >
+        Extend existing upload signing with purposes `chat_image` and `chat_video`.
+        Client uploads to Cloudinary then passes publicId/url/duration into sendMessage.
+      responses:
+        '200':
+          description: Signature payload (existing shape)
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ConversationId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+
+  responses:
+    Unauthenticated:
+      description: Missing or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    ForbiddenMember:
+      description: NOT_CONVERSATION_MEMBER or insufficient role
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+
+    UserPublic:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
+
+    ConversationSummary:
+      type: object
+      required: [id, type, updatedAt, unreadCount, members]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [DIRECT, GROUP]
+        title:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+        unreadCount:
+          type: integer
+          minimum: 0
+        lastMessage:
+          $ref: '#/components/schemas/MessagePreview'
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberProjection'
+
+    ConversationDetail:
+      allOf:
+        - $ref: '#/components/schemas/ConversationSummary'
+        - type: object
+          properties:
+            createdById:
+              type: string
+              format: uuid
+            myRole:
+              type: string
+              enum: [OWNER, ADMIN, MEMBER]
+
+    ConversationPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConversationSummary'
+        nextCursor:
+          type: string
+          nullable: true
+
+    MemberProjection:
+      type: object
+      required: [userId, role, user]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [OWNER, ADMIN, MEMBER]
+        leftAt:
+          type: string
+          format: date-time
+          nullable: true
+        user:
+          $ref: '#/components/schemas/UserPublic'
+
+    CreateConversationRequest:
+      oneOf:
+        - type: object
+          required: [type, peerUserId]
+          properties:
+            type:
+              type: string
+              enum: [DIRECT]
+            peerUserId:
+              type: string
+              format: uuid
+        - type: object
+          required: [type, title, memberIds]
+          properties:
+            type:
+              type: string
+              enum: [GROUP]
+            title:
+              type: string
+              minLength: 1
+              maxLength: 80
+            memberIds:
+              type: array
+              items:
+                type: string
+                format: uuid
+              minItems: 2
+              description: Other members; total with creator must be ≥ 3
+
+    MessagePreview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [TEXT, IMAGE, VIDEO]
+        body:
+          type: string
+          nullable: true
+        senderId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+
+    MessageMedia:
+      type: object
+      required: [secureUrl, resourceType]
+      properties:
+        id:
+          type: string
+          format: uuid
+        cloudinaryPublicId:
+          type: string
+        secureUrl:
+          type: string
+        resourceType:
+          type: string
+          enum: [image, video]
+        durationSeconds:
+          type: number
+          nullable: true
+        width:
+          type: integer
+          nullable: true
+        height:
+          type: integer
+          nullable: true
+
+    MessageReadSummary:
+      type: object
+      description: Present for sender views; group uses N of M
+      properties:
+        readCount:
+          type: integer
+        eligibleMemberCount:
+          type: integer
+          description: Active members excluding sender
+        readers:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserPublic'
+
+    Message:
+      type: object
+      required:
+        - id
+        - conversationId
+        - senderId
+        - clientMessageId
+        - kind
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        conversationId:
+          type: string
+          format: uuid
+        senderId:
+          type: string
+          format: uuid
+        clientMessageId:
+          type: string
+        kind:
+          type: string
+          enum: [TEXT, IMAGE, VIDEO]
+        body:
+          type: string
+          nullable: true
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageMedia'
+        createdAt:
+          type: string
+          format: date-time
+        delivery:
+          type: object
+          properties:
+            deliveredCount:
+              type: integer
+            deliveredToMe:
+              type: boolean
+        read:
+          $ref: '#/components/schemas/MessageReadSummary'
+        sender:
+          $ref: '#/components/schemas/UserPublic'
+
+    MessagePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        nextCursor:
+          type: string
+          nullable: true
+
+    SendMessageRequest:
+      type: object
+      required: [clientMessageId, kind]
+      properties:
+        clientMessageId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [TEXT, IMAGE, VIDEO]
+        body:
+          type: string
+          maxLength: 4000
+          description: Required for TEXT; optional caption for media
+        media:
+          type: array
+          items:
+            type: object
+            required: [cloudinaryPublicId, secureUrl, resourceType]
+            properties:
+              cloudinaryPublicId:
+                type: string
+              secureUrl:
+                type: string
+              resourceType:
+                type: string
+                enum: [image, video]
+              durationSeconds:
+                type: number
+                maximum: 30
+              width:
+                type: integer
+              height:
+                type: integer

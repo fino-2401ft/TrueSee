@@ -8,11 +8,15 @@ npm projects:
 | `TrueSeeBE/` | Backend API — NestJS 12, PostgreSQL 18 via Prisma 7, REST under `/api/v1` |
 | `TrueSeeFE/` | Mobile app — React Native 0.88 + Expo SDK 58 (development build), TypeScript |
 
-The current state is **Roadmap Phase 1 — Local Foundation**: the backend exposes one liveness
-endpoint and the app shows a single screen with the backend connection state. Product
+The current state is **Roadmap Phase 3 — User Profile**: Phase 2 auth plus profile gate,
+`GET /users/:id`, `PATCH /users/me`, and avatar-only Cloudinary signed upload. Product
 requirements are in [`prd.md`](./prd.md), governance in
 [`.specify/memory/constitution.md`](./.specify/memory/constitution.md), and the structure in
-[`ARCHITECTURE.md`](./ARCHITECTURE.md).
+[`ARCHITECTURE.md`](./ARCHITECTURE.md). Deepfake detection is Roadmap Phase 15 only; model
+approach is recorded in [`docs/deepfake-model-strategy.md`](./docs/deepfake-model-strategy.md)
+(Small on-device + Large server, user chooses; pretrained + calibrate; do not train from scratch).
+Local checkpoint download and desktop inference (not the app feature) are in
+[`models/README.md`](./models/README.md).
 
 ## Prerequisites
 
@@ -67,8 +71,19 @@ npm run start:dev
 Check it: `curl.exe -i http://localhost:3000/api/v1/health` → `200 {"status":"ok","database":"up"}`.
 API docs (development only): <http://localhost:3000/api/docs>.
 
+After register/login, complete username + display name on the profile gate (required before
+Home). Optional avatar upload needs all three `CLOUDINARY_*` variables in `TrueSeeBE/.env`
+(see `.env.example`). Leave them unset to run text-only profile edits; signature then returns
+`UPLOAD_CONFIG_MISSING`.
+
 The backend refuses to start if configuration is invalid (`CONFIG_INVALID`, naming the variable)
 or if the database is unreachable for `DB_CONNECT_TIMEOUT_MS` (`DATABASE_UNREACHABLE`).
+Rebuild the Expo dev client after adding `expo-image-picker` before testing gallery avatars.
+
+**Voice/video calls (Phase 14):** set all three `LIVEKIT_*` variables in `TrueSeeBE/.env` (see
+`.env.example`), or leave all unset to get `CALLS_NOT_CONFIGURED`. Rebuild the Expo **dev client**
+after LiveKit / WebRTC config plugins — Expo Go is not supported. Walkthrough:
+`specs/007-voice-video-calls/quickstart.md`.
 
 ## 4. Run the mobile app (Android)
 
@@ -88,9 +103,37 @@ npm ci
 npm run android          # builds the development build and installs it (first build takes a while)
 ```
 
-The app shows `TrueSee`, the environment, and one of: `Backend: reachable`,
-`Backend: reachable, database unavailable`, or `Backend: unreachable` (with a Retry button).
+**Phase 2 native modules** (`expo-router`, `expo-secure-store`, and peers) require a **dev-client
+rebuild**. Prefer the short-path workspace used in Phase 1:
+
+```powershell
+cd C:\work\TrueSeeFE
+npm ci
+npx expo run:android -PreactNativeArchitectures=arm64-v8a
+```
+
 After changing `.env`, restart the bundler (`npm start`) so the new values are inlined.
+
+## 4b. Register your first user
+
+With the backend running (`TrueSeeBE/` → `npm run start:dev`):
+
+- **Swagger** (development): open <http://localhost:3000/api/docs>, call `POST /api/v1/auth/register`
+  with `{ "email": "you@example.com", "password": "Password1" }`, then `GET /api/v1/auth/me` with
+  the returned access token as `Authorization: Bearer …`.
+- **App**: open Register, create an account (password: at least 8 characters, one letter and one
+  digit). You land on Home with no email-verification step. Login shows a `Server: …` status line.
+
+### Auth environment variables (`TrueSeeBE`)
+
+All optional; defaults match the product decisions. No signing secret is required (opaque tokens).
+
+| Variable | Default | Range |
+| --- | --- | --- |
+| `AUTH_ACCESS_TTL_SECONDS` | `900` | 1–86400 |
+| `AUTH_REFRESH_TTL_SECONDS` | `604800` (7 days) | 1–2592000 |
+| `AUTH_LOGIN_MAX_FAILURES` | `5` | 1–100 |
+| `AUTH_LOGIN_WINDOW_SECONDS` | `900` | 1–86400 |
 
 ## 5. Quality checks
 

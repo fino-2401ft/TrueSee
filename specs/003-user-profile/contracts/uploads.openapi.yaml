@@ -1,0 +1,116 @@
+openapi: 3.0.3
+info:
+  title: TrueSee Uploads API (Roadmap Phase 3 — avatar only)
+  version: 1.0.0
+  description: >
+    Issues short-lived Cloudinary signed upload parameters. Phase 3 supports purpose=avatar
+    only. Cloudinary API secret never leaves the server. Client uploads directly to Cloudinary,
+    then PATCHes /users/me with the returned secure_url.
+servers:
+  - url: /api/v1
+tags:
+  - name: Uploads
+paths:
+  /uploads/signature:
+    post:
+      tags: [Uploads]
+      summary: Issue signed upload parameters
+      operationId: createUploadSignature
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignatureRequest'
+      responses:
+        '200':
+          description: Signed parameters for a single direct upload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignatureResponse'
+        '400':
+          description: Unsupported purpose or validation failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: Cloudinary not configured on this server
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+  schemas:
+    SignatureRequest:
+      type: object
+      additionalProperties: false
+      required: [purpose]
+      properties:
+        purpose:
+          type: string
+          enum: [avatar]
+    SignatureResponse:
+      type: object
+      required:
+        - cloudName
+        - apiKey
+        - timestamp
+        - signature
+        - folder
+        - publicId
+        - uploadUrl
+      properties:
+        cloudName:
+          type: string
+        apiKey:
+          type: string
+          description: Public API key only — not the secret
+        timestamp:
+          type: integer
+        signature:
+          type: string
+        folder:
+          type: string
+          description: e.g. truesee/avatars/{userId}
+        publicId:
+          type: string
+        uploadUrl:
+          type: string
+          format: uri
+          description: https://api.cloudinary.com/v1_1/{cloudName}/image/upload
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_FAILED
+                - UPLOAD_PURPOSE_UNSUPPORTED
+                - UPLOAD_CONFIG_MISSING
+                - UNAUTHENTICATED
+                - INTERNAL_ERROR
+            message:
+              type: string
+            requestId:
+              type: string
+              format: uuid
