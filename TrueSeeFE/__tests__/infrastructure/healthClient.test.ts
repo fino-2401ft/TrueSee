@@ -64,11 +64,11 @@ describe('createHealthClient', () => {
     await expect(fetchHealth()).resolves.toEqual({ kind: 'networkError' });
   });
 
-  it('aborts after 10 seconds, retries once via 127.0.0.1, then reports a timeout', async () => {
+  it('aborts after 10 seconds and reports a timeout without retrying', async () => {
     jest.useFakeTimers();
-    const signals: AbortSignal[] = [];
+    let signal: AbortSignal | undefined;
     const fetchImpl = jest.fn((_url: string, init: RequestInit) => {
-      if (init.signal) signals.push(init.signal);
+      signal = init.signal ?? undefined;
       return new Promise<Response>((_resolve, reject) => {
         init.signal?.addEventListener('abort', () =>
           reject(new Error('Aborted')),
@@ -79,34 +79,21 @@ describe('createHealthClient', () => {
 
     const pending = fetchHealth();
     await jest.advanceTimersByTimeAsync(HEALTH_TIMEOUT_MS - 1);
-    expect(signals[0]?.aborted).toBe(false);
+    expect(signal?.aborted).toBe(false);
     await jest.advanceTimersByTimeAsync(1);
-    expect(signals[0]?.aborted).toBe(true);
-
-    expect(fetchImpl).toHaveBeenLastCalledWith(
-      'http://127.0.0.1:3000/api/v1/health',
-      expect.anything(),
-    );
-    await jest.advanceTimersByTimeAsync(HEALTH_TIMEOUT_MS);
 
     await expect(pending).resolves.toEqual({ kind: 'timeout' });
-    expect(signals[1]?.aborted).toBe(true);
+    expect(signal?.aborted).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('returns the 127.0.0.1 response when the first address is unreachable', async () => {
+  it('does not retry another address after a network error', async () => {
     const fetchImpl = jest
       .fn()
-      .mockRejectedValueOnce(new TypeError('Network request failed'))
-      .mockResolvedValueOnce(
-        jsonResponse(200, { status: 'ok', database: 'up' }),
-      );
+      .mockRejectedValue(new TypeError('Network request failed'));
     const fetchHealth = createHealthClient(BASE_URL, fetchImpl);
 
-    await expect(fetchHealth()).resolves.toEqual({
-      kind: 'response',
-      status: 200,
-      body: { status: 'ok', database: 'up' },
-    });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    await expect(fetchHealth()).resolves.toEqual({ kind: 'networkError' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });

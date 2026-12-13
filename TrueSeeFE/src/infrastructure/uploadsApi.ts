@@ -16,17 +16,6 @@ type FetchLike = (
   init: RequestInit,
 ) => Promise<Pick<Response, 'status' | 'ok' | 'headers' | 'json' | 'text'>>;
 
-function getFallbackApiBaseUrl(apiBaseUrl: string): string | undefined {
-  try {
-    const url = new URL(apiBaseUrl);
-    if (url.hostname === '127.0.0.1') return undefined;
-    url.hostname = '127.0.0.1';
-    return url.toString();
-  } catch {
-    return undefined;
-  }
-}
-
 async function parseError(
   response: Pick<Response, 'status' | 'headers' | 'json'>,
 ): Promise<AuthApiError> {
@@ -73,25 +62,6 @@ async function requestJson<T>(
   }
 }
 
-async function requestJsonWithFallback<T>(
-  fetchImpl: FetchLike,
-  primaryUrl: string,
-  fallbackUrl: string | undefined,
-  init: RequestInit,
-): Promise<AuthApiResult<T>> {
-  const primary = await requestJson<T>(fetchImpl, primaryUrl, init);
-  if (primary.ok) return primary;
-
-  if (
-    (primary.error.kind === 'network' || primary.error.kind === 'timeout') &&
-    fallbackUrl
-  ) {
-    return requestJson<T>(fetchImpl, fallbackUrl, init);
-  }
-
-  return primary;
-}
-
 export interface UploadsApi {
   createAvatarSignature(
     accessToken: string,
@@ -112,83 +82,50 @@ export function createUploadsApi(
   apiBaseUrl: string,
   fetchImpl: FetchLike = fetch,
 ): UploadsApi {
-  const fallbackBaseUrl = getFallbackApiBaseUrl(apiBaseUrl);
   return {
     async createAvatarSignature(accessToken) {
-      const primaryUrl = `${apiBaseUrl}/uploads/signature`;
-      const fallbackUrl = fallbackBaseUrl
-        ? `${fallbackBaseUrl}/uploads/signature`
-        : undefined;
+      const url = `${apiBaseUrl}/uploads/signature`;
 
-      return requestJsonWithFallback<UploadSignature>(
-        fetchImpl,
-        primaryUrl,
-        fallbackUrl,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({ purpose: 'avatar' }),
+      return requestJson<UploadSignature>(fetchImpl, url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
         },
-      );
+        body: JSON.stringify({ purpose: 'avatar' }),
+      });
     },
     async createPostMediaSignature(accessToken) {
-      const primaryUrl = `${apiBaseUrl}/uploads/signature`;
-      const fallbackUrl = fallbackBaseUrl
-        ? `${fallbackBaseUrl}/uploads/signature`
-        : undefined;
+      const url = `${apiBaseUrl}/uploads/signature`;
 
-      return requestJsonWithFallback<UploadSignature>(
-        fetchImpl,
-        primaryUrl,
-        fallbackUrl,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({ purpose: 'post_media' }),
+      return requestJson<UploadSignature>(fetchImpl, url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
         },
-      );
+        body: JSON.stringify({ purpose: 'post_media' }),
+      });
     },
     async createPostVideoSignature(accessToken) {
-      const primaryUrl = `${apiBaseUrl}/uploads/signature`;
-      const fallbackUrl = fallbackBaseUrl
-        ? `${fallbackBaseUrl}/uploads/signature`
-        : undefined;
+      const url = `${apiBaseUrl}/uploads/signature`;
 
-      return requestJsonWithFallback<UploadSignature>(
-        fetchImpl,
-        primaryUrl,
-        fallbackUrl,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({ purpose: 'post_video' }),
+      return requestJson<UploadSignature>(fetchImpl, url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
         },
-      );
+        body: JSON.stringify({ purpose: 'post_video' }),
+      });
     },
     async createChatMediaSignature(accessToken, purpose) {
-      const primaryUrl = `${apiBaseUrl}/uploads/signature`;
-      const fallbackUrl = fallbackBaseUrl
-        ? `${fallbackBaseUrl}/uploads/signature`
-        : undefined;
+      const url = `${apiBaseUrl}/uploads/signature`;
 
-      return requestJsonWithFallback<UploadSignature>(
-        fetchImpl,
-        primaryUrl,
-        fallbackUrl,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({ purpose }),
+      return requestJson<UploadSignature>(fetchImpl, url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
         },
-      );
+        body: JSON.stringify({ purpose }),
+      });
     },
   };
 }

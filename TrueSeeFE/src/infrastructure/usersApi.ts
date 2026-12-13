@@ -21,17 +21,6 @@ type FetchLike = (
   init: RequestInit,
 ) => Promise<Pick<Response, 'status' | 'ok' | 'headers' | 'json' | 'text'>>;
 
-function getFallbackApiBaseUrl(apiBaseUrl: string): string | undefined {
-  try {
-    const url = new URL(apiBaseUrl);
-    if (url.hostname === '127.0.0.1') return undefined;
-    url.hostname = '127.0.0.1';
-    return url.toString();
-  } catch {
-    return undefined;
-  }
-}
-
 async function parseError(
   response: Pick<Response, 'status' | 'headers' | 'json'>,
 ): Promise<AuthApiError> {
@@ -76,25 +65,6 @@ async function requestJson<T>(
   } finally {
     clearTimeout(timer);
   }
-}
-
-async function requestJsonWithFallback<T>(
-  fetchImpl: FetchLike,
-  primaryUrl: string,
-  fallbackUrl: string | undefined,
-  init: RequestInit,
-): Promise<AuthApiResult<T>> {
-  const primary = await requestJson<T>(fetchImpl, primaryUrl, init);
-  if (primary.ok) return primary;
-
-  if (
-    (primary.error.kind === 'network' || primary.error.kind === 'timeout') &&
-    fallbackUrl
-  ) {
-    return requestJson<T>(fetchImpl, fallbackUrl, init);
-  }
-
-  return primary;
 }
 
 export function profileToAuthUser(
@@ -142,59 +112,34 @@ export function createUsersApi(
   apiBaseUrl: string,
   fetchImpl: FetchLike = fetch,
 ): UsersApi {
-  const fallbackBaseUrl = getFallbackApiBaseUrl(apiBaseUrl);
   return {
     patchMe(accessToken, body) {
-      const primaryUrl = `${apiBaseUrl}/users/me`;
-      const fallbackUrl = fallbackBaseUrl
-        ? `${fallbackBaseUrl}/users/me`
-        : undefined;
+      const url = `${apiBaseUrl}/users/me`;
 
-      return requestJsonWithFallback<PublicProfile>(
-        fetchImpl,
-        primaryUrl,
-        fallbackUrl,
-        {
-          method: 'PATCH',
-          headers: { Authorization: `Bearer ${accessToken}` },
-          body: JSON.stringify(body),
-        },
-      );
+      return requestJson<PublicProfile>(fetchImpl, url, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(body),
+      });
     },
     getById(accessToken, id) {
-      const primaryUrl = `${apiBaseUrl}/users/${id}`;
-      const fallbackUrl = fallbackBaseUrl
-        ? `${fallbackBaseUrl}/users/${id}`
-        : undefined;
+      const url = `${apiBaseUrl}/users/${id}`;
 
-      return requestJsonWithFallback<PublicProfile>(
-        fetchImpl,
-        primaryUrl,
-        fallbackUrl,
-        {
-          method: 'GET',
-          headers: { Authorization: `Bearer ${accessToken}` },
-        },
-      );
+      return requestJson<PublicProfile>(fetchImpl, url, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
     },
     listShares(accessToken, id, cursor, limit = 20) {
       const qs = new URLSearchParams();
       if (cursor) qs.set('cursor', cursor);
       qs.set('limit', String(limit));
       const path = `/users/${id}/shares?${qs.toString()}`;
-      const primaryUrl = `${apiBaseUrl}${path}`;
-      const fallbackUrl = fallbackBaseUrl
-        ? `${fallbackBaseUrl}${path}`
-        : undefined;
-      return requestJsonWithFallback<ProfileSharePage>(
-        fetchImpl,
-        primaryUrl,
-        fallbackUrl,
-        {
-          method: 'GET',
-          headers: { Authorization: `Bearer ${accessToken}` },
-        },
-      );
+      const url = `${apiBaseUrl}${path}`;
+      return requestJson<ProfileSharePage>(fetchImpl, url, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
     },
   };
 }

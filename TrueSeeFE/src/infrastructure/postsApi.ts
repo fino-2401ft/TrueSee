@@ -58,34 +58,6 @@ async function requestJson<T>(
   }
 }
 
-function fallbackBase(apiBaseUrl: string): string | undefined {
-  try {
-    const url = new URL(apiBaseUrl);
-    if (url.hostname === '127.0.0.1') return undefined;
-    url.hostname = '127.0.0.1';
-    return url.toString();
-  } catch {
-    return undefined;
-  }
-}
-
-async function requestWithFallback<T>(
-  fetchImpl: FetchLike,
-  primaryUrl: string,
-  backupUrl: string | undefined,
-  init: RequestInit,
-): Promise<AuthApiResult<T>> {
-  const primary = await requestJson<T>(fetchImpl, primaryUrl, init);
-  if (primary.ok) return primary;
-  if (
-    (primary.error.kind === 'network' || primary.error.kind === 'timeout') &&
-    backupUrl
-  ) {
-    return requestJson<T>(fetchImpl, backupUrl, init);
-  }
-  return primary;
-}
-
 export interface CreatePostInput {
   clientPostId: string;
   text?: string;
@@ -150,71 +122,48 @@ export function createPostsApi(
   apiBaseUrl: string,
   fetchImpl: FetchLike = fetch,
 ): PostsApi {
-  const fb = fallbackBase(apiBaseUrl);
   return {
     createPost(accessToken, body) {
-      return requestWithFallback<PostItem>(
-        fetchImpl,
-        `${apiBaseUrl}/posts`,
-        fb ? `${fb}/posts` : undefined,
-        {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${accessToken}` },
-          body: JSON.stringify(body),
-        },
-      );
+      return requestJson<PostItem>(fetchImpl, `${apiBaseUrl}/posts`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(body),
+      });
     },
     updatePost(accessToken, postId, body) {
-      return requestWithFallback<PostItem>(
-        fetchImpl,
-        `${apiBaseUrl}/posts/${postId}`,
-        fb ? `${fb}/posts/${postId}` : undefined,
-        {
-          method: 'PATCH',
-          headers: { Authorization: `Bearer ${accessToken}` },
-          body: JSON.stringify(body),
-        },
-      );
+      return requestJson<PostItem>(fetchImpl, `${apiBaseUrl}/posts/${postId}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify(body),
+      });
     },
     deletePost(accessToken, postId) {
-      return requestWithFallback<void>(
-        fetchImpl,
-        `${apiBaseUrl}/posts/${postId}`,
-        fb ? `${fb}/posts/${postId}` : undefined,
-        {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${accessToken}` },
-        },
-      );
+      return requestJson<void>(fetchImpl, `${apiBaseUrl}/posts/${postId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
     },
     feed(accessToken, cursor, limit = 10) {
       const qs = new URLSearchParams();
       if (cursor) qs.set('cursor', cursor);
       qs.set('limit', String(limit));
       const path = `/posts/feed?${qs.toString()}`;
-      return requestWithFallback<FeedPage>(
-        fetchImpl,
-        `${apiBaseUrl}${path}`,
-        fb ? `${fb}${path}` : undefined,
-        {
-          method: 'GET',
-          headers: { Authorization: `Bearer ${accessToken}` },
-        },
-      );
+      return requestJson<FeedPage>(fetchImpl, `${apiBaseUrl}${path}`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
     },
     like(accessToken, postId) {
-      return requestWithFallback<void>(
+      return requestJson<void>(
         fetchImpl,
         `${apiBaseUrl}/posts/${postId}/like`,
-        fb ? `${fb}/posts/${postId}/like` : undefined,
         { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } },
       );
     },
     unlike(accessToken, postId) {
-      return requestWithFallback<void>(
+      return requestJson<void>(
         fetchImpl,
         `${apiBaseUrl}/posts/${postId}/like`,
-        fb ? `${fb}/posts/${postId}/like` : undefined,
         {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${accessToken}` },
@@ -222,10 +171,9 @@ export function createPostsApi(
       );
     },
     listComments(accessToken, postId) {
-      return requestWithFallback<CommentList>(
+      return requestJson<CommentList>(
         fetchImpl,
         `${apiBaseUrl}/posts/${postId}/comments`,
-        fb ? `${fb}/posts/${postId}/comments` : undefined,
         {
           method: 'GET',
           headers: { Authorization: `Bearer ${accessToken}` },
@@ -233,10 +181,9 @@ export function createPostsApi(
       );
     },
     comment(accessToken, postId, content, parentId) {
-      return requestWithFallback<PostComment>(
+      return requestJson<PostComment>(
         fetchImpl,
         `${apiBaseUrl}/posts/${postId}/comments`,
-        fb ? `${fb}/posts/${postId}/comments` : undefined,
         {
           method: 'POST',
           headers: { Authorization: `Bearer ${accessToken}` },
@@ -248,10 +195,9 @@ export function createPostsApi(
       );
     },
     updateComment(accessToken, commentId, content) {
-      return requestWithFallback<PostComment>(
+      return requestJson<PostComment>(
         fetchImpl,
         `${apiBaseUrl}/comments/${commentId}`,
-        fb ? `${fb}/comments/${commentId}` : undefined,
         {
           method: 'PATCH',
           headers: { Authorization: `Bearer ${accessToken}` },
@@ -260,10 +206,9 @@ export function createPostsApi(
       );
     },
     deleteComment(accessToken, commentId) {
-      return requestWithFallback<void>(
+      return requestJson<void>(
         fetchImpl,
         `${apiBaseUrl}/comments/${commentId}`,
-        fb ? `${fb}/comments/${commentId}` : undefined,
         {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${accessToken}` },
@@ -271,20 +216,17 @@ export function createPostsApi(
       );
     },
     share(accessToken, postId) {
-      return requestWithFallback<void>(
+      return requestJson<void>(
         fetchImpl,
         `${apiBaseUrl}/posts/${postId}/share`,
-        fb ? `${fb}/posts/${postId}/share` : undefined,
         { method: 'POST', headers: { Authorization: `Bearer ${accessToken}` } },
       );
     },
     getPost(accessToken, postId) {
-      return requestWithFallback<PostItem>(
-        fetchImpl,
-        `${apiBaseUrl}/posts/${postId}`,
-        fb ? `${fb}/posts/${postId}` : undefined,
-        { method: 'GET', headers: { Authorization: `Bearer ${accessToken}` } },
-      );
+      return requestJson<PostItem>(fetchImpl, `${apiBaseUrl}/posts/${postId}`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
     },
   };
 }
