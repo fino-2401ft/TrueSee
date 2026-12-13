@@ -1,6 +1,11 @@
 import type { AuthApiError, AuthApiResult } from './authApi';
 import { AUTH_TIMEOUT_MS } from './authApi';
-import type { CallMediaType, CallPage, CallRecord, CallTokenPayload } from '../domain/call';
+import type {
+  CallMediaType,
+  CallPage,
+  CallRecord,
+  CallTokenPayload,
+} from '../domain/call';
 
 type FetchLike = (
   url: string,
@@ -43,7 +48,9 @@ async function requestJson<T>(
   } catch {
     return {
       ok: false,
-      error: controller.signal.aborted ? { kind: 'timeout' } : { kind: 'network' },
+      error: controller.signal.aborted
+        ? { kind: 'timeout' }
+        : { kind: 'network' },
     };
   } finally {
     clearTimeout(timer);
@@ -83,35 +90,50 @@ export function createCallsApi(apiBaseUrl: string) {
       });
     },
 
-    accept(accessToken: string, callId: string): Promise<AuthApiResult<CallTokenPayload>> {
+    accept(
+      accessToken: string,
+      callId: string,
+    ): Promise<AuthApiResult<CallTokenPayload>> {
       return requestJson(fetch, `${apiBaseUrl}/calls/${callId}/accept`, {
         method: 'POST',
         headers: authHeaders(accessToken),
       });
     },
 
-    reject(accessToken: string, callId: string): Promise<AuthApiResult<CallRecord>> {
+    reject(
+      accessToken: string,
+      callId: string,
+    ): Promise<AuthApiResult<CallRecord>> {
       return requestJson(fetch, `${apiBaseUrl}/calls/${callId}/reject`, {
         method: 'POST',
         headers: authHeaders(accessToken),
       });
     },
 
-    end(accessToken: string, callId: string): Promise<AuthApiResult<CallRecord>> {
+    end(
+      accessToken: string,
+      callId: string,
+    ): Promise<AuthApiResult<CallRecord>> {
       return requestJson(fetch, `${apiBaseUrl}/calls/${callId}/end`, {
         method: 'POST',
         headers: authHeaders(accessToken),
       });
     },
 
-    connected(accessToken: string, callId: string): Promise<AuthApiResult<CallRecord>> {
+    connected(
+      accessToken: string,
+      callId: string,
+    ): Promise<AuthApiResult<CallRecord>> {
       return requestJson(fetch, `${apiBaseUrl}/calls/${callId}/connected`, {
         method: 'POST',
         headers: authHeaders(accessToken),
       });
     },
 
-    token(accessToken: string, callId: string): Promise<AuthApiResult<CallTokenPayload>> {
+    token(
+      accessToken: string,
+      callId: string,
+    ): Promise<AuthApiResult<CallTokenPayload>> {
       return requestJson(fetch, `${apiBaseUrl}/calls/${callId}/token`, {
         method: 'GET',
         headers: authHeaders(accessToken),

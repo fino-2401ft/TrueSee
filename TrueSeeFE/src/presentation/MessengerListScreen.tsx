@@ -11,7 +11,10 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import type { ChatUserPublic, ConversationSummary } from '../domain/conversation';
+import type {
+  ChatUserPublic,
+  ConversationSummary,
+} from '../domain/conversation';
 import { formatMessengerTime, storyLabel } from './feedFormat';
 import { AvatarCircle } from './AvatarCircle';
 import { AuthBrandMark } from './AuthBrandMark';
@@ -20,13 +23,19 @@ import { useDeps } from './deps';
 import { useAuthStore } from './useAuthStore';
 import { colors, space } from '../theme/tokens';
 
-function conversationTitle(item: ConversationSummary, myId: string | null): string {
+function conversationTitle(
+  item: ConversationSummary,
+  myId: string | null,
+): string {
   if (item.type === 'GROUP') return item.title?.trim() || 'Group';
   const peer = item.members.find((m) => m.userId !== myId)?.user;
   return peer?.displayName?.trim() || peer?.username || 'Chat';
 }
 
-function conversationAvatar(item: ConversationSummary, myId: string | null): string | null {
+function conversationAvatar(
+  item: ConversationSummary,
+  myId: string | null,
+): string | null {
   if (item.type === 'GROUP') return null;
   return item.members.find((m) => m.userId !== myId)?.user.avatarUrl ?? null;
 }
@@ -247,7 +256,10 @@ export function MessengerListScreen(): React.JSX.Element {
                 <View style={styles.cardBody}>
                   <View style={styles.cardTop}>
                     <Text
-                      style={[styles.cardTitle, unread && styles.cardTitleUnread]}
+                      style={[
+                        styles.cardTitle,
+                        unread && styles.cardTitleUnread,
+                      ]}
                       numberOfLines={1}
                     >
                       {title}
@@ -260,7 +272,10 @@ export function MessengerListScreen(): React.JSX.Element {
                   </View>
                   <View style={styles.cardBottom}>
                     <Text
-                      style={[styles.cardPreview, unread && styles.cardPreviewUnread]}
+                      style={[
+                        styles.cardPreview,
+                        unread && styles.cardPreviewUnread,
+                      ]}
                       numberOfLines={1}
                     >
                       {previewText(item)}
@@ -411,7 +426,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyTitle: { fontSize: 20, fontWeight: '700', color: colors.ink },
-  emptyBody: { fontSize: 15, color: colors.muted, textAlign: 'center', lineHeight: 22 },
+  emptyBody: {
+    fontSize: 15,
+    color: colors.muted,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
   cta: {
     marginTop: 12,
     backgroundColor: colors.messengerBlue,

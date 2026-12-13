@@ -15,7 +15,9 @@ export function createLoadUserProfileById(
   return async function loadUserProfileById(
     id: string,
   ): Promise<LoadUserProfileByIdOutcome> {
-    const outcome = await authorizedFetch((token) => usersApi.getById(token, id));
+    const outcome = await authorizedFetch((token) =>
+      usersApi.getById(token, id),
+    );
     if (outcome.kind === 'ok') return { kind: 'ok', profile: outcome.data };
     if (outcome.kind === 'rejected') return { kind: 'rejected' };
     if (outcome.kind === 'offline') return { kind: 'offline' };

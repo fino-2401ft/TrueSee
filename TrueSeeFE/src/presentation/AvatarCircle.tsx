@@ -30,7 +30,13 @@ export function AvatarCircle({
         },
       ]}
     >
-      <Text style={{ color: colors.white, fontWeight: '700', fontSize: size * 0.38 }}>
+      <Text
+        style={{
+          color: colors.white,
+          fontWeight: '700',
+          fontSize: size * 0.38,
+        }}
+      >
         {letter}
       </Text>
     </View>

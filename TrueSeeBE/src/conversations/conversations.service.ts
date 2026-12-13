@@ -1,5 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { ConversationMemberRole, ConversationType } from '../generated/prisma/client.js';
+import {
+  ConversationMemberRole,
+  ConversationType,
+} from '../generated/prisma/client.js';
 import { AppError } from '../common/app-error.js';
 import { ErrorCode } from '../common/error-codes.js';
 import type {
@@ -47,7 +50,9 @@ function directKeyFor(a: string, b: string): string {
 export class ConversationsService {
   constructor(private readonly repository: ConversationsRepository) {}
 
-  private mapMembers(conversation: ConversationWithMembers): MemberProjectionDto[] {
+  private mapMembers(
+    conversation: ConversationWithMembers,
+  ): MemberProjectionDto[] {
     return conversation.members
       .filter((m) => m.leftAt === null)
       .map((m) => ({
@@ -134,7 +139,9 @@ export class ConversationsService {
       q: query.q?.trim() || undefined,
     });
     const page = rows.slice(0, query.limit);
-    const items = await Promise.all(page.map((c) => this.toSummary(c, viewerId)));
+    const items = await Promise.all(
+      page.map((c) => this.toSummary(c, viewerId)),
+    );
     const last = page[page.length - 1];
     return {
       items,
@@ -145,11 +152,18 @@ export class ConversationsService {
     };
   }
 
-  async get(viewerId: string, conversationId: string): Promise<ConversationSummaryDto> {
+  async get(
+    viewerId: string,
+    conversationId: string,
+  ): Promise<ConversationSummaryDto> {
     await this.assertActiveMember(conversationId, viewerId);
     const conversation = await this.repository.findById(conversationId);
     if (!conversation) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Conversation not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Conversation not found',
+      );
     }
     return this.toSummary(conversation, viewerId);
   }
@@ -168,9 +182,16 @@ export class ConversationsService {
       }
       const exists = await this.repository.userExists(input.peerUserId);
       if (!exists) {
-        throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'User not found');
+        throw new AppError(
+          ErrorCode.NOT_FOUND,
+          HttpStatus.NOT_FOUND,
+          'User not found',
+        );
       }
-      const followOk = await this.repository.hasFollowEdge(viewerId, input.peerUserId);
+      const followOk = await this.repository.hasFollowEdge(
+        viewerId,
+        input.peerUserId,
+      );
       if (!followOk) {
         throw new AppError(
           ErrorCode.DIRECT_REQUIRES_FOLLOW,
@@ -191,7 +212,9 @@ export class ConversationsService {
       return { status: 201, body: await this.toSummary(created, viewerId) };
     }
 
-    const others = [...new Set(input.memberIds.filter((id) => id !== viewerId))];
+    const others = [
+      ...new Set(input.memberIds.filter((id) => id !== viewerId)),
+    ];
     if (others.length + 1 < 3) {
       throw new AppError(
         ErrorCode.GROUP_MIN_MEMBERS,
@@ -201,7 +224,11 @@ export class ConversationsService {
     }
     for (const id of others) {
       if (!(await this.repository.userExists(id))) {
-        throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Member not found');
+        throw new AppError(
+          ErrorCode.NOT_FOUND,
+          HttpStatus.NOT_FOUND,
+          'Member not found',
+        );
       }
     }
     const created = await this.repository.createGroup({
@@ -220,10 +247,18 @@ export class ConversationsService {
     const membership = await this.assertActiveMember(conversationId, viewerId);
     const conversation = await this.repository.findById(conversationId);
     if (!conversation || conversation.type !== ConversationType.GROUP) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Group not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Group not found',
+      );
     }
     if (membership.role !== ConversationMemberRole.OWNER) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Only owner can rename');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Only owner can rename',
+      );
     }
     const updated = await this.repository.rename(conversationId, input.title);
     return this.toSummary(updated, viewerId);
@@ -237,17 +272,32 @@ export class ConversationsService {
     const membership = await this.assertActiveMember(conversationId, viewerId);
     const conversation = await this.repository.findById(conversationId);
     if (!conversation || conversation.type !== ConversationType.GROUP) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Group not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Group not found',
+      );
     }
     if (membership.role !== ConversationMemberRole.OWNER) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Only owner can add members');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Only owner can add members',
+      );
     }
     for (const id of input.userIds) {
       if (!(await this.repository.userExists(id))) {
-        throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'User not found');
+        throw new AppError(
+          ErrorCode.NOT_FOUND,
+          HttpStatus.NOT_FOUND,
+          'User not found',
+        );
       }
     }
-    const updated = await this.repository.addMembers(conversationId, input.userIds);
+    const updated = await this.repository.addMembers(
+      conversationId,
+      input.userIds,
+    );
     return this.toSummary(updated, viewerId);
   }
 
@@ -259,11 +309,19 @@ export class ConversationsService {
     const membership = await this.assertActiveMember(conversationId, viewerId);
     const conversation = await this.repository.findById(conversationId);
     if (!conversation) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Conversation not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Conversation not found',
+      );
     }
     const isSelf = viewerId === targetUserId;
     if (!isSelf && membership.role !== ConversationMemberRole.OWNER) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Only owner can remove members');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Only owner can remove members',
+      );
     }
     if (isSelf && membership.role === ConversationMemberRole.OWNER) {
       throw new AppError(
@@ -276,7 +334,11 @@ export class ConversationsService {
       (m) => m.userId === targetUserId && m.leftAt === null,
     );
     if (!target) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Member not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Member not found',
+      );
     }
     await this.repository.softLeave(conversationId, targetUserId);
   }
@@ -288,7 +350,11 @@ export class ConversationsService {
   ): Promise<ConversationSummaryDto> {
     const membership = await this.assertActiveMember(conversationId, viewerId);
     if (membership.role !== ConversationMemberRole.OWNER) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Only owner can transfer');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Only owner can transfer',
+      );
     }
     const target = await this.repository.findActiveMembership(
       conversationId,
@@ -334,10 +400,15 @@ export class ConversationsService {
   }
 
   listEligiblePeers(viewerId: string): Promise<
-    { id: string; username: string | null; displayName: string | null; avatarUrl: string | null }[]
+    {
+      id: string;
+      username: string | null;
+      displayName: string | null;
+      avatarUrl: string | null;
+    }[]
   > {
-    return this.repository.listEligibleDmPeers(viewerId).then((users) =>
-      users.map(toPublicUser),
-    );
+    return this.repository
+      .listEligibleDmPeers(viewerId)
+      .then((users) => users.map(toPublicUser));
   }
 }

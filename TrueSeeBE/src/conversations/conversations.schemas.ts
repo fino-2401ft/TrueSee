@@ -10,7 +10,9 @@ export const conversationListQuerySchema = z
   })
   .strict();
 
-export type ConversationListQueryInput = z.infer<typeof conversationListQuerySchema>;
+export type ConversationListQueryInput = z.infer<
+  typeof conversationListQuerySchema
+>;
 
 export const createConversationSchema = z.discriminatedUnion('type', [
   z

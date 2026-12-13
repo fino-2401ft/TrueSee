@@ -1,5 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { CallMediaType, CallStatus, ConversationType } from '../../../src/generated/prisma/client.js';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from '@jest/globals';
+import {
+  CallMediaType,
+  CallStatus,
+  ConversationType,
+} from '../../../src/generated/prisma/client.js';
 import { AppError } from '../../../src/common/app-error.js';
 import { ErrorCode } from '../../../src/common/error-codes.js';
 import {
@@ -207,8 +218,16 @@ describe('CallsService', () => {
       ringing.id,
       expect.objectContaining({ status: CallStatus.MISSED }),
     );
-    expect(emit).toHaveBeenCalledWith('call:ended', callerId, expect.any(Object));
-    expect(emit).toHaveBeenCalledWith('call:ended', calleeId, expect.any(Object));
+    expect(emit).toHaveBeenCalledWith(
+      'call:ended',
+      callerId,
+      expect.any(Object),
+    );
+    expect(emit).toHaveBeenCalledWith(
+      'call:ended',
+      calleeId,
+      expect.any(Object),
+    );
   });
 
   it('accept → CONNECTING then markConnected → CONNECTED then end → ENDED', async () => {
@@ -258,7 +277,11 @@ describe('CallsService', () => {
     repository.updateStatus.mockResolvedValue(rejected);
     const dto = await service.reject(calleeId, ringing.id, emit);
     expect(dto.status).toBe(CallStatus.REJECTED);
-    expect(emit).toHaveBeenCalledWith('call:rejected', callerId, expect.any(Object));
+    expect(emit).toHaveBeenCalledWith(
+      'call:rejected',
+      callerId,
+      expect.any(Object),
+    );
   });
 
   it('list requires membership and scopes by conversationId', async () => {

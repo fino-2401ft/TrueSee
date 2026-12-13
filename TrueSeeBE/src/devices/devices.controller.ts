@@ -1,6 +1,23 @@
-import { Body, Controller, Delete, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CurrentSession, type CurrentSessionInfo } from '../common/current-session.decorator.js';
+import {
+  Body,
+  Controller,
+  Delete,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import {
+  CurrentSession,
+  type CurrentSessionInfo,
+} from '../common/current-session.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { DevicesService } from './devices.service.js';
 import {

@@ -43,7 +43,9 @@ async function requestJson<T>(
   } catch {
     return {
       ok: false,
-      error: controller.signal.aborted ? { kind: 'timeout' } : { kind: 'network' },
+      error: controller.signal.aborted
+        ? { kind: 'timeout' }
+        : { kind: 'network' },
     };
   } finally {
     clearTimeout(timer);
@@ -75,16 +77,24 @@ export function createNotificationsApi(apiBaseUrl: string): NotificationsApi {
       );
     },
     markRead(accessToken, id) {
-      return requestJson<void>(fetchImpl, `${apiBaseUrl}/notifications/${id}/read`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
+      return requestJson<void>(
+        fetchImpl,
+        `${apiBaseUrl}/notifications/${id}/read`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
+      );
     },
     markAllRead(accessToken) {
-      return requestJson<void>(fetchImpl, `${apiBaseUrl}/notifications/read-all`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
+      return requestJson<void>(
+        fetchImpl,
+        `${apiBaseUrl}/notifications/read-all`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
+      );
     },
   };
 }

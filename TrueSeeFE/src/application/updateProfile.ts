@@ -51,7 +51,10 @@ export function createUpdateProfile(
     }
     if (body.bio !== undefined && body.bio !== null) {
       if (!validateBio(body.bio)) {
-        return { kind: 'error', message: messageForProfileError('BIO_INVALID') };
+        return {
+          kind: 'error',
+          message: messageForProfileError('BIO_INVALID'),
+        };
       }
       const trimmed = body.bio.trim();
       body.bio = trimmed.length === 0 ? null : trimmed;

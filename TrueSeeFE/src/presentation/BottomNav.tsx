@@ -59,7 +59,11 @@ export function BottomNav({ active }: BottomNavProps): React.JSX.Element {
         accessibilityLabel="Notifications"
       >
         <Ionicons
-          name={active === 'notifications' ? 'notifications' : 'notifications-outline'}
+          name={
+            active === 'notifications'
+              ? 'notifications'
+              : 'notifications-outline'
+          }
           size={22}
           color={active === 'notifications' ? colors.ink : '#94a3b8'}
         />

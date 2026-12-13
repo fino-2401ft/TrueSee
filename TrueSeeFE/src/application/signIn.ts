@@ -1,15 +1,10 @@
-import {
-  messageForError,
-  normalizeEmail,
-  type AuthUser,
-} from '../domain/auth';
+import { messageForError, normalizeEmail, type AuthUser } from '../domain/auth';
 import type { AuthApi } from '../infrastructure/authApi';
 import type { SessionStore } from '../infrastructure/secureSessionStore';
 import type { AuthStore } from './authStore';
 
 export type SignInOutcome =
-  | { kind: 'ok'; user: AuthUser }
-  | { kind: 'error'; message: string };
+  { kind: 'ok'; user: AuthUser } | { kind: 'error'; message: string };
 
 export function createSignIn(
   authApi: AuthApi,

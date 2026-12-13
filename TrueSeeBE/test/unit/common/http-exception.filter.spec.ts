@@ -74,4 +74,3 @@ describe('HttpExceptionFilter', () => {
     expect(ErrorCode.VIDEO_DURATION_MISSING).toBe('VIDEO_DURATION_MISSING');
   });
 });
-

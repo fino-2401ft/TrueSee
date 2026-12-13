@@ -61,7 +61,10 @@ function CallRoomBody({
       {isVideo ? (
         <View style={[styles.remoteStage, { minHeight: height * 0.55 }]}>
           {remoteCameras[0] && isTrackReference(remoteCameras[0]) ? (
-            <VideoTrack trackRef={remoteCameras[0]} style={styles.remoteVideo} />
+            <VideoTrack
+              trackRef={remoteCameras[0]}
+              style={styles.remoteVideo}
+            />
           ) : (
             <View style={styles.placeholder}>
               <Ionicons name="person" size={64} color="#9CA3AF" />
@@ -138,7 +141,9 @@ export function CallScreen(): React.JSX.Element {
   }>();
   const callId = String(params.id);
   const isVideo = params.media === 'VIDEO';
-  const peerName = params.peer ? decodeURIComponent(String(params.peer)) : 'Peer';
+  const peerName = params.peer
+    ? decodeURIComponent(String(params.peer))
+    : 'Peer';
   const [token] = useState(params.token ? String(params.token) : '');
   const [livekitUrl] = useState(params.url ? String(params.url) : '');
   const [phase, setPhase] = useState<'loading' | 'ringing' | 'live' | 'error'>(
@@ -235,7 +240,11 @@ export function CallScreen(): React.JSX.Element {
           setPhase('error');
         }}
       >
-        <CallRoomBody isVideo={isVideo} peerName={peerName} onEnd={() => void endCall()} />
+        <CallRoomBody
+          isVideo={isVideo}
+          peerName={peerName}
+          onEnd={() => void endCall()}
+        />
       </LiveKitRoom>
     </View>
   );

@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -64,7 +72,9 @@ export class UsersController {
   listShares(
     @CurrentSession() session: CurrentSessionInfo,
     @Param('id', ParseUUIDPipe) id: string,
-    @Query(new ZodValidationPipe(followListQuerySchema, mapFollowListQueryIssues))
+    @Query(
+      new ZodValidationPipe(followListQuerySchema, mapFollowListQueryIssues),
+    )
     query: FollowListQueryInput,
   ): ReturnType<UsersService['listShares']> {
     return this.users.listShares(id, session.userId, query);

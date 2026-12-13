@@ -1,4 +1,9 @@
-import { createContext, useContext, type ComponentRef, type RefObject } from 'react';
+import {
+  createContext,
+  useContext,
+  type ComponentRef,
+  type RefObject,
+} from 'react';
 import type { View } from 'react-native';
 
 export type AuthBlurTargetRef = RefObject<ComponentRef<typeof View> | null>;
@@ -13,7 +18,9 @@ export function AuthBlurProvider({
   children: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <AuthBlurContext.Provider value={targetRef}>{children}</AuthBlurContext.Provider>
+    <AuthBlurContext.Provider value={targetRef}>
+      {children}
+    </AuthBlurContext.Provider>
   );
 }
 

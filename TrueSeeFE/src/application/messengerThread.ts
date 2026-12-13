@@ -2,12 +2,19 @@ import type { createAuthorizedFetch } from '../infrastructure/authorizedFetch';
 import type { MessagesApi } from '../infrastructure/messagesApi';
 import type { ChatSocketClient } from '../infrastructure/chatSocket';
 import type { SqliteMessengerStore } from '../infrastructure/sqliteMessengerStore';
-import type { ChatMessage, LocalMessageStatus, SendMessageInput } from '../domain/message';
+import type {
+  ChatMessage,
+  LocalMessageStatus,
+  SendMessageInput,
+} from '../domain/message';
 import NetInfo from '@react-native-community/netinfo';
 
 type AuthFetch = ReturnType<typeof createAuthorizedFetch>;
 
-function deriveLocalStatus(message: ChatMessage, myUserId: string): LocalMessageStatus {
+function deriveLocalStatus(
+  message: ChatMessage,
+  myUserId: string,
+): LocalMessageStatus {
   if (message.senderId !== myUserId) return 'sent';
   if (message.localStatus) return message.localStatus;
   const readCount = message.read?.readCount ?? 0;
@@ -46,7 +53,9 @@ export function createMessengerThreadUseCases(
     },
     setSocketHandlers: chatSocket.setHandlers.bind(chatSocket),
 
-    async loadHistory(conversationId: string): Promise<
+    async loadHistory(
+      conversationId: string,
+    ): Promise<
       | { kind: 'ok'; data: ChatMessage[] }
       | { kind: 'offline'; data: ChatMessage[] }
       | { kind: 'rejected' }
@@ -90,12 +99,18 @@ export function createMessengerThreadUseCases(
       }
       if (result.kind === 'rejected') return { kind: 'rejected' };
       if (result.kind === 'failed') {
-        return { kind: 'error', message: result.code ?? 'Could not load messages.' };
+        return {
+          kind: 'error',
+          message: result.code ?? 'Could not load messages.',
+        };
       }
       return { kind: 'error', message: 'Could not load messages.' };
     },
 
-    async sendText(conversationId: string, body: string): Promise<
+    async sendText(
+      conversationId: string,
+      body: string,
+    ): Promise<
       | { kind: 'ok'; data: ChatMessage }
       | { kind: 'queued'; data: ChatMessage }
       | { kind: 'rejected' }
@@ -128,7 +143,9 @@ export function createMessengerThreadUseCases(
       });
 
       const net = await NetInfo.fetch();
-      const online = Boolean(net.isConnected && net.isInternetReachable !== false);
+      const online = Boolean(
+        net.isConnected && net.isInternetReachable !== false,
+      );
       const input: SendMessageInput = {
         clientMessageId,
         kind: 'TEXT',
@@ -255,7 +272,9 @@ export function createMessengerThreadUseCases(
     },
 
     async ackDelivered(messageId: string): Promise<void> {
-      await authorizedFetch((token) => messagesApi.ackDelivered(token, messageId));
+      await authorizedFetch((token) =>
+        messagesApi.ackDelivered(token, messageId),
+      );
     },
 
     newClientMessageId: uuid,

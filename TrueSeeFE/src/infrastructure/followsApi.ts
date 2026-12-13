@@ -48,7 +48,9 @@ async function requestJson<T>(
   } catch {
     return {
       ok: false,
-      error: controller.signal.aborted ? { kind: 'timeout' } : { kind: 'network' },
+      error: controller.signal.aborted
+        ? { kind: 'timeout' }
+        : { kind: 'network' },
     };
   } finally {
     clearTimeout(timer);
@@ -56,8 +58,14 @@ async function requestJson<T>(
 }
 
 export interface FollowsApi {
-  follow(accessToken: string, targetUserId: string): Promise<AuthApiResult<FollowActionResponse>>;
-  unfollow(accessToken: string, targetUserId: string): Promise<AuthApiResult<FollowActionResponse>>;
+  follow(
+    accessToken: string,
+    targetUserId: string,
+  ): Promise<AuthApiResult<FollowActionResponse>>;
+  unfollow(
+    accessToken: string,
+    targetUserId: string,
+  ): Promise<AuthApiResult<FollowActionResponse>>;
   listFollowers(
     accessToken: string,
     targetUserId: string,

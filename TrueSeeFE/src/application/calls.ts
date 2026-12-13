@@ -1,6 +1,11 @@
 import type { createAuthorizedFetch } from '../infrastructure/authorizedFetch';
 import type { CallsApi } from '../infrastructure/callsApi';
-import type { CallMediaType, CallPage, CallRecord, CallTokenPayload } from '../domain/call';
+import type {
+  CallMediaType,
+  CallPage,
+  CallRecord,
+  CallTokenPayload,
+} from '../domain/call';
 
 type AuthFetch = ReturnType<typeof createAuthorizedFetch>;
 
@@ -43,7 +48,10 @@ function mapResult<T>(
   };
 }
 
-export function createCallsUseCases(authorizedFetch: AuthFetch, callsApi: CallsApi) {
+export function createCallsUseCases(
+  authorizedFetch: AuthFetch,
+  callsApi: CallsApi,
+) {
   return {
     async start(
       conversationId: string,
@@ -56,22 +64,30 @@ export function createCallsUseCases(authorizedFetch: AuthFetch, callsApi: CallsA
     },
 
     async accept(callId: string): Promise<CallOutcome<CallTokenPayload>> {
-      const result = await authorizedFetch((token) => callsApi.accept(token, callId));
+      const result = await authorizedFetch((token) =>
+        callsApi.accept(token, callId),
+      );
       return mapResult(result, 'Could not accept call.');
     },
 
     async reject(callId: string): Promise<CallOutcome<CallRecord>> {
-      const result = await authorizedFetch((token) => callsApi.reject(token, callId));
+      const result = await authorizedFetch((token) =>
+        callsApi.reject(token, callId),
+      );
       return mapResult(result, 'Could not reject call.');
     },
 
     async end(callId: string): Promise<CallOutcome<CallRecord>> {
-      const result = await authorizedFetch((token) => callsApi.end(token, callId));
+      const result = await authorizedFetch((token) =>
+        callsApi.end(token, callId),
+      );
       return mapResult(result, 'Could not end call.');
     },
 
     async markConnected(callId: string): Promise<CallOutcome<CallRecord>> {
-      const result = await authorizedFetch((token) => callsApi.connected(token, callId));
+      const result = await authorizedFetch((token) =>
+        callsApi.connected(token, callId),
+      );
       return mapResult(result, 'Could not mark connected.');
     },
 
@@ -79,7 +95,9 @@ export function createCallsUseCases(authorizedFetch: AuthFetch, callsApi: CallsA
       conversationId: string;
       cursor?: string;
     }): Promise<CallOutcome<CallPage>> {
-      const result = await authorizedFetch((token) => callsApi.list(token, opts));
+      const result = await authorizedFetch((token) =>
+        callsApi.list(token, opts),
+      );
       return mapResult(result, 'Could not load call history.');
     },
   };

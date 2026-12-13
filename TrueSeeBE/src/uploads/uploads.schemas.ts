@@ -4,7 +4,13 @@ import { ErrorCode as Codes } from '../common/error-codes.js';
 
 export const signatureRequestSchema = z
   .object({
-    purpose: z.enum(['avatar', 'post_media', 'post_video', 'chat_image', 'chat_video']),
+    purpose: z.enum([
+      'avatar',
+      'post_media',
+      'post_video',
+      'chat_image',
+      'chat_video',
+    ]),
   })
   .strict();
 

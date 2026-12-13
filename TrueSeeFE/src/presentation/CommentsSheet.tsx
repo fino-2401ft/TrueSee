@@ -34,7 +34,10 @@ interface CommentsSheetProps {
     content: string,
     parentId?: string,
   ) => Promise<Outcome<PostComment>>;
-  updateComment?: (commentId: string, content: string) => Promise<Outcome<PostComment>>;
+  updateComment?: (
+    commentId: string,
+    content: string,
+  ) => Promise<Outcome<PostComment>>;
   deleteComment?: (commentId: string) => Promise<Outcome<void>>;
   onClose: () => void;
   onCommented: (postId: string) => void;
@@ -163,7 +166,10 @@ export function CommentsSheet({
           </View>
 
           {loading ? (
-            <ActivityIndicator color={colors.signal} style={{ marginTop: 24 }} />
+            <ActivityIndicator
+              color={colors.signal}
+              style={{ marginTop: 24 }}
+            />
           ) : (
             <FlatList
               data={threads}
@@ -195,14 +201,18 @@ export function CommentsSheet({
                         ? () => {
                             const next = draft.trim() || thread.comment.content;
                             void (async () => {
-                              const out = await updateComment(thread.comment.id, next);
+                              const out = await updateComment(
+                                thread.comment.id,
+                                next,
+                              );
                               if (out.kind === 'ok') {
                                 setItems((prev) =>
                                   prev.map((c) =>
                                     c.id === out.data.id ? out.data : c,
                                   ),
                                 );
-                              } else if (out.kind === 'rejected') onSessionRejected();
+                              } else if (out.kind === 'rejected')
+                                onSessionRejected();
                             })();
                           }
                         : undefined
@@ -211,12 +221,17 @@ export function CommentsSheet({
                       deleteComment
                         ? () => {
                             void (async () => {
-                              const out = await deleteComment(thread.comment.id);
+                              const out = await deleteComment(
+                                thread.comment.id,
+                              );
                               if (out.kind === 'ok') {
                                 setItems((prev) =>
-                                  prev.filter((c) => c.id !== thread.comment.id),
+                                  prev.filter(
+                                    (c) => c.id !== thread.comment.id,
+                                  ),
                                 );
-                              } else if (out.kind === 'rejected') onSessionRejected();
+                              } else if (out.kind === 'rejected')
+                                onSessionRejected();
                             })();
                           }
                         : undefined
@@ -245,14 +260,18 @@ export function CommentsSheet({
                             ? () => {
                                 const next = draft.trim() || reply.content;
                                 void (async () => {
-                                  const out = await updateComment(reply.id, next);
+                                  const out = await updateComment(
+                                    reply.id,
+                                    next,
+                                  );
                                   if (out.kind === 'ok') {
                                     setItems((prev) =>
                                       prev.map((c) =>
                                         c.id === out.data.id ? out.data : c,
                                       ),
                                     );
-                                  } else if (out.kind === 'rejected') onSessionRejected();
+                                  } else if (out.kind === 'rejected')
+                                    onSessionRejected();
                                 })();
                               }
                             : undefined
@@ -263,8 +282,11 @@ export function CommentsSheet({
                                 void (async () => {
                                   const out = await deleteComment(reply.id);
                                   if (out.kind === 'ok') {
-                                    setItems((prev) => prev.filter((c) => c.id !== reply.id));
-                                  } else if (out.kind === 'rejected') onSessionRejected();
+                                    setItems((prev) =>
+                                      prev.filter((c) => c.id !== reply.id),
+                                    );
+                                  } else if (out.kind === 'rejected')
+                                    onSessionRejected();
                                 })();
                               }
                             : undefined
@@ -300,8 +322,16 @@ export function CommentsSheet({
                   multiline
                 />
                 <View style={styles.inputIcons}>
-                  <Ionicons name="camera-outline" size={18} color={colors.muted} />
-                  <Ionicons name="ellipsis-horizontal" size={16} color={colors.muted} />
+                  <Ionicons
+                    name="camera-outline"
+                    size={18}
+                    color={colors.muted}
+                  />
+                  <Ionicons
+                    name="ellipsis-horizontal"
+                    size={16}
+                    color={colors.muted}
+                  />
                   <View style={styles.gifBox}>
                     <Text style={styles.gifText}>GIF</Text>
                   </View>
@@ -357,7 +387,11 @@ function CommentRow({
   const name = commentName(comment);
   return (
     <View style={[styles.commentRow, nested && styles.commentRowNested]}>
-      <AvatarCircle url={comment.avatarUrl} label={name} size={nested ? 28 : 36} />
+      <AvatarCircle
+        url={comment.avatarUrl}
+        label={name}
+        size={nested ? 28 : 36}
+      />
       <View style={styles.commentMain}>
         <View style={styles.bubble}>
           <View style={styles.bubbleHeader}>
@@ -374,7 +408,11 @@ function CommentRow({
           <Text style={styles.commentBody}>{comment.content}</Text>
         </View>
         <View style={styles.commentActions}>
-          <Pressable onPress={onLike} style={styles.likeBtn} accessibilityRole="button">
+          <Pressable
+            onPress={onLike}
+            style={styles.likeBtn}
+            accessibilityRole="button"
+          >
             <Ionicons name="thumbs-up" size={14} color="#2F80ED" />
             <Text style={styles.likeCount}>{likeCount}</Text>
           </Pressable>

@@ -20,11 +20,13 @@ export type AuthApiError =
   | { kind: 'timeout' };
 
 export type AuthApiResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: AuthApiError };
+  { ok: true; data: T } | { ok: false; error: AuthApiError };
 
 export interface AuthApi {
-  register(email: string, password: string): Promise<AuthApiResult<AuthResponse>>;
+  register(
+    email: string,
+    password: string,
+  ): Promise<AuthApiResult<AuthResponse>>;
   login(email: string, password: string): Promise<AuthApiResult<AuthResponse>>;
   refresh(refreshToken: string): Promise<AuthApiResult<TokenPair>>;
   logout(accessToken: string): Promise<AuthApiResult<void>>;
@@ -49,13 +51,16 @@ async function parseError(
     // keep UNKNOWN
   }
   const retryRaw = response.headers.get('Retry-After');
-  const retryAfterSeconds = retryRaw ? Number.parseInt(retryRaw, 10) : undefined;
+  const retryAfterSeconds = retryRaw
+    ? Number.parseInt(retryRaw, 10)
+    : undefined;
   return {
     kind: 'api',
     status: response.status,
     code,
-    retryAfterSeconds:
-      Number.isFinite(retryAfterSeconds) ? retryAfterSeconds : undefined,
+    retryAfterSeconds: Number.isFinite(retryAfterSeconds)
+      ? retryAfterSeconds
+      : undefined,
   };
 }
 
@@ -87,7 +92,9 @@ async function requestJson<T>(
   } catch {
     return {
       ok: false,
-      error: controller.signal.aborted ? { kind: 'timeout' } : { kind: 'network' },
+      error: controller.signal.aborted
+        ? { kind: 'timeout' }
+        : { kind: 'network' },
     };
   } finally {
     clearTimeout(timer);
@@ -100,10 +107,14 @@ export function createAuthApi(
 ): AuthApi {
   return {
     register(email, password) {
-      return requestJson<AuthResponse>(fetchImpl, `${apiBaseUrl}/auth/register`, {
-        method: 'POST',
-        body: JSON.stringify({ email, password }),
-      });
+      return requestJson<AuthResponse>(
+        fetchImpl,
+        `${apiBaseUrl}/auth/register`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        },
+      );
     },
     login(email, password) {
       return requestJson<AuthResponse>(fetchImpl, `${apiBaseUrl}/auth/login`, {

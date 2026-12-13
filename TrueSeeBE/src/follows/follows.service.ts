@@ -24,13 +24,21 @@ export class FollowsService {
   private async ensureTargetExists(targetUserId: string): Promise<void> {
     const exists = await this.repository.userExists(targetUserId);
     if (!exists) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'User not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'User not found',
+      );
     }
   }
 
   private assertNotSelf(viewerId: string, targetUserId: string): void {
     if (viewerId === targetUserId) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Cannot follow yourself');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Cannot follow yourself',
+      );
     }
   }
 
@@ -40,7 +48,11 @@ export class FollowsService {
   ): Promise<PublicProfileWithFollowDto> {
     const user = await this.repository.getUserById(targetUserId);
     if (!user) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'User not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'User not found',
+      );
     }
 
     const [followerCount, followingCount, isFollowedByMe] = await Promise.all([

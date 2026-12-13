@@ -65,12 +65,16 @@ export function CallHistoryScreen(): React.JSX.Element {
         ...(next ? { cursor: next } : {}),
       });
       if (result.kind !== 'ok') {
-        setError(result.kind === 'error' ? result.message : 'Could not load calls');
+        setError(
+          result.kind === 'error' ? result.message : 'Could not load calls',
+        );
         setLoading(false);
         setLoadingMore(false);
         return;
       }
-      setItems((prev) => (next ? [...prev, ...result.data.items] : result.data.items));
+      setItems((prev) =>
+        next ? [...prev, ...result.data.items] : result.data.items,
+      );
       setCursor(result.data.nextCursor);
       setLoading(false);
       setLoadingMore(false);
@@ -90,7 +94,11 @@ export function CallHistoryScreen(): React.JSX.Element {
     <View style={styles.screen}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Ionicons name="chevron-back" size={28} color={colors.messengerBlue} />
+          <Ionicons
+            name="chevron-back"
+            size={28}
+            color={colors.messengerBlue}
+          />
         </Pressable>
         <Text style={styles.title}>Call history</Text>
         <View style={{ width: 28 }} />
@@ -133,10 +141,13 @@ export function CallHistoryScreen(): React.JSX.Element {
                     {peerName(item, me?.id ?? null)}
                   </Text>
                   <Text style={styles.sub}>
-                    {mine ? 'Outgoing' : 'Incoming'} · {statusLabel(item.status)}
+                    {mine ? 'Outgoing' : 'Incoming'} ·{' '}
+                    {statusLabel(item.status)}
                   </Text>
                 </View>
-                <Text style={styles.time}>{formatMessengerTime(item.createdAt)}</Text>
+                <Text style={styles.time}>
+                  {formatMessengerTime(item.createdAt)}
+                </Text>
               </View>
             );
           }}

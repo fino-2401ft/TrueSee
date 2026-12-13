@@ -20,10 +20,7 @@ import {
   type CurrentSessionInfo,
 } from '../common/current-session.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
-import {
-  FollowActionResponseDto,
-  FollowListPageDto,
-} from './follows.dto.js';
+import { FollowActionResponseDto, FollowListPageDto } from './follows.dto.js';
 import { FollowsService } from './follows.service.js';
 import {
   followListQuerySchema,
@@ -68,7 +65,9 @@ export class FollowsController {
   listFollowers(
     @CurrentSession() session: CurrentSessionInfo,
     @Param('id', ParseUUIDPipe) id: string,
-    @Query(new ZodValidationPipe(followListQuerySchema, mapFollowListQueryIssues))
+    @Query(
+      new ZodValidationPipe(followListQuerySchema, mapFollowListQueryIssues),
+    )
     query: FollowListQueryInput,
   ): Promise<FollowListPageDto> {
     return this.follows.listFollowers(session.userId, id, query);
@@ -83,7 +82,9 @@ export class FollowsController {
   listFollowing(
     @CurrentSession() session: CurrentSessionInfo,
     @Param('id', ParseUUIDPipe) id: string,
-    @Query(new ZodValidationPipe(followListQuerySchema, mapFollowListQueryIssues))
+    @Query(
+      new ZodValidationPipe(followListQuerySchema, mapFollowListQueryIssues),
+    )
     query: FollowListQueryInput,
   ): Promise<FollowListPageDto> {
     return this.follows.listFollowing(session.userId, id, query);

@@ -11,7 +11,10 @@ type DevicesApi = ReturnType<typeof createDevicesApi>;
 
 let lastTokenId: string | null = null;
 
-export function createPushRegistration(authorizedFetch: AuthFetch, devicesApi: DevicesApi) {
+export function createPushRegistration(
+  authorizedFetch: AuthFetch,
+  devicesApi: DevicesApi,
+) {
   async function register(): Promise<void> {
     const ok = await ensurePushPermissions();
     if (!ok) return;

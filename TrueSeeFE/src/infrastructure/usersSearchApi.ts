@@ -36,7 +36,12 @@ export function createUsersSearchApi(
   apiBaseUrl: string,
   fetchImpl: FetchLike = fetch,
 ): {
-  search(accessToken: string, q: string, cursor?: string, limit?: number): Promise<AuthApiResult<UserSearchPage>>;
+  search(
+    accessToken: string,
+    q: string,
+    cursor?: string,
+    limit?: number,
+  ): Promise<AuthApiResult<UserSearchPage>>;
 } {
   return {
     async search(accessToken, q, cursor, limit = 20) {
@@ -53,12 +58,15 @@ export function createUsersSearchApi(
           },
           signal: controller.signal,
         });
-        if (!response.ok) return { ok: false, error: await parseError(response) };
+        if (!response.ok)
+          return { ok: false, error: await parseError(response) };
         return { ok: true, data: (await response.json()) as UserSearchPage };
       } catch {
         return {
           ok: false,
-          error: controller.signal.aborted ? { kind: 'timeout' } : { kind: 'network' },
+          error: controller.signal.aborted
+            ? { kind: 'timeout' }
+            : { kind: 'network' },
         };
       } finally {
         clearTimeout(timer);

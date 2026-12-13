@@ -4,7 +4,12 @@ import { ErrorCode } from '../common/error-codes.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PushService } from '../notifications/push.service.js';
 import { NotificationType } from '../generated/prisma/enums.js';
-import type { CommentListDto, FeedPageDto, PostCommentDto, PostDto } from './posts.dto.js';
+import type {
+  CommentListDto,
+  FeedPageDto,
+  PostCommentDto,
+  PostDto,
+} from './posts.dto.js';
 import type {
   CommentInput,
   CreatePostInput,
@@ -12,7 +17,11 @@ import type {
   UpdateCommentInput,
   UpdatePostInput,
 } from './posts.schemas.js';
-import { PostsRepository, type CommentRow, type PostFeedRow } from './posts.repository.js';
+import {
+  PostsRepository,
+  type CommentRow,
+  type PostFeedRow,
+} from './posts.repository.js';
 
 export interface ProfileShareItemDto {
   shareId: string;
@@ -130,16 +139,27 @@ export class PostsService {
 
   async createPost(userId: string, input: CreatePostInput): Promise<PostDto> {
     this.assertVideoMedia(input);
-    const existing = await this.repository.findByClientPostId(userId, input.clientPostId);
+    const existing = await this.repository.findByClientPostId(
+      userId,
+      input.clientPostId,
+    );
     if (existing) return this.toCreateDto(existing);
     const created = await this.repository.createPost(userId, input);
     return this.toCreateDto(created);
   }
 
-  async updatePost(postId: string, userId: string, input: UpdatePostInput): Promise<PostDto> {
+  async updatePost(
+    postId: string,
+    userId: string,
+    input: UpdatePostInput,
+  ): Promise<PostDto> {
     const post = await this.ensureExists(postId);
     if (post.authorId !== userId) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Only the author can edit');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Only the author can edit',
+      );
     }
     await this.repository.updatePost(postId, {
       text: input.text,
@@ -151,7 +171,11 @@ export class PostsService {
   async deletePost(postId: string, userId: string): Promise<void> {
     const post = await this.ensureExists(postId);
     if (post.authorId !== userId) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Only the author can delete');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Only the author can delete',
+      );
     }
     await this.repository.deletePost(postId);
   }
@@ -162,18 +186,26 @@ export class PostsService {
     const page = rows.slice(0, query.limit).map((row) => this.mapPost(row));
     return {
       items: page,
-      nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null,
+      nextCursor: hasMore ? (page[page.length - 1]?.id ?? null) : null,
     };
   }
 
   async getPost(postId: string, viewerId: string): Promise<PostDto> {
     const row = await this.repository.findPostFeedRow(postId, viewerId);
     if (!row) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Post not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Post not found',
+      );
     }
     const allowed = await this.repository.viewerCanSeePost(row, viewerId);
     if (!allowed) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Post is not visible');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Post is not visible',
+      );
     }
     return this.mapPost(row);
   }
@@ -205,19 +237,36 @@ export class PostsService {
     await this.repository.unlike(postId, userId);
   }
 
-  async comment(postId: string, userId: string, input: CommentInput): Promise<PostCommentDto> {
+  async comment(
+    postId: string,
+    userId: string,
+    input: CommentInput,
+  ): Promise<PostCommentDto> {
     const post = await this.ensureExists(postId);
     const allowed = await this.repository.viewerCanSeePost(post, userId);
     if (!allowed) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Post is not visible');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Post is not visible',
+      );
     }
     if (input.parentId) {
       const parent = await this.repository.findCommentById(input.parentId);
       if (!parent || parent.postId !== postId) {
-        throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Parent comment not found');
+        throw new AppError(
+          ErrorCode.NOT_FOUND,
+          HttpStatus.NOT_FOUND,
+          'Parent comment not found',
+        );
       }
     }
-    const row = await this.repository.comment(postId, userId, input.content, input.parentId);
+    const row = await this.repository.comment(
+      postId,
+      userId,
+      input.content,
+      input.parentId,
+    );
     await this.notifications.createSocialNotification({
       recipientId: post.authorId,
       actorId: userId,
@@ -244,15 +293,27 @@ export class PostsService {
   ): Promise<PostCommentDto> {
     const comment = await this.repository.findCommentById(commentId);
     if (!comment) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Comment not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Comment not found',
+      );
     }
     if (comment.userId !== userId) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Only the author can edit');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Only the author can edit',
+      );
     }
     const post = await this.ensureExists(comment.postId);
     const allowed = await this.repository.viewerCanSeePost(post, userId);
     if (!allowed) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Post is not visible');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Post is not visible',
+      );
     }
     const row = await this.repository.updateComment(commentId, input.content);
     return this.mapComment(row);
@@ -261,15 +322,27 @@ export class PostsService {
   async deleteComment(commentId: string, userId: string): Promise<void> {
     const comment = await this.repository.findCommentById(commentId);
     if (!comment) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Comment not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Comment not found',
+      );
     }
     if (comment.userId !== userId) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Only the author can delete');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Only the author can delete',
+      );
     }
     const post = await this.ensureExists(comment.postId);
     const allowed = await this.repository.viewerCanSeePost(post, userId);
     if (!allowed) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Post is not visible');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Post is not visible',
+      );
     }
     await this.repository.deleteComment(commentId);
   }
@@ -284,7 +357,11 @@ export class PostsService {
     const post = await this.ensureExists(postId);
     const allowed = await this.repository.viewerCanSeePost(post, userId);
     if (!allowed) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Post is not visible');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Post is not visible',
+      );
     }
     const result = await this.repository.share(postId, userId);
     if (result.created) {
@@ -323,7 +400,10 @@ export class PostsService {
         });
         continue;
       }
-      const allowed = await this.repository.viewerCanSeePost(row.post, viewerId);
+      const allowed = await this.repository.viewerCanSeePost(
+        row.post,
+        viewerId,
+      );
       if (!allowed) {
         items.push({
           shareId: row.id,
@@ -345,14 +425,20 @@ export class PostsService {
     }
     return {
       items,
-      nextCursor: hasMore ? items[items.length - 1]?.shareId ?? null : null,
+      nextCursor: hasMore ? (items[items.length - 1]?.shareId ?? null) : null,
     };
   }
 
-  private async ensureExists(postId: string): Promise<import('../generated/prisma/client.js').Post> {
+  private async ensureExists(
+    postId: string,
+  ): Promise<import('../generated/prisma/client.js').Post> {
     const found = await this.repository.findPostById(postId);
     if (!found) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Post not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Post not found',
+      );
     }
     return found;
   }

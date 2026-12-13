@@ -91,7 +91,8 @@ export function validateAvatarAsset(
   size: number | undefined,
 ): boolean {
   if (!mime || !AVATAR_MIME.has(mime.toLowerCase())) return false;
-  if (size !== undefined && (size <= 0 || size > AVATAR_MAX_BYTES)) return false;
+  if (size !== undefined && (size <= 0 || size > AVATAR_MAX_BYTES))
+    return false;
   return true;
 }
 

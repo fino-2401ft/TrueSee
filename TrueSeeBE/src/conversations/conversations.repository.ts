@@ -19,9 +19,7 @@ export class ConversationsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   userExists(userId: string): Promise<boolean> {
-    return this.prisma.user
-      .count({ where: { id: userId } })
-      .then((c) => c > 0);
+    return this.prisma.user.count({ where: { id: userId } }).then((c) => c > 0);
   }
 
   hasFollowEdge(a: string, b: string): Promise<boolean> {
@@ -72,7 +70,9 @@ export class ConversationsRepository {
     memberIds: string[];
   }): Promise<ConversationWithMembers> {
     const { createdById, title, memberIds } = params;
-    const uniqueOthers = [...new Set(memberIds.filter((id) => id !== createdById))];
+    const uniqueOthers = [
+      ...new Set(memberIds.filter((id) => id !== createdById)),
+    ];
     return this.prisma.conversation.create({
       data: {
         type: ConversationType.GROUP,
@@ -144,7 +144,11 @@ export class ConversationsRepository {
                       leftAt: null,
                       userId: { not: userId },
                       OR: [
-                        { user: { username: { contains: q, mode: 'insensitive' } } },
+                        {
+                          user: {
+                            username: { contains: q, mode: 'insensitive' },
+                          },
+                        },
                         {
                           user: {
                             displayName: { contains: q, mode: 'insensitive' },
@@ -175,7 +179,11 @@ export class ConversationsRepository {
     return this.prisma.message.findUnique({ where: { id: messageId } });
   }
 
-  unreadCount(conversationId: string, userId: string, lastReadAt: Date | null): Promise<number> {
+  unreadCount(
+    conversationId: string,
+    userId: string,
+    lastReadAt: Date | null,
+  ): Promise<number> {
     return this.prisma.message.count({
       where: {
         conversationId,
@@ -215,7 +223,10 @@ export class ConversationsRepository {
     });
   }
 
-  rename(conversationId: string, title: string): Promise<ConversationWithMembers> {
+  rename(
+    conversationId: string,
+    title: string,
+  ): Promise<ConversationWithMembers> {
     return this.prisma.conversation.update({
       where: { id: conversationId },
       data: { title },
@@ -223,7 +234,10 @@ export class ConversationsRepository {
     });
   }
 
-  async addMembers(conversationId: string, userIds: string[]): Promise<ConversationWithMembers> {
+  async addMembers(
+    conversationId: string,
+    userIds: string[],
+  ): Promise<ConversationWithMembers> {
     for (const userId of userIds) {
       const existing = await this.prisma.conversationMember.findUnique({
         where: { conversationId_userId: { conversationId, userId } },
@@ -231,7 +245,11 @@ export class ConversationsRepository {
       if (existing?.leftAt) {
         await this.prisma.conversationMember.update({
           where: { id: existing.id },
-          data: { leftAt: null, joinedAt: new Date(), role: ConversationMemberRole.MEMBER },
+          data: {
+            leftAt: null,
+            joinedAt: new Date(),
+            role: ConversationMemberRole.MEMBER,
+          },
         });
       } else if (!existing) {
         await this.prisma.conversationMember.create({

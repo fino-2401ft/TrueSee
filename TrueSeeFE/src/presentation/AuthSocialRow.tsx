@@ -48,7 +48,11 @@ export function AuthSocialRow({
           style={({ pressed }) => [styles.btn, pressed && styles.btnPressed]}
         >
           {third === 'fingerprint' ? (
-            <Ionicons name="finger-print" size={22} color={colors.authCyanDeep} />
+            <Ionicons
+              name="finger-print"
+              size={22}
+              color={colors.authCyanDeep}
+            />
           ) : (
             <Ionicons name="infinite" size={22} color={colors.ink} />
           )}

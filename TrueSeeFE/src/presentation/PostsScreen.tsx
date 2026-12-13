@@ -38,7 +38,11 @@ interface PostsScreenProps {
   createPost: (
     text: string,
     visibility: PostVisibility,
-    media: Array<{ mediaType: 'IMAGE' | 'VIDEO'; url: string; durationSeconds?: number }>,
+    media: Array<{
+      mediaType: 'IMAGE' | 'VIDEO';
+      url: string;
+      durationSeconds?: number;
+    }>,
   ) => Promise<Outcome<PostItem>>;
   loadFeed: (cursor?: string) => Promise<Outcome<FeedPage>>;
   like: (postId: string) => Promise<Outcome<void>>;
@@ -49,7 +53,10 @@ interface PostsScreenProps {
     content: string,
     parentId?: string,
   ) => Promise<Outcome<PostComment>>;
-  updateComment?: (commentId: string, content: string) => Promise<Outcome<PostComment>>;
+  updateComment?: (
+    commentId: string,
+    content: string,
+  ) => Promise<Outcome<PostComment>>;
   deleteComment?: (commentId: string) => Promise<Outcome<void>>;
   share: (postId: string) => Promise<Outcome<void>>;
   pickAndUploadPostImage: () => Promise<Outcome<string>>;
@@ -84,7 +91,11 @@ function FeedPostCard({
   return (
     <View style={styles.postCard}>
       <View style={styles.postHeader}>
-        <AvatarCircle url={item.author.avatarUrl} label={authorLabel} size={40} />
+        <AvatarCircle
+          url={item.author.avatarUrl}
+          label={authorLabel}
+          size={40}
+        />
         <View style={styles.postHeaderMeta}>
           <View style={styles.nameRow}>
             <Text style={styles.authorName}>{authorLabel}</Text>
@@ -93,9 +104,15 @@ function FeedPostCard({
             ) : null}
           </View>
           <View style={styles.timeRow}>
-            <Text style={styles.timeText}>{formatRelativeTime(item.createdAt)}</Text>
+            <Text style={styles.timeText}>
+              {formatRelativeTime(item.createdAt)}
+            </Text>
             <Ionicons
-              name={item.visibility === 'PUBLIC' ? 'globe-outline' : 'people-outline'}
+              name={
+                item.visibility === 'PUBLIC'
+                  ? 'globe-outline'
+                  : 'people-outline'
+              }
               size={12}
               color={colors.muted}
             />
@@ -111,7 +128,11 @@ function FeedPostCard({
           <Image source={{ uri: media.url }} style={styles.media} />
           {media.mediaType === 'VIDEO' ? (
             <View style={styles.playHint} pointerEvents="none">
-              <Ionicons name="play-circle" size={48} color="rgba(255,255,255,0.9)" />
+              <Ionicons
+                name="play-circle"
+                size={48}
+                color="rgba(255,255,255,0.9)"
+              />
             </View>
           ) : null}
         </View>
@@ -122,35 +143,63 @@ function FeedPostCard({
           <View style={[styles.statBubble, { backgroundColor: '#2F80ED' }]}>
             <Ionicons name="thumbs-up" size={10} color={colors.white} />
           </View>
-          <View style={[styles.statBubble, { backgroundColor: colors.authCyanDeep, marginLeft: -4 }]}>
+          <View
+            style={[
+              styles.statBubble,
+              { backgroundColor: colors.authCyanDeep, marginLeft: -4 },
+            ]}
+          >
             <Ionicons name="shield-checkmark" size={10} color={colors.white} />
           </View>
-          <View style={[styles.statBubble, { backgroundColor: '#E74C3C', marginLeft: -4 }]}>
+          <View
+            style={[
+              styles.statBubble,
+              { backgroundColor: '#E74C3C', marginLeft: -4 },
+            ]}
+          >
             <Ionicons name="heart" size={10} color={colors.white} />
           </View>
           <Text style={styles.statCount}>{formatCount(item.likesCount)}</Text>
         </View>
         <Text style={styles.statSide}>
-          {formatCount(item.commentsCount)} comments · {formatCount(item.sharesCount)} shares
+          {formatCount(item.commentsCount)} comments ·{' '}
+          {formatCount(item.sharesCount)} shares
         </Text>
       </View>
 
       <View style={styles.actionBar}>
-        <Pressable onPress={onLikeToggle} style={styles.actionBtn} accessibilityRole="button">
+        <Pressable
+          onPress={onLikeToggle}
+          style={styles.actionBtn}
+          accessibilityRole="button"
+        >
           <Ionicons
             name={item.isLikedByMe ? 'thumbs-up' : 'thumbs-up-outline'}
             size={18}
             color={item.isLikedByMe ? '#2F80ED' : colors.slate}
           />
-          <Text style={[styles.actionLabel, item.isLikedByMe && styles.actionLabelOn]}>
+          <Text
+            style={[
+              styles.actionLabel,
+              item.isLikedByMe && styles.actionLabelOn,
+            ]}
+          >
             Like
           </Text>
         </Pressable>
-        <Pressable onPress={onComment} style={styles.actionBtn} accessibilityRole="button">
+        <Pressable
+          onPress={onComment}
+          style={styles.actionBtn}
+          accessibilityRole="button"
+        >
           <Ionicons name="chatbubble-outline" size={17} color={colors.slate} />
           <Text style={styles.actionLabel}>Comment</Text>
         </Pressable>
-        <Pressable onPress={onShare} style={styles.actionBtn} accessibilityRole="button">
+        <Pressable
+          onPress={onShare}
+          style={styles.actionBtn}
+          accessibilityRole="button"
+        >
           <Feather name="share" size={17} color={colors.slate} />
           <Text style={styles.actionLabel}>Share</Text>
         </Pressable>
@@ -178,7 +227,8 @@ export function PostsScreen({
   const [composerOpen, setComposerOpen] = useState(false);
   const [commentsPost, setCommentsPost] = useState<PostItem | null>(null);
   const [draftText, setDraftText] = useState('');
-  const [draftVisibility, setDraftVisibility] = useState<PostVisibility>('PUBLIC');
+  const [draftVisibility, setDraftVisibility] =
+    useState<PostVisibility>('PUBLIC');
   const [draftMediaUrls, setDraftMediaUrls] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
@@ -272,7 +322,10 @@ export function PostsScreen({
           </View>
         </Pressable>
         <View style={styles.composerActions}>
-          <Pressable style={styles.composerAction} onPress={() => setComposerOpen(true)}>
+          <Pressable
+            style={styles.composerAction}
+            onPress={() => setComposerOpen(true)}
+          >
             <Ionicons name="videocam" size={18} color="#E74C3C" />
             <Text style={styles.composerActionText}>Live</Text>
           </Pressable>
@@ -309,7 +362,10 @@ export function PostsScreen({
               accessibilityRole="button"
             >
               {story.coverUrl ? (
-                <Image source={{ uri: story.coverUrl }} style={styles.storyCover} />
+                <Image
+                  source={{ uri: story.coverUrl }}
+                  style={styles.storyCover}
+                />
               ) : (
                 <View style={[styles.storyCover, styles.storyCoverEmpty]} />
               )}
@@ -326,13 +382,20 @@ export function PostsScreen({
               accessibilityRole="button"
             >
               {story.coverUrl ? (
-                <Image source={{ uri: story.coverUrl }} style={styles.storyCover} />
+                <Image
+                  source={{ uri: story.coverUrl }}
+                  style={styles.storyCover}
+                />
               ) : (
                 <View style={[styles.storyCover, styles.storyCoverEmpty]} />
               )}
               <View style={styles.storyScrim} />
               <View style={styles.storyAvatarRing}>
-                <AvatarCircle url={story.avatarUrl} label={story.name} size={28} />
+                <AvatarCircle
+                  url={story.avatarUrl}
+                  label={story.name}
+                  size={28}
+                />
               </View>
               <Text style={styles.storyName} numberOfLines={1}>
                 {story.name}
@@ -344,7 +407,10 @@ export function PostsScreen({
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {loading ? (
-        <ActivityIndicator color={colors.signal} style={{ marginVertical: space.md }} />
+        <ActivityIndicator
+          color={colors.signal}
+          style={{ marginVertical: space.md }}
+        />
       ) : null}
     </View>
   );
@@ -391,20 +457,22 @@ export function PostsScreen({
           <FeedPostCard
             item={item}
             onLikeToggle={() => {
-              void (item.isLikedByMe ? unlike(item.id) : like(item.id)).then((res) => {
-                if (res.kind !== 'ok') return;
-                setItems((prev) =>
-                  prev.map((p) =>
-                    p.id === item.id
-                      ? {
-                          ...p,
-                          isLikedByMe: !p.isLikedByMe,
-                          likesCount: p.likesCount + (p.isLikedByMe ? -1 : 1),
-                        }
-                      : p,
-                  ),
-                );
-              });
+              void (item.isLikedByMe ? unlike(item.id) : like(item.id)).then(
+                (res) => {
+                  if (res.kind !== 'ok') return;
+                  setItems((prev) =>
+                    prev.map((p) =>
+                      p.id === item.id
+                        ? {
+                            ...p,
+                            isLikedByMe: !p.isLikedByMe,
+                            likesCount: p.likesCount + (p.isLikedByMe ? -1 : 1),
+                          }
+                        : p,
+                    ),
+                  );
+                },
+              );
             }}
             onComment={() => setCommentsPost(item)}
             onShare={() => {
@@ -412,7 +480,9 @@ export function PostsScreen({
                 if (res.kind !== 'ok') return;
                 setItems((prev) =>
                   prev.map((p) =>
-                    p.id === item.id ? { ...p, sharesCount: p.sharesCount + 1 } : p,
+                    p.id === item.id
+                      ? { ...p, sharesCount: p.sharesCount + 1 }
+                      : p,
                   ),
                 );
               });
@@ -436,7 +506,8 @@ export function PostsScreen({
         onAddImage={() => {
           void (async () => {
             const up = await pickAndUploadPostImage();
-            if (up.kind === 'ok') setDraftMediaUrls((prev) => [...prev, up.data]);
+            if (up.kind === 'ok')
+              setDraftMediaUrls((prev) => [...prev, up.data]);
             else if (up.kind !== 'rejected') setError('Image upload failed.');
           })();
         }}
@@ -463,7 +534,9 @@ export function PostsScreen({
         onCommented={(postId) => {
           setItems((prev) =>
             prev.map((p) =>
-              p.id === postId ? { ...p, commentsCount: p.commentsCount + 1 } : p,
+              p.id === postId
+                ? { ...p, commentsCount: p.commentsCount + 1 }
+                : p,
             ),
           );
           setCommentsPost((curr) =>
@@ -490,7 +563,12 @@ const styles = StyleSheet.create({
     paddingRight: space.md,
     paddingBottom: 10,
   },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },
+  topActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flexShrink: 0,
+  },
   iconBtn: {
     width: 36,
     height: 36,
@@ -535,7 +613,11 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 6,
   },
-  composerActionText: { ...type.caption, color: colors.slate, fontWeight: '600' },
+  composerActionText: {
+    ...type.caption,
+    color: colors.slate,
+    fontWeight: '600',
+  },
   stories: { paddingBottom: space.md, gap: 10 },
   storyCard: {
     width: 110,
@@ -615,7 +697,12 @@ const styles = StyleSheet.create({
   authorName: { ...type.button, color: colors.ink, fontSize: 15 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   timeText: { ...type.caption, color: colors.muted },
-  postBody: { ...type.body, color: colors.ink, marginTop: space.sm, lineHeight: 22 },
+  postBody: {
+    ...type.body,
+    color: colors.ink,
+    marginTop: space.sm,
+    lineHeight: 22,
+  },
   mediaWrap: {
     marginTop: space.sm,
     borderRadius: 14,

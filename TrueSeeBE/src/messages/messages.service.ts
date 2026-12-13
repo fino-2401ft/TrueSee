@@ -43,7 +43,9 @@ export class MessagesService {
   ) {}
 
   toDto(message: MessageWithRelations, viewerId: string): MessageDto {
-    const eligible = message.readReceipts.filter((r) => r.userId !== message.senderId);
+    const eligible = message.readReceipts.filter(
+      (r) => r.userId !== message.senderId,
+    );
     // eligibleMemberCount approximated from delivery/read context — refine with active members when mapping group
     const deliveredOthers = message.deliveryReceipts.filter(
       (d) => d.userId !== message.senderId,
@@ -67,7 +69,9 @@ export class MessagesService {
       createdAt: message.createdAt.toISOString(),
       delivery: {
         deliveredCount: deliveredOthers.length,
-        deliveredToMe: message.deliveryReceipts.some((d) => d.userId === viewerId),
+        deliveredToMe: message.deliveryReceipts.some(
+          (d) => d.userId === viewerId,
+        ),
       },
       read: {
         readCount: eligible.length,
@@ -83,8 +87,12 @@ export class MessagesService {
     viewerId: string,
   ): Promise<MessageDto> {
     const dto = this.toDto(message, viewerId);
-    const memberIds = await this.repository.activeMemberUserIds(message.conversationId);
-    const eligibleCount = memberIds.filter((id) => id !== message.senderId).length;
+    const memberIds = await this.repository.activeMemberUserIds(
+      message.conversationId,
+    );
+    const eligibleCount = memberIds.filter(
+      (id) => id !== message.senderId,
+    ).length;
     if (dto.read) {
       dto.read.eligibleMemberCount = Math.max(eligibleCount, 0);
     }
@@ -111,7 +119,11 @@ export class MessagesService {
 
     if (input.kind === 'VIDEO') {
       const video = (input.media ?? []).find((m) => m.resourceType === 'video');
-      if (!video || video.durationSeconds == null || video.durationSeconds > 30) {
+      if (
+        !video ||
+        video.durationSeconds == null ||
+        video.durationSeconds > 30
+      ) {
         throw new AppError(
           ErrorCode.VIDEO_DURATION_EXCEEDED,
           HttpStatus.BAD_REQUEST,
@@ -183,8 +195,12 @@ export class MessagesService {
     };
   }
 
-  async sync(viewerId: string, query: MessageSyncQueryInput): Promise<MessagePageDto> {
-    const conversationIds = await this.repository.conversationIdsForUser(viewerId);
+  async sync(
+    viewerId: string,
+    query: MessageSyncQueryInput,
+  ): Promise<MessagePageDto> {
+    const conversationIds =
+      await this.repository.conversationIdsForUser(viewerId);
     let cursorCreatedAt: Date | undefined;
     let cursorId: string | undefined;
     if (query.cursor) {
@@ -215,12 +231,22 @@ export class MessagesService {
     };
   }
 
-  async ackDelivered(viewerId: string, messageId: string): Promise<MessageDto | null> {
+  async ackDelivered(
+    viewerId: string,
+    messageId: string,
+  ): Promise<MessageDto | null> {
     const message = await this.repository.findById(messageId);
     if (!message) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Message not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Message not found',
+      );
     }
-    await this.conversations.assertActiveMember(message.conversationId, viewerId);
+    await this.conversations.assertActiveMember(
+      message.conversationId,
+      viewerId,
+    );
     if (message.senderId === viewerId) {
       return this.toDtoWithMembers(message, viewerId);
     }

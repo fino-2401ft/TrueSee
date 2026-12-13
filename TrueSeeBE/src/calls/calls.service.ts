@@ -105,7 +105,10 @@ export class CallsService {
     }
   }
 
-  private scheduleMissed(callId: string, onMissed: (call: CallWithUsers) => void): void {
+  private scheduleMissed(
+    callId: string,
+    onMissed: (call: CallWithUsers) => void,
+  ): void {
     this.clearRingTimeout(callId);
     const timeout = setTimeout(() => {
       void (async () => {
@@ -128,9 +131,15 @@ export class CallsService {
     isPeerConnected: (userId: string) => Promise<boolean>,
   ): Promise<CallTokenDto> {
     this.requireLiveKit();
-    const conversation = await this.repository.findConversation(input.conversationId);
+    const conversation = await this.repository.findConversation(
+      input.conversationId,
+    );
     if (!conversation) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Conversation not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Conversation not found',
+      );
     }
     if (conversation.type !== ConversationType.DIRECT) {
       throw new AppError(
@@ -150,7 +159,11 @@ export class CallsService {
     }
     const peer = activeMembers.find((m) => m.userId !== callerId);
     if (!peer) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Peer not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Peer not found',
+      );
     }
 
     const callerBusy = await this.repository.findActiveForUser(callerId);
@@ -225,10 +238,18 @@ export class CallsService {
     this.requireLiveKit();
     const call = await this.repository.findById(callId);
     if (!call) {
-      throw new AppError(ErrorCode.CALL_NOT_FOUND, HttpStatus.NOT_FOUND, 'Call not found');
+      throw new AppError(
+        ErrorCode.CALL_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Call not found',
+      );
     }
     if (call.calleeId !== userId) {
-      throw new AppError(ErrorCode.CALL_FORBIDDEN, HttpStatus.FORBIDDEN, 'Only callee can accept');
+      throw new AppError(
+        ErrorCode.CALL_FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Only callee can accept',
+      );
     }
     if (call.status !== CallStatus.RINGING) {
       throw new AppError(
@@ -255,10 +276,18 @@ export class CallsService {
   ): Promise<CallDto> {
     const call = await this.repository.findById(callId);
     if (!call) {
-      throw new AppError(ErrorCode.CALL_NOT_FOUND, HttpStatus.NOT_FOUND, 'Call not found');
+      throw new AppError(
+        ErrorCode.CALL_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Call not found',
+      );
     }
     if (call.calleeId !== userId) {
-      throw new AppError(ErrorCode.CALL_FORBIDDEN, HttpStatus.FORBIDDEN, 'Only callee can reject');
+      throw new AppError(
+        ErrorCode.CALL_FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Only callee can reject',
+      );
     }
     if (call.status !== CallStatus.RINGING) {
       throw new AppError(
@@ -285,10 +314,18 @@ export class CallsService {
   ): Promise<CallDto> {
     const call = await this.repository.findById(callId);
     if (!call) {
-      throw new AppError(ErrorCode.CALL_NOT_FOUND, HttpStatus.NOT_FOUND, 'Call not found');
+      throw new AppError(
+        ErrorCode.CALL_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Call not found',
+      );
     }
     if (call.callerId !== userId && call.calleeId !== userId) {
-      throw new AppError(ErrorCode.CALL_FORBIDDEN, HttpStatus.FORBIDDEN, 'Not a call participant');
+      throw new AppError(
+        ErrorCode.CALL_FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Not a call participant',
+      );
     }
     if (
       call.status === CallStatus.ENDED ||
@@ -300,7 +337,8 @@ export class CallsService {
     }
     this.clearRingTimeout(callId);
     const wasConnected =
-      call.status === CallStatus.CONNECTED || call.status === CallStatus.CONNECTING;
+      call.status === CallStatus.CONNECTED ||
+      call.status === CallStatus.CONNECTING;
     const updated = await this.repository.updateStatus(callId, {
       status: wasConnected ? CallStatus.ENDED : CallStatus.FAILED,
       endedAt: new Date(),
@@ -315,13 +353,24 @@ export class CallsService {
   async markConnected(userId: string, callId: string): Promise<CallDto> {
     const call = await this.repository.findById(callId);
     if (!call) {
-      throw new AppError(ErrorCode.CALL_NOT_FOUND, HttpStatus.NOT_FOUND, 'Call not found');
+      throw new AppError(
+        ErrorCode.CALL_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Call not found',
+      );
     }
     if (call.callerId !== userId && call.calleeId !== userId) {
-      throw new AppError(ErrorCode.CALL_FORBIDDEN, HttpStatus.FORBIDDEN, 'Not a call participant');
+      throw new AppError(
+        ErrorCode.CALL_FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Not a call participant',
+      );
     }
     if (call.status === CallStatus.CONNECTED) return this.toDto(call);
-    if (call.status !== CallStatus.CONNECTING && call.status !== CallStatus.RINGING) {
+    if (
+      call.status !== CallStatus.CONNECTING &&
+      call.status !== CallStatus.RINGING
+    ) {
       throw new AppError(
         ErrorCode.CALL_INVALID_STATE,
         HttpStatus.BAD_REQUEST,
@@ -338,19 +387,37 @@ export class CallsService {
   async getToken(userId: string, callId: string): Promise<CallTokenDto> {
     const call = await this.repository.findById(callId);
     if (!call) {
-      throw new AppError(ErrorCode.CALL_NOT_FOUND, HttpStatus.NOT_FOUND, 'Call not found');
+      throw new AppError(
+        ErrorCode.CALL_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Call not found',
+      );
     }
     if (call.callerId !== userId && call.calleeId !== userId) {
-      throw new AppError(ErrorCode.CALL_FORBIDDEN, HttpStatus.FORBIDDEN, 'Not a call participant');
+      throw new AppError(
+        ErrorCode.CALL_FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Not a call participant',
+      );
     }
     const tokens = await this.createLiveKitToken(call, userId);
-    return { call: this.toDto(call), token: tokens.token, livekitUrl: tokens.livekitUrl };
+    return {
+      call: this.toDto(call),
+      token: tokens.token,
+      livekitUrl: tokens.livekitUrl,
+    };
   }
 
   async list(userId: string, query: CallListQueryInput): Promise<CallPageDto> {
-    const conversation = await this.repository.findConversation(query.conversationId);
+    const conversation = await this.repository.findConversation(
+      query.conversationId,
+    );
     if (!conversation) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Conversation not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Conversation not found',
+      );
     }
     const member = conversation.members.find(
       (m) => m.userId === userId && m.leftAt === null,

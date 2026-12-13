@@ -1,6 +1,25 @@
-import { Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { CurrentSession, type CurrentSessionInfo } from '../common/current-session.decorator.js';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+import {
+  CurrentSession,
+  type CurrentSessionInfo,
+} from '../common/current-session.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { NotificationPageDto } from './notifications.dto.js';
 import {
@@ -24,7 +43,9 @@ export class NotificationsController {
   @ApiOkResponse({ type: NotificationPageDto })
   list(
     @CurrentSession() session: CurrentSessionInfo,
-    @Query(new ZodValidationPipe(notificationListQuerySchema, mapNotificationIssues))
+    @Query(
+      new ZodValidationPipe(notificationListQuerySchema, mapNotificationIssues),
+    )
     query: NotificationListQueryInput,
   ): Promise<NotificationPageDto> {
     return this.notifications.list(session.userId, query);

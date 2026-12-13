@@ -49,13 +49,20 @@ export interface AppDeps {
   deleteComment: ReturnType<typeof createPostsUseCases>['deleteComment'];
   sharePost: ReturnType<typeof createPostsUseCases>['share'];
   getPost: ReturnType<typeof createPostsUseCases>['getPost'];
-  pickAndUploadPostImage: ReturnType<typeof createPostsUseCases>['pickAndUploadPostImage'];
-  pickAndUploadPostVideo: ReturnType<typeof createPostsUseCases>['pickAndUploadPostVideo'];
+  pickAndUploadPostImage: ReturnType<
+    typeof createPostsUseCases
+  >['pickAndUploadPostImage'];
+  pickAndUploadPostVideo: ReturnType<
+    typeof createPostsUseCases
+  >['pickAndUploadPostVideo'];
   searchUsers: (
     q: string,
     cursor?: string,
   ) => Promise<
-    | { kind: 'ok'; data: import('../infrastructure/usersSearchApi').UserSearchPage }
+    | {
+        kind: 'ok';
+        data: import('../infrastructure/usersSearchApi').UserSearchPage;
+      }
     | { kind: 'rejected' }
     | { kind: 'offline' }
     | { kind: 'error'; message: string }
@@ -85,21 +92,43 @@ export interface AppDeps {
   getAccessToken: () => Promise<string | null>;
   listConversations: ReturnType<typeof createMessengerListUseCases>['list'];
   getConversation: ReturnType<typeof createMessengerListUseCases>['get'];
-  markConversationRead: ReturnType<typeof createMessengerListUseCases>['markRead'];
-  createDirectChat: ReturnType<typeof createMessengerListUseCases>['createDirect'];
-  createGroupChat: ReturnType<typeof createMessengerListUseCases>['createGroup'];
-  listEligibleChatPeers: ReturnType<typeof createMessengerListUseCases>['eligiblePeers'];
+  markConversationRead: ReturnType<
+    typeof createMessengerListUseCases
+  >['markRead'];
+  createDirectChat: ReturnType<
+    typeof createMessengerListUseCases
+  >['createDirect'];
+  createGroupChat: ReturnType<
+    typeof createMessengerListUseCases
+  >['createGroup'];
+  listEligibleChatPeers: ReturnType<
+    typeof createMessengerListUseCases
+  >['eligiblePeers'];
   loadMessages: ReturnType<typeof createMessengerThreadUseCases>['loadHistory'];
   sendChatText: ReturnType<typeof createMessengerThreadUseCases>['sendText'];
   sendChatMedia: ReturnType<typeof createMessengerThreadUseCases>['sendMedia'];
-  ackMessageDelivered: ReturnType<typeof createMessengerThreadUseCases>['ackDelivered'];
-  connectChatSocket: ReturnType<typeof createMessengerThreadUseCases>['connectSocket'];
-  disconnectChatSocket: ReturnType<typeof createMessengerThreadUseCases>['disconnectSocket'];
-  joinChatConversation: ReturnType<typeof createMessengerThreadUseCases>['join'];
-  leaveChatConversation: ReturnType<typeof createMessengerThreadUseCases>['leave'];
+  ackMessageDelivered: ReturnType<
+    typeof createMessengerThreadUseCases
+  >['ackDelivered'];
+  connectChatSocket: ReturnType<
+    typeof createMessengerThreadUseCases
+  >['connectSocket'];
+  disconnectChatSocket: ReturnType<
+    typeof createMessengerThreadUseCases
+  >['disconnectSocket'];
+  joinChatConversation: ReturnType<
+    typeof createMessengerThreadUseCases
+  >['join'];
+  leaveChatConversation: ReturnType<
+    typeof createMessengerThreadUseCases
+  >['leave'];
   setChatSocketHandlers: (handlers: ChatSocketHandlers) => void;
-  pickChatImage: ReturnType<typeof createMessengerMediaUseCases>['pickAndBuildImageInput'];
-  pickChatVideo: ReturnType<typeof createMessengerMediaUseCases>['pickAndBuildVideoInput'];
+  pickChatImage: ReturnType<
+    typeof createMessengerMediaUseCases
+  >['pickAndBuildImageInput'];
+  pickChatVideo: ReturnType<
+    typeof createMessengerMediaUseCases
+  >['pickAndBuildVideoInput'];
   startMessengerSync: ReturnType<typeof createMessengerSync>['start'];
   startCall: (
     conversationId: string,

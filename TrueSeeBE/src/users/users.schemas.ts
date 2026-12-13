@@ -3,9 +3,7 @@ import type { ErrorCode } from '../common/error-codes.js';
 import { ErrorCode as Codes } from '../common/error-codes.js';
 
 const optionalUrl = z.string().url().nullable().optional();
-const optionalText = (
-  max: number,
-): z.ZodOptional<z.ZodNullable<z.ZodString>> =>
+const optionalText = (max: number): z.ZodOptional<z.ZodNullable<z.ZodString>> =>
   z.string().max(max).nullable().optional();
 
 export const patchProfileSchema = z

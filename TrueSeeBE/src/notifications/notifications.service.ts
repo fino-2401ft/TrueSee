@@ -2,7 +2,10 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppError } from '../common/app-error.js';
 import { ErrorCode } from '../common/error-codes.js';
 import type { NotificationType } from '../generated/prisma/client.js';
-import type { NotificationItemDto, NotificationPageDto } from './notifications.dto.js';
+import type {
+  NotificationItemDto,
+  NotificationPageDto,
+} from './notifications.dto.js';
 import { NotificationsRepository } from './notifications.repository.js';
 import type { NotificationListQueryInput } from './notifications.schemas.js';
 
@@ -79,7 +82,7 @@ export class NotificationsService {
 
     return {
       items,
-      nextCursor: hasMore ? items[items.length - 1]?.id ?? null : null,
+      nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
       unreadCount,
     };
   }
@@ -87,7 +90,11 @@ export class NotificationsService {
   async markRead(recipientId: string, id: string): Promise<void> {
     const found = await this.repository.findOwned(id, recipientId);
     if (!found) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'Notification not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Notification not found',
+      );
     }
     await this.repository.markRead(id, recipientId);
   }

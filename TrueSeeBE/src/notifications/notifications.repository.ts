@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
-import type { Notification, NotificationType, Post, PostMedia, User } from '../generated/prisma/client.js';
+import type {
+  Notification,
+  NotificationType,
+  Post,
+  PostMedia,
+  User,
+} from '../generated/prisma/client.js';
 
 export type NotificationRow = Notification & {
   actor: User;
@@ -47,7 +53,9 @@ export class NotificationsRepository {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: {
         actor: true,
-        post: { include: { media: { orderBy: { createdAt: 'asc' }, take: 1 } } },
+        post: {
+          include: { media: { orderBy: { createdAt: 'asc' }, take: 1 } },
+        },
       },
     });
   }

@@ -63,7 +63,9 @@ export function createPostsUseCases(
       return { kind: 'error', message: 'No image selected.' };
     }
 
-    const sig = await authorizedFetch((token) => uploadsApi.createPostMediaSignature(token));
+    const sig = await authorizedFetch((token) =>
+      uploadsApi.createPostMediaSignature(token),
+    );
     if (sig.kind !== 'ok') return mapOutcome(sig);
 
     const uploaded = await uploadImageToCloudinary(
@@ -95,7 +97,8 @@ export function createPostsUseCases(
       return { kind: 'error', message: 'No video selected.' };
     }
     const asset = picked.assets[0];
-    const durationSeconds = asset.duration != null ? asset.duration / 1000 : null;
+    const durationSeconds =
+      asset.duration != null ? asset.duration / 1000 : null;
     if (durationSeconds == null) {
       return { kind: 'error', message: 'VIDEO_DURATION_MISSING' };
     }
@@ -124,7 +127,11 @@ export function createPostsUseCases(
   async function createPost(
     text: string,
     visibility: PostVisibility,
-    media: Array<{ mediaType: 'IMAGE' | 'VIDEO'; url: string; durationSeconds?: number }>,
+    media: Array<{
+      mediaType: 'IMAGE' | 'VIDEO';
+      url: string;
+      durationSeconds?: number;
+    }>,
   ): Promise<PostOutcome<PostItem>> {
     const clientPostId = newClientId();
     const body = {
@@ -133,7 +140,9 @@ export function createPostsUseCases(
       visibility,
       media,
     };
-    const out = await authorizedFetch((token) => postsApi.createPost(token, body));
+    const out = await authorizedFetch((token) =>
+      postsApi.createPost(token, body),
+    );
     if (out.kind === 'offline' && sqlite && getUserId) {
       const userId = getUserId();
       if (userId) {
@@ -180,7 +189,12 @@ export function createPostsUseCases(
             clientPostId,
             text,
             visibility,
-            author: { id: userId, username: null, displayName: null, avatarUrl: null },
+            author: {
+              id: userId,
+              username: null,
+              displayName: null,
+              avatarUrl: null,
+            },
             media: media.map((m, i) => ({
               id: String(i),
               mediaType: m.mediaType,
@@ -206,12 +220,16 @@ export function createPostsUseCases(
     body: { text?: string; visibility?: PostVisibility },
   ): Promise<PostOutcome<PostItem>> {
     return mapOutcome(
-      await authorizedFetch((token) => postsApi.updatePost(token, postId, body)),
+      await authorizedFetch((token) =>
+        postsApi.updatePost(token, postId, body),
+      ),
     );
   }
 
   async function deletePost(postId: string): Promise<PostOutcome<void>> {
-    return mapOutcome(await authorizedFetch((token) => postsApi.deletePost(token, postId)));
+    return mapOutcome(
+      await authorizedFetch((token) => postsApi.deletePost(token, postId)),
+    );
   }
 
   async function loadFeed(cursor?: string): Promise<PostOutcome<FeedPage>> {
@@ -220,14 +238,20 @@ export function createPostsUseCases(
   }
 
   async function like(postId: string): Promise<PostOutcome<void>> {
-    return mapOutcome(await authorizedFetch((token) => postsApi.like(token, postId)));
+    return mapOutcome(
+      await authorizedFetch((token) => postsApi.like(token, postId)),
+    );
   }
 
   async function unlike(postId: string): Promise<PostOutcome<void>> {
-    return mapOutcome(await authorizedFetch((token) => postsApi.unlike(token, postId)));
+    return mapOutcome(
+      await authorizedFetch((token) => postsApi.unlike(token, postId)),
+    );
   }
 
-  async function listComments(postId: string): Promise<PostOutcome<CommentList>> {
+  async function listComments(
+    postId: string,
+  ): Promise<PostOutcome<CommentList>> {
     return mapOutcome(
       await authorizedFetch((token) => postsApi.listComments(token, postId)),
     );
@@ -239,7 +263,9 @@ export function createPostsUseCases(
     parentId?: string,
   ): Promise<PostOutcome<PostComment>> {
     return mapOutcome(
-      await authorizedFetch((token) => postsApi.comment(token, postId, content, parentId)),
+      await authorizedFetch((token) =>
+        postsApi.comment(token, postId, content, parentId),
+      ),
     );
   }
 
@@ -248,22 +274,30 @@ export function createPostsUseCases(
     content: string,
   ): Promise<PostOutcome<PostComment>> {
     return mapOutcome(
-      await authorizedFetch((token) => postsApi.updateComment(token, commentId, content)),
+      await authorizedFetch((token) =>
+        postsApi.updateComment(token, commentId, content),
+      ),
     );
   }
 
   async function deleteComment(commentId: string): Promise<PostOutcome<void>> {
     return mapOutcome(
-      await authorizedFetch((token) => postsApi.deleteComment(token, commentId)),
+      await authorizedFetch((token) =>
+        postsApi.deleteComment(token, commentId),
+      ),
     );
   }
 
   async function share(postId: string): Promise<PostOutcome<void>> {
-    return mapOutcome(await authorizedFetch((token) => postsApi.share(token, postId)));
+    return mapOutcome(
+      await authorizedFetch((token) => postsApi.share(token, postId)),
+    );
   }
 
   async function getPost(postId: string): Promise<PostOutcome<PostItem>> {
-    return mapOutcome(await authorizedFetch((token) => postsApi.getPost(token, postId)));
+    return mapOutcome(
+      await authorizedFetch((token) => postsApi.getPost(token, postId)),
+    );
   }
 
   return {

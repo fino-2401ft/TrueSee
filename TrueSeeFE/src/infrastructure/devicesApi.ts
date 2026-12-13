@@ -1,6 +1,9 @@
 import type { AuthApiError, AuthApiResult } from './authApi';
 import { AUTH_TIMEOUT_MS } from './authApi';
-import type { PushPlatform, PushRegistration } from '../domain/pushRegistration';
+import type {
+  PushPlatform,
+  PushRegistration,
+} from '../domain/pushRegistration';
 
 type FetchLike = (
   url: string,
@@ -46,12 +49,15 @@ export function createDevicesApi(
           body: JSON.stringify({ token, platform }),
           signal: controller.signal,
         });
-        if (!response.ok) return { ok: false, error: await parseError(response) };
+        if (!response.ok)
+          return { ok: false, error: await parseError(response) };
         return { ok: true, data: (await response.json()) as PushRegistration };
       } catch {
         return {
           ok: false,
-          error: controller.signal.aborted ? { kind: 'timeout' } : { kind: 'network' },
+          error: controller.signal.aborted
+            ? { kind: 'timeout' }
+            : { kind: 'network' },
         };
       } finally {
         clearTimeout(timer);
@@ -61,11 +67,14 @@ export function createDevicesApi(
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), AUTH_TIMEOUT_MS);
       try {
-        const response = await fetchImpl(`${apiBaseUrl}/devices/push-tokens/${id}`, {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${accessToken}` },
-          signal: controller.signal,
-        });
+        const response = await fetchImpl(
+          `${apiBaseUrl}/devices/push-tokens/${id}`,
+          {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${accessToken}` },
+            signal: controller.signal,
+          },
+        );
         if (!response.ok && response.status !== 204) {
           return { ok: false, error: await parseError(response) };
         }
@@ -73,7 +82,9 @@ export function createDevicesApi(
       } catch {
         return {
           ok: false,
-          error: controller.signal.aborted ? { kind: 'timeout' } : { kind: 'network' },
+          error: controller.signal.aborted
+            ? { kind: 'timeout' }
+            : { kind: 'network' },
         };
       } finally {
         clearTimeout(timer);

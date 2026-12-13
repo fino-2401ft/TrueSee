@@ -1,6 +1,10 @@
 import type { createAuthorizedFetch } from '../infrastructure/authorizedFetch';
 import type { ConversationsApi } from '../infrastructure/conversationsApi';
-import type { ConversationPage, ConversationSummary, ChatUserPublic } from '../domain/conversation';
+import type {
+  ConversationPage,
+  ConversationSummary,
+  ChatUserPublic,
+} from '../domain/conversation';
 
 type AuthFetch = ReturnType<typeof createAuthorizedFetch>;
 
@@ -9,7 +13,10 @@ export function createMessengerListUseCases(
   conversationsApi: ConversationsApi,
 ) {
   return {
-    async list(opts?: { cursor?: string; q?: string }): Promise<
+    async list(opts?: {
+      cursor?: string;
+      q?: string;
+    }): Promise<
       | { kind: 'ok'; data: ConversationPage }
       | { kind: 'rejected' }
       | { kind: 'offline' }
@@ -21,27 +28,39 @@ export function createMessengerListUseCases(
       if (result.kind === 'ok') return { kind: 'ok', data: result.data };
       if (result.kind === 'rejected') return { kind: 'rejected' };
       if (result.kind === 'offline') return { kind: 'offline' };
-      return { kind: 'error', message: result.code ?? 'Could not load conversations.' };
+      return {
+        kind: 'error',
+        message: result.code ?? 'Could not load conversations.',
+      };
     },
 
-    async get(id: string): Promise<
+    async get(
+      id: string,
+    ): Promise<
       | { kind: 'ok'; data: ConversationSummary }
       | { kind: 'rejected' }
       | { kind: 'offline' }
       | { kind: 'error'; message: string }
     > {
-      const result = await authorizedFetch((token) => conversationsApi.get(token, id));
+      const result = await authorizedFetch((token) =>
+        conversationsApi.get(token, id),
+      );
       if (result.kind === 'ok') return { kind: 'ok', data: result.data };
       if (result.kind === 'rejected') return { kind: 'rejected' };
       if (result.kind === 'offline') return { kind: 'offline' };
-      return { kind: 'error', message: result.code ?? 'Could not load conversation.' };
+      return {
+        kind: 'error',
+        message: result.code ?? 'Could not load conversation.',
+      };
     },
 
     async markRead(id: string): Promise<void> {
       await authorizedFetch((token) => conversationsApi.markRead(token, id));
     },
 
-    async createDirect(peerUserId: string): Promise<
+    async createDirect(
+      peerUserId: string,
+    ): Promise<
       | { kind: 'ok'; data: ConversationSummary }
       | { kind: 'rejected' }
       | { kind: 'offline' }
@@ -60,7 +79,10 @@ export function createMessengerListUseCases(
       };
     },
 
-    async createGroup(title: string, memberIds: string[]): Promise<
+    async createGroup(
+      title: string,
+      memberIds: string[],
+    ): Promise<
       | { kind: 'ok'; data: ConversationSummary }
       | { kind: 'rejected' }
       | { kind: 'offline' }

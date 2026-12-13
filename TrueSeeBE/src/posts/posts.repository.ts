@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { PostVisibility } from '../generated/prisma/enums.js';
-import type { Post, PostComment, PostLike, PostMedia, User } from '../generated/prisma/client.js';
+import type {
+  Post,
+  PostComment,
+  PostLike,
+  PostMedia,
+  User,
+} from '../generated/prisma/client.js';
 import type { CreatePostInput } from './posts.schemas.js';
 
 export interface PostFeedRow extends Post {
@@ -32,7 +38,10 @@ export class PostsRepository {
     });
   }
 
-  createPost(authorId: string, input: CreatePostInput): Promise<Post & { author: User; media: PostMedia[] }> {
+  createPost(
+    authorId: string,
+    input: CreatePostInput,
+  ): Promise<Post & { author: User; media: PostMedia[] }> {
     return this.prisma.post.create({
       data: {
         authorId,
@@ -62,7 +71,9 @@ export class PostsRepository {
       where: { id: postId },
       data: {
         ...(data.text !== undefined ? { text: data.text.trim() } : {}),
-        ...(data.visibility !== undefined ? { visibility: data.visibility } : {}),
+        ...(data.visibility !== undefined
+          ? { visibility: data.visibility }
+          : {}),
       },
       include: { author: true, media: true },
     });
@@ -84,7 +95,11 @@ export class PostsRepository {
     return this.prisma.postComment.delete({ where: { id: commentId } });
   }
 
-  async feed(viewerId: string, limit: number, cursor?: string): Promise<PostFeedRow[]> {
+  async feed(
+    viewerId: string,
+    limit: number,
+    cursor?: string,
+  ): Promise<PostFeedRow[]> {
     const rows = await this.prisma.post.findMany({
       where: {
         OR: [
@@ -169,7 +184,10 @@ export class PostsRepository {
     });
   }
 
-  share(postId: string, userId: string): Promise<{ id: string; created: boolean }> {
+  share(
+    postId: string,
+    userId: string,
+  ): Promise<{ id: string; created: boolean }> {
     return this.prisma.postShare
       .create({ data: { postId, userId }, select: { id: true } })
       .then((row) => ({ id: row.id, created: true }))
@@ -186,7 +204,10 @@ export class PostsRepository {
     return this.prisma.post.findUnique({ where: { id: postId } });
   }
 
-  findPostFeedRow(postId: string, viewerId: string): Promise<PostFeedRow | null> {
+  findPostFeedRow(
+    postId: string,
+    viewerId: string,
+  ): Promise<PostFeedRow | null> {
     return this.prisma.post.findUnique({
       where: { id: postId },
       include: {
@@ -238,39 +259,41 @@ export class PostsRepository {
       post: PostFeedRow | null;
     }>
   > {
-    return this.prisma.postShare.findMany({
-      where: { userId: input.sharerId },
-      ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
-      take: input.limitPlusOne,
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      include: {
-        post: {
-          include: {
-            author: true,
-            media: { orderBy: { createdAt: 'asc' } },
-            comments: {
-              take: 3,
-              orderBy: { createdAt: 'desc' },
-              include: { user: true },
-            },
-            likes: {
-              where: { userId: input.viewerId },
-              select: { userId: true },
-            },
-            _count: {
-              select: { likes: true, comments: true, shares: true },
+    return this.prisma.postShare
+      .findMany({
+        where: { userId: input.sharerId },
+        ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),
+        take: input.limitPlusOne,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        include: {
+          post: {
+            include: {
+              author: true,
+              media: { orderBy: { createdAt: 'asc' } },
+              comments: {
+                take: 3,
+                orderBy: { createdAt: 'desc' },
+                include: { user: true },
+              },
+              likes: {
+                where: { userId: input.viewerId },
+                select: { userId: true },
+              },
+              _count: {
+                select: { likes: true, comments: true, shares: true },
+              },
             },
           },
         },
-      },
-    }).then((rows) =>
-      rows.map((row) => ({
-        id: row.id,
-        createdAt: row.createdAt,
-        userId: row.userId,
-        post: row.post,
-      })),
-    );
+      })
+      .then((rows) =>
+        rows.map((row) => ({
+          id: row.id,
+          createdAt: row.createdAt,
+          userId: row.userId,
+          post: row.post,
+        })),
+      );
   }
 
   findCommentById(commentId: string): Promise<PostComment | null> {

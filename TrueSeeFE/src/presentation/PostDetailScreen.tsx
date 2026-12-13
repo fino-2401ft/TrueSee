@@ -37,14 +37,15 @@ export function PostDetailScreen({
   const router = useRouter();
   const deps = useDeps();
   const userId = useAuthStore(deps.authStore, (s) =>
-    s.status === 'signedIn' ? s.user?.id ?? null : null,
+    s.status === 'signedIn' ? (s.user?.id ?? null) : null,
   );
   const [post, setPost] = useState<PostItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState('');
-  const [editVisibility, setEditVisibility] = useState<PostVisibility>('PUBLIC');
+  const [editVisibility, setEditVisibility] =
+    useState<PostVisibility>('PUBLIC');
 
   useEffect(() => {
     let cancelled = false;
@@ -80,7 +81,11 @@ export function PostDetailScreen({
   return (
     <View style={styles.screen}>
       <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} style={styles.back} accessibilityRole="button">
+        <Pressable
+          onPress={() => router.back()}
+          style={styles.back}
+          accessibilityRole="button"
+        >
           <Ionicons name="chevron-back" size={22} color={colors.ink} />
           <Text style={styles.backText}>Back</Text>
         </Pressable>
@@ -104,7 +109,8 @@ export function PostDetailScreen({
                       void (async () => {
                         const out = await deps.deletePost(postId);
                         if (out.kind === 'ok') router.back();
-                        else if (out.kind === 'rejected') router.replace('/login');
+                        else if (out.kind === 'rejected')
+                          router.replace('/login');
                         else setError('Could not delete post.');
                       })();
                     },
@@ -121,16 +127,25 @@ export function PostDetailScreen({
       </View>
 
       {loading ? (
-        <ActivityIndicator color={colors.authCyanDeep} style={{ marginTop: 40 }} />
+        <ActivityIndicator
+          color={colors.authCyanDeep}
+          style={{ marginTop: 40 }}
+        />
       ) : error ? (
         <Text style={styles.error}>{error}</Text>
       ) : post ? (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.header}>
-            <AvatarCircle url={post.author.avatarUrl} label={author} size={44} />
+            <AvatarCircle
+              url={post.author.avatarUrl}
+              label={author}
+              size={44}
+            />
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{author}</Text>
-              <Text style={styles.time}>{formatRelativeTime(post.createdAt)}</Text>
+              <Text style={styles.time}>
+                {formatRelativeTime(post.createdAt)}
+              </Text>
             </View>
           </View>
           {editing ? (
@@ -143,14 +158,18 @@ export function PostDetailScreen({
               />
               <Pressable
                 onPress={() =>
-                  setEditVisibility((v) => (v === 'PUBLIC' ? 'FOLLOWERS' : 'PUBLIC'))
+                  setEditVisibility((v) =>
+                    v === 'PUBLIC' ? 'FOLLOWERS' : 'PUBLIC',
+                  )
                 }
               >
                 <Text style={styles.meta}>
                   Visibility: {editVisibility} (tap to toggle)
                 </Text>
               </Pressable>
-              <Text style={styles.meta}>Media cannot be changed when editing.</Text>
+              <Text style={styles.meta}>
+                Media cannot be changed when editing.
+              </Text>
               <Pressable
                 style={styles.saveBtn}
                 onPress={() => {
@@ -162,7 +181,8 @@ export function PostDetailScreen({
                     if (out.kind === 'ok') {
                       setPost(out.data);
                       setEditing(false);
-                    } else if (out.kind === 'rejected') router.replace('/login');
+                    } else if (out.kind === 'rejected')
+                      router.replace('/login');
                     else setError('Could not update post.');
                   })();
                 }}
@@ -177,8 +197,9 @@ export function PostDetailScreen({
             <Image source={{ uri: post.media[0].url }} style={styles.media} />
           ) : null}
           <Text style={styles.meta}>
-            {formatCount(post.likesCount)} likes · {formatCount(post.commentsCount)}{' '}
-            comments · {formatCount(post.sharesCount)} shares
+            {formatCount(post.likesCount)} likes ·{' '}
+            {formatCount(post.commentsCount)} comments ·{' '}
+            {formatCount(post.sharesCount)} shares
           </Text>
         </ScrollView>
       ) : null}
@@ -203,7 +224,12 @@ const styles = StyleSheet.create({
   name: { ...type.body, fontWeight: '700', color: colors.ink },
   time: { ...type.caption, color: colors.muted },
   body: { ...type.body, color: colors.ink },
-  media: { width: '100%', height: 280, borderRadius: 12, backgroundColor: colors.line },
+  media: {
+    width: '100%',
+    height: 280,
+    borderRadius: 12,
+    backgroundColor: colors.line,
+  },
   meta: { ...type.caption, color: colors.slate },
   error: { ...type.body, color: '#c0392b', margin: space.md },
   editBox: { gap: space.sm },

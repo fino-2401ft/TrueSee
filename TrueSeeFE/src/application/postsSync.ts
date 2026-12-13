@@ -2,7 +2,10 @@ import NetInfo from '@react-native-community/netinfo';
 import type { createAuthorizedFetch } from '../infrastructure/authorizedFetch';
 import type { PostsApi } from '../infrastructure/postsApi';
 import type { SqliteMessengerStore } from '../infrastructure/sqliteMessengerStore';
-import type { CreatePostInput, UpdatePostInput } from '../infrastructure/postsApi';
+import type {
+  CreatePostInput,
+  UpdatePostInput,
+} from '../infrastructure/postsApi';
 
 type AuthFetch = ReturnType<typeof createAuthorizedFetch>;
 
@@ -37,7 +40,9 @@ export function createPostsSync(
         try {
           if (item.opType === 'POST_CREATE') {
             const payload = JSON.parse(item.payloadJson) as CreatePostInput;
-            const result = await authorizedFetch((token) => postsApi.createPost(token, payload));
+            const result = await authorizedFetch((token) =>
+              postsApi.createPost(token, payload),
+            );
             if (result.kind === 'ok') {
               await sqlite.updateLocalPostStatus(
                 userId,
@@ -48,7 +53,11 @@ export function createPostsSync(
               );
               await sqlite.removeQueueItem(item.id);
             } else if (result.kind === 'offline') {
-              await sqlite.updateQueueStatus(item.id, 'pending', item.attempts + 1);
+              await sqlite.updateQueueStatus(
+                item.id,
+                'pending',
+                item.attempts + 1,
+              );
             } else {
               await sqlite.updateLocalPostStatus(
                 userId,
@@ -57,7 +66,11 @@ export function createPostsSync(
                 undefined,
                 result.kind === 'failed' ? result.code : 'ERROR',
               );
-              await sqlite.updateQueueStatus(item.id, 'failed', item.attempts + 1);
+              await sqlite.updateQueueStatus(
+                item.id,
+                'failed',
+                item.attempts + 1,
+              );
             }
           } else if (item.opType === 'POST_UPDATE') {
             const payload = JSON.parse(item.payloadJson) as {
@@ -71,8 +84,15 @@ export function createPostsSync(
             if (result.kind === 'ok') {
               await sqlite.removeQueueItem(item.id);
             } else if (result.kind === 'offline') {
-              await sqlite.updateQueueStatus(item.id, 'pending', item.attempts + 1);
-            } else if (result.kind === 'failed' && result.code === 'NOT_FOUND') {
+              await sqlite.updateQueueStatus(
+                item.id,
+                'pending',
+                item.attempts + 1,
+              );
+            } else if (
+              result.kind === 'failed' &&
+              result.code === 'NOT_FOUND'
+            ) {
               await sqlite.upsertLocalPost({
                 clientPostId: payload.clientPostId,
                 userId,
@@ -87,7 +107,11 @@ export function createPostsSync(
               });
               await sqlite.removeQueueItem(item.id);
             } else {
-              await sqlite.updateQueueStatus(item.id, 'failed', item.attempts + 1);
+              await sqlite.updateQueueStatus(
+                item.id,
+                'failed',
+                item.attempts + 1,
+              );
             }
           } else if (item.opType === 'POST_DELETE') {
             const payload = JSON.parse(item.payloadJson) as {
@@ -97,7 +121,10 @@ export function createPostsSync(
             const result = await authorizedFetch((token) =>
               postsApi.deletePost(token, payload.postId),
             );
-            if (result.kind === 'ok' || (result.kind === 'failed' && result.code === 'NOT_FOUND')) {
+            if (
+              result.kind === 'ok' ||
+              (result.kind === 'failed' && result.code === 'NOT_FOUND')
+            ) {
               await sqlite.upsertLocalPost({
                 clientPostId: payload.clientPostId,
                 userId,
@@ -112,9 +139,17 @@ export function createPostsSync(
               });
               await sqlite.removeQueueItem(item.id);
             } else if (result.kind === 'offline') {
-              await sqlite.updateQueueStatus(item.id, 'pending', item.attempts + 1);
+              await sqlite.updateQueueStatus(
+                item.id,
+                'pending',
+                item.attempts + 1,
+              );
             } else {
-              await sqlite.updateQueueStatus(item.id, 'failed', item.attempts + 1);
+              await sqlite.updateQueueStatus(
+                item.id,
+                'failed',
+                item.attempts + 1,
+              );
             }
           }
         } catch {

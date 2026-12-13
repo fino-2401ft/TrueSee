@@ -35,7 +35,8 @@ export class UploadsController {
     @Body(new ZodValidationPipe(signatureRequestSchema, mapSignatureIssues))
     body: SignatureRequestInput,
   ): SignatureResponseDto {
-    if (body.purpose === 'avatar') return this.uploads.createAvatarSignature(session.userId);
+    if (body.purpose === 'avatar')
+      return this.uploads.createAvatarSignature(session.userId);
     if (body.purpose === 'post_media') {
       return this.uploads.createPostMediaSignature(session.userId, 'image');
     }

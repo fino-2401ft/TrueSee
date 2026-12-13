@@ -22,8 +22,10 @@ export async function ensurePushPermissions(): Promise<boolean> {
 export async function getExpoPushToken(): Promise<string | null> {
   const projectId =
     Constants.easConfig?.projectId ??
-    (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas
-      ?.projectId;
+    (
+      Constants.expoConfig?.extra as
+        { eas?: { projectId?: string } } | undefined
+    )?.eas?.projectId;
   try {
     const token = await Notifications.getExpoPushTokenAsync(
       projectId ? { projectId } : undefined,
@@ -42,7 +44,10 @@ export function addNotificationResponseListener(
   handler: (data: Record<string, unknown>) => void,
 ): { remove: () => void } {
   return Notifications.addNotificationResponseReceivedListener((response) => {
-    const data = response.notification.request.content.data as Record<string, unknown>;
+    const data = response.notification.request.content.data as Record<
+      string,
+      unknown
+    >;
     handler(data ?? {});
   });
 }

@@ -51,7 +51,9 @@ export const sendMessageSchema = z
       }
     }
     if (val.kind === 'IMAGE') {
-      const images = (val.media ?? []).filter((m) => m.resourceType === 'image');
+      const images = (val.media ?? []).filter(
+        (m) => m.resourceType === 'image',
+      );
       if (images.length < 1) {
         ctx.addIssue({
           code: 'custom',
@@ -61,14 +63,19 @@ export const sendMessageSchema = z
       }
     }
     if (val.kind === 'VIDEO') {
-      const videos = (val.media ?? []).filter((m) => m.resourceType === 'video');
+      const videos = (val.media ?? []).filter(
+        (m) => m.resourceType === 'video',
+      );
       if (videos.length !== 1) {
         ctx.addIssue({
           code: 'custom',
           message: 'Exactly one video required',
           path: ['media'],
         });
-      } else if (videos[0] && (videos[0].durationSeconds == null || videos[0].durationSeconds > 30)) {
+      } else if (
+        videos[0] &&
+        (videos[0].durationSeconds == null || videos[0].durationSeconds > 30)
+      ) {
         ctx.addIssue({
           code: 'custom',
           message: 'VIDEO_DURATION_EXCEEDED',

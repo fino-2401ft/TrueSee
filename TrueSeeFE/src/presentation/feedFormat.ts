@@ -25,7 +25,10 @@ export function formatMessengerTime(iso: string, nowMs = Date.now()): string {
   if (diffHr < 24) return `${diffHr}h`;
   const diffDay = Math.floor(diffHr / 24);
   if (diffDay < 7) return `${diffDay}d`;
-  return new Date(then).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return new Date(then).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 export function formatMessageClock(iso: string): string {
@@ -65,7 +68,10 @@ export function formatCount(n: number): string {
   return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
 }
 
-export function storyLabel(displayName: string | null, username: string | null): string {
+export function storyLabel(
+  displayName: string | null,
+  username: string | null,
+): string {
   const name = displayName?.trim() || username?.trim() || 'User';
   const parts = name.split(/\s+/);
   if (parts.length >= 2) {

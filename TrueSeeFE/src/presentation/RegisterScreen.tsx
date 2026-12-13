@@ -21,9 +21,10 @@ import { AuthSocialRow } from './AuthSocialRow';
 import { AuthTabSwitch } from './AuthTabSwitch';
 
 interface RegisterScreenProps {
-  register: (email: string, password: string) => Promise<
-    { kind: 'ok' } | { kind: 'error'; message: string }
-  >;
+  register: (
+    email: string,
+    password: string,
+  ) => Promise<{ kind: 'ok' } | { kind: 'error'; message: string }>;
   updateProfile?: (input: {
     username?: string;
     displayName?: string;
@@ -258,8 +259,7 @@ export function RegisterScreen({
             style={styles.footerLink}
           >
             <Text style={styles.footerText}>
-              Have an account?{' '}
-              <Text style={styles.footerAction}>Sign In</Text>
+              Have an account? <Text style={styles.footerAction}>Sign In</Text>
             </Text>
           </Pressable>
         </ScrollView>

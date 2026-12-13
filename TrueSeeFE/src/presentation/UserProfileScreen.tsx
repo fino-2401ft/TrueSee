@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import type { PublicProfile } from '../domain/profile';
 import type { AuthUser } from '../domain/auth';
@@ -12,10 +18,20 @@ interface UserProfileScreenProps {
   loadUserProfileById: (id: string) => Promise<LoadUserProfileByIdOutcome>;
   followUser: (
     id: string,
-  ) => Promise<{ kind: 'ok'; profile: PublicProfile; isFollowing: boolean } | { kind: 'rejected' } | { kind: 'offline' } | { kind: 'error'; message: string }>;
+  ) => Promise<
+    | { kind: 'ok'; profile: PublicProfile; isFollowing: boolean }
+    | { kind: 'rejected' }
+    | { kind: 'offline' }
+    | { kind: 'error'; message: string }
+  >;
   unfollowUser: (
     id: string,
-  ) => Promise<{ kind: 'ok'; profile: PublicProfile; isFollowing: boolean } | { kind: 'rejected' } | { kind: 'offline' } | { kind: 'error'; message: string }>;
+  ) => Promise<
+    | { kind: 'ok'; profile: PublicProfile; isFollowing: boolean }
+    | { kind: 'rejected' }
+    | { kind: 'offline' }
+    | { kind: 'error'; message: string }
+  >;
 }
 
 export function UserProfileScreen({
@@ -63,7 +79,9 @@ export function UserProfileScreen({
     if (!profile || pending || isOwnProfile) return;
     setPending(true);
     setError(null);
-    const next = profile.isFollowedByMe ? await unfollowUser(id) : await followUser(id);
+    const next = profile.isFollowedByMe
+      ? await unfollowUser(id)
+      : await followUser(id);
     setPending(false);
     if (next.kind === 'ok') {
       setProfile(next.profile);
@@ -108,12 +126,16 @@ export function UserProfileScreen({
       <View style={styles.header}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>
-            {(profile.displayName ?? profile.username ?? '?').slice(0, 1).toUpperCase()}
+            {(profile.displayName ?? profile.username ?? '?')
+              .slice(0, 1)
+              .toUpperCase()}
           </Text>
         </View>
         <View style={styles.meta}>
           <Text style={styles.name}>{profile.displayName ?? 'Unnamed'}</Text>
-          <Text style={styles.handle}>@{profile.username ?? 'no-username'}</Text>
+          <Text style={styles.handle}>
+            @{profile.username ?? 'no-username'}
+          </Text>
           {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
         </View>
       </View>
@@ -135,10 +157,24 @@ export function UserProfileScreen({
             void onToggleFollow();
           }}
           disabled={pending}
-          style={[styles.followBtn, profile.isFollowedByMe ? styles.followingBtn : styles.followCta]}
+          style={[
+            styles.followBtn,
+            profile.isFollowedByMe ? styles.followingBtn : styles.followCta,
+          ]}
         >
-          <Text style={[styles.followText, profile.isFollowedByMe ? styles.followingText : styles.followCtaText]}>
-            {pending ? 'Please wait...' : profile.isFollowedByMe ? 'Following' : 'Follow'}
+          <Text
+            style={[
+              styles.followText,
+              profile.isFollowedByMe
+                ? styles.followingText
+                : styles.followCtaText,
+            ]}
+          >
+            {pending
+              ? 'Please wait...'
+              : profile.isFollowedByMe
+                ? 'Following'
+                : 'Follow'}
           </Text>
         </Pressable>
       ) : (
@@ -151,8 +187,18 @@ export function UserProfileScreen({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#fff', padding: space.lg, paddingTop: space.xl },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  screen: {
+    flex: 1,
+    backgroundColor: '#fff',
+    padding: space.lg,
+    paddingTop: space.xl,
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+  },
   back: { marginBottom: space.lg, alignSelf: 'flex-start' },
   link: { ...type.button, color: colors.signal },
   title: { ...type.headline, color: colors.ink, marginBottom: space.sm },
@@ -170,7 +216,12 @@ const styles = StyleSheet.create({
   name: { ...type.headline, color: '#111' },
   handle: { ...type.caption, color: '#666', marginTop: 4 },
   bio: { ...type.body, color: '#222', marginTop: 8 },
-  statsRow: { flexDirection: 'row', gap: 32, marginTop: space.xl, marginBottom: space.lg },
+  statsRow: {
+    flexDirection: 'row',
+    gap: 32,
+    marginTop: space.xl,
+    marginBottom: space.lg,
+  },
   statValue: { fontSize: 20, fontWeight: '700', color: '#111' },
   statLabel: { ...type.caption, color: '#666' },
   followBtn: {

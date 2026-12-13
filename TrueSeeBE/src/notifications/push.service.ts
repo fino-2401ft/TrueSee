@@ -63,7 +63,9 @@ export class PushService {
         this.logger.warn(`Expo push failed status=${res.status}`);
       }
     } catch (err) {
-      this.logger.warn(`Expo push error: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(
+        `Expo push error: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 }

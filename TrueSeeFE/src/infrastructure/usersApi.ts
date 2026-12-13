@@ -69,7 +69,9 @@ async function requestJson<T>(
   } catch {
     return {
       ok: false,
-      error: controller.signal.aborted ? { kind: 'timeout' } : { kind: 'network' },
+      error: controller.signal.aborted
+        ? { kind: 'timeout' }
+        : { kind: 'network' },
     };
   } finally {
     clearTimeout(timer);

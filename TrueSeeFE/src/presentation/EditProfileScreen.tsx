@@ -58,8 +58,12 @@ export function EditProfileScreen({
   const [category, setCategory] = useState(user?.category ?? '');
   const [location, setLocation] = useState(user?.location ?? '');
   const [website, setWebsite] = useState(user?.website ?? '');
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatarUrl ?? null);
-  const [coverUrl, setCoverUrl] = useState<string | null>(user?.coverUrl ?? null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(
+    user?.avatarUrl ?? null,
+  );
+  const [coverUrl, setCoverUrl] = useState<string | null>(
+    user?.coverUrl ?? null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -117,7 +121,9 @@ export function EditProfileScreen({
       return;
     }
     if (result.kind !== 'ok') {
-      setError(result.kind === 'error' ? result.message : 'Cover upload failed.');
+      setError(
+        result.kind === 'error' ? result.message : 'Cover upload failed.',
+      );
       return;
     }
     setCoverUrl(result.data);
@@ -138,7 +144,10 @@ export function EditProfileScreen({
           <Text style={styles.cancelText}>Cancel</Text>
         </Pressable>
         <Pressable
-          style={[styles.saveBtn, (pending || uploading) && styles.saveDisabled]}
+          style={[
+            styles.saveBtn,
+            (pending || uploading) && styles.saveDisabled,
+          ]}
           disabled={pending || uploading}
           onPress={() => {
             void onSave();

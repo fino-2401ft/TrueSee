@@ -1,7 +1,8 @@
 import type { ChatUserPublic } from './conversation';
 
 export type MessageKind = 'TEXT' | 'IMAGE' | 'VIDEO';
-export type LocalMessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
+export type LocalMessageStatus =
+  'sending' | 'sent' | 'delivered' | 'read' | 'failed';
 
 export interface MessageMedia {
   id?: string;

@@ -23,7 +23,9 @@ function labelFor(state: ReachabilityState | 'checking'): string {
 export function BackendStatusLine({
   checkBackendStatus,
 }: BackendStatusLineProps): React.JSX.Element {
-  const [state, setState] = useState<ReachabilityState | 'checking'>('checking');
+  const [state, setState] = useState<ReachabilityState | 'checking'>(
+    'checking',
+  );
   const mounted = useRef(true);
 
   const run = useCallback(() => {
@@ -43,10 +45,7 @@ export function BackendStatusLine({
   return (
     <Text
       testID="backend-status"
-      style={[
-        styles.text,
-        state === 'reachable' ? styles.ok : styles.warn,
-      ]}
+      style={[styles.text, state === 'reachable' ? styles.ok : styles.warn]}
     >
       {labelFor(state)}
     </Text>

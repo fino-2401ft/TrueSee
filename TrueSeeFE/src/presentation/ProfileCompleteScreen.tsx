@@ -180,10 +180,7 @@ export function ProfileCompleteScreen({
             onPress={() => {
               void onSave();
             }}
-            style={[
-              styles.primary,
-              (pending || uploading) && styles.disabled,
-            ]}
+            style={[styles.primary, (pending || uploading) && styles.disabled]}
           >
             {pending ? (
               <ActivityIndicator color={colors.white} />

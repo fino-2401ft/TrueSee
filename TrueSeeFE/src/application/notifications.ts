@@ -30,13 +30,19 @@ export function createNotificationsUseCases(
       cursor?: string;
       unreadOnly?: boolean;
     }): Promise<Outcome<NotificationPage>> {
-      return mapOutcome(await authorizedFetch((token) => api.list(token, opts)));
+      return mapOutcome(
+        await authorizedFetch((token) => api.list(token, opts)),
+      );
     },
     async markRead(id: string): Promise<Outcome<void>> {
-      return mapOutcome(await authorizedFetch((token) => api.markRead(token, id)));
+      return mapOutcome(
+        await authorizedFetch((token) => api.markRead(token, id)),
+      );
     },
     async markAllRead(): Promise<Outcome<void>> {
-      return mapOutcome(await authorizedFetch((token) => api.markAllRead(token)));
+      return mapOutcome(
+        await authorizedFetch((token) => api.markAllRead(token)),
+      );
     },
   };
 }

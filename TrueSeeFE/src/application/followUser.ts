@@ -12,7 +12,9 @@ export function createFollowUser(
   authorizedFetch: AuthorizedFetch,
   followsApi: FollowsApi,
 ) {
-  return async function followUser(targetUserId: string): Promise<FollowUserOutcome> {
+  return async function followUser(
+    targetUserId: string,
+  ): Promise<FollowUserOutcome> {
     const outcome = await authorizedFetch((token) =>
       followsApi.follow(token, targetUserId),
     );

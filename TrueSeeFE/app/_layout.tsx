@@ -79,7 +79,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
 
   const getUserId = () => {
     const s = authStore.getState();
-    return s.status === 'signedIn' ? s.user?.id ?? null : null;
+    return s.status === 'signedIn' ? (s.user?.id ?? null) : null;
   };
   const postsUseCases = createPostsUseCases(
     authorizedFetch,
@@ -99,7 +99,10 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     authorizedFetch,
     notificationsApi,
   );
-  const messengerList = createMessengerListUseCases(authorizedFetch, conversationsApi);
+  const messengerList = createMessengerListUseCases(
+    authorizedFetch,
+    conversationsApi,
+  );
   const messengerThread = createMessengerThreadUseCases(
     authorizedFetch,
     messagesApi,
@@ -107,7 +110,10 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     sqliteMessenger,
     getUserId,
   );
-  const messengerMedia = createMessengerMediaUseCases(authorizedFetch, uploadsApi);
+  const messengerMedia = createMessengerMediaUseCases(
+    authorizedFetch,
+    uploadsApi,
+  );
   const messengerSync = createMessengerSync(
     authorizedFetch,
     messagesApi,
@@ -138,11 +144,8 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     restoreSession: createRestoreSession(sessionStore, authStore),
     register: createRegister(authApi, sessionStore, authStore),
     signIn: createSignIn(authApi, sessionStore, authStore),
-    signOut: createSignOut(
-      authorizedFetch,
-      sessionStore,
-      authStore,
-      (token) => authApi.logout(token),
+    signOut: createSignOut(authorizedFetch, sessionStore, authStore, (token) =>
+      authApi.logout(token),
     ),
     loadCurrentUser: createLoadCurrentUser(
       authorizedFetch,
@@ -205,7 +208,8 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     getConversation: (id) => messengerList.get(id),
     markConversationRead: (id) => messengerList.markRead(id),
     createDirectChat: (peerUserId) => messengerList.createDirect(peerUserId),
-    createGroupChat: (title, memberIds) => messengerList.createGroup(title, memberIds),
+    createGroupChat: (title, memberIds) =>
+      messengerList.createGroup(title, memberIds),
     listEligibleChatPeers: () => messengerList.eligiblePeers(),
     loadMessages: (id) => messengerThread.loadHistory(id),
     sendChatText: (id, body) => messengerThread.sendText(id, body),
@@ -215,11 +219,13 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     disconnectChatSocket: () => messengerThread.disconnectSocket(),
     joinChatConversation: (id) => messengerThread.join(id),
     leaveChatConversation: (id) => messengerThread.leave(id),
-    setChatSocketHandlers: (handlers) => messengerThread.setSocketHandlers(handlers),
+    setChatSocketHandlers: (handlers) =>
+      messengerThread.setSocketHandlers(handlers),
     pickChatImage: () => messengerMedia.pickAndBuildImageInput(),
     pickChatVideo: () => messengerMedia.pickAndBuildVideoInput(),
     startMessengerSync: () => messengerSync.start(),
-    startCall: (conversationId, mediaType) => calls.start(conversationId, mediaType),
+    startCall: (conversationId, mediaType) =>
+      calls.start(conversationId, mediaType),
     acceptCall: (callId) => calls.accept(callId),
     rejectCall: (callId) => calls.reject(callId),
     endCall: (callId) => calls.end(callId),

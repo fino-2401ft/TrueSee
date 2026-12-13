@@ -56,7 +56,12 @@ export default function SearchUsersScreen(): React.JSX.Element {
           autoCorrect={false}
         />
       </View>
-      {loading ? <ActivityIndicator color={colors.authCyanDeep} style={{ marginTop: 24 }} /> : null}
+      {loading ? (
+        <ActivityIndicator
+          color={colors.authCyanDeep}
+          style={{ marginTop: 24 }}
+        />
+      ) : null}
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
@@ -79,7 +84,9 @@ export default function SearchUsersScreen(): React.JSX.Element {
               <AvatarCircle url={item.avatarUrl} label={label} size={44} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>{label}</Text>
-                {item.username ? <Text style={styles.username}>@{item.username}</Text> : null}
+                {item.username ? (
+                  <Text style={styles.username}>@{item.username}</Text>
+                ) : null}
                 {item.bio ? (
                   <Text style={styles.bio} numberOfLines={2}>
                     {item.bio}
@@ -123,5 +130,10 @@ const styles = StyleSheet.create({
   name: { ...type.body, fontWeight: '700', color: colors.ink },
   username: { ...type.caption, color: colors.slate },
   bio: { ...type.caption, color: colors.muted, marginTop: 2 },
-  empty: { ...type.body, color: colors.muted, textAlign: 'center', marginTop: space.xl },
+  empty: {
+    ...type.body,
+    color: colors.muted,
+    textAlign: 'center',
+    marginTop: space.xl,
+  },
 });

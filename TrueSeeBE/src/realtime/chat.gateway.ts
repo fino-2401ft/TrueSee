@@ -40,7 +40,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       const token =
         (client.handshake.auth?.token as string | undefined) ??
         (typeof client.handshake.headers.authorization === 'string'
-          ? /^Bearer\s+(\S+)$/i.exec(client.handshake.headers.authorization)?.[1]
+          ? /^Bearer\s+(\S+)$/i.exec(
+              client.handshake.headers.authorization,
+            )?.[1]
           : undefined);
       if (!token) {
         client.disconnect(true);
@@ -67,7 +69,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ): Promise<{ ok: boolean }> {
     if (!client.userId || !body.conversationId) return { ok: false };
     try {
-      await this.conversations.assertActiveMember(body.conversationId, client.userId);
+      await this.conversations.assertActiveMember(
+        body.conversationId,
+        client.userId,
+      );
       await client.join(`conversation:${body.conversationId}`);
       await this.conversations.markRead(client.userId, body.conversationId, {});
       return { ok: true };
@@ -91,7 +96,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @ConnectedSocket() client: AuthedSocket,
     @MessageBody()
     body: SendMessageInput & { conversationId?: string },
-  ): Promise<{ ok: boolean; message?: unknown; error?: { code: string; clientMessageId?: string } }> {
+  ): Promise<{
+    ok: boolean;
+    message?: unknown;
+    error?: { code: string; clientMessageId?: string };
+  }> {
     if (!client.userId || !body.conversationId) {
       return { ok: false, error: { code: 'UNAUTHENTICATED' } };
     }
@@ -115,7 +124,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         err && typeof err === 'object' && 'code' in err
           ? String((err as { code: string }).code)
           : 'INTERNAL_ERROR';
-      return { ok: false, error: { code, clientMessageId: body.clientMessageId } };
+      return {
+        ok: false,
+        error: { code, clientMessageId: body.clientMessageId },
+      };
     }
   }
 
@@ -126,7 +138,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ): Promise<{ ok: boolean }> {
     if (!client.userId || !body.messageId) return { ok: false };
     try {
-      const dto = await this.messages.ackDelivered(client.userId, body.messageId);
+      const dto = await this.messages.ackDelivered(
+        client.userId,
+        body.messageId,
+      );
       if (dto) {
         this.server
           .to(`conversation:${dto.conversationId}`)
@@ -146,7 +161,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   /** Called from REST path after send so online peers still get realtime. */
   emitNewMessage(conversationId: string, message: unknown): void {
-    this.server.to(`conversation:${conversationId}`).emit('message:new', message);
+    this.server
+      .to(`conversation:${conversationId}`)
+      .emit('message:new', message);
   }
 
   emitReceipt(

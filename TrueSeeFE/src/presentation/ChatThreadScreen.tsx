@@ -76,9 +76,11 @@ export function ChatThreadScreen({
   const deps = useDeps();
   const router = useRouter();
   const myId = useAuthStore(deps.authStore, (s) =>
-    s.status === 'signedIn' ? s.user?.id ?? null : null,
+    s.status === 'signedIn' ? (s.user?.id ?? null) : null,
   );
-  const [conversation, setConversation] = useState<ConversationSummary | null>(null);
+  const [conversation, setConversation] = useState<ConversationSummary | null>(
+    null,
+  );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
@@ -110,7 +112,9 @@ export function ChatThreadScreen({
         return next;
       }
       if (prev.some((m) => m.id === incoming.id)) {
-        return prev.map((m) => (m.id === incoming.id ? { ...m, ...incoming } : m));
+        return prev.map((m) =>
+          m.id === incoming.id ? { ...m, ...incoming } : m,
+        );
       }
       return [...prev, incoming];
     });
@@ -141,7 +145,7 @@ export function ChatThreadScreen({
               ...message,
               localStatus:
                 message.senderId === myId
-                  ? message.localStatus ?? 'sent'
+                  ? (message.localStatus ?? 'sent')
                   : undefined,
             });
             if (message.senderId !== myId) {
@@ -162,7 +166,8 @@ export function ChatThreadScreen({
                 if (payload.type === 'delivered') {
                   return {
                     ...m,
-                    localStatus: m.localStatus === 'read' ? 'read' : 'delivered',
+                    localStatus:
+                      m.localStatus === 'read' ? 'read' : 'delivered',
                   };
                 }
                 return { ...m, localStatus: 'read' };
@@ -198,7 +203,8 @@ export function ChatThreadScreen({
     setSending(true);
     const result = await deps.sendChatText(conversationId, '👍');
     setSending(false);
-    if (result.kind === 'ok' || result.kind === 'queued') mergeMessage(result.data);
+    if (result.kind === 'ok' || result.kind === 'queued')
+      mergeMessage(result.data);
   }
 
   async function onAttachImage(): Promise<void> {
@@ -211,7 +217,8 @@ export function ChatThreadScreen({
     setSending(true);
     const result = await deps.sendChatMedia(conversationId, built.input);
     setSending(false);
-    if (result.kind === 'ok' || result.kind === 'queued') mergeMessage(result.data);
+    if (result.kind === 'ok' || result.kind === 'queued')
+      mergeMessage(result.data);
     else setError(result.kind === 'error' ? result.message : 'Send failed');
   }
 
@@ -229,7 +236,8 @@ export function ChatThreadScreen({
     setSending(true);
     const result = await deps.sendChatMedia(conversationId, built.input);
     setSending(false);
-    if (result.kind === 'ok' || result.kind === 'queued') mergeMessage(result.data);
+    if (result.kind === 'ok' || result.kind === 'queued')
+      mergeMessage(result.data);
     else setError(result.kind === 'error' ? result.message : 'Send failed');
   }
 
@@ -252,8 +260,7 @@ export function ChatThreadScreen({
       );
       return;
     }
-    const peerLabel =
-      peer?.displayName?.trim() || peer?.username || 'Peer';
+    const peerLabel = peer?.displayName?.trim() || peer?.username || 'Peer';
     router.push({
       pathname: '/call/[id]',
       params: {
@@ -278,8 +285,16 @@ export function ChatThreadScreen({
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={28} color={colors.messengerBlue} />
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={12}
+          style={styles.backBtn}
+        >
+          <Ionicons
+            name="chevron-back"
+            size={28}
+            color={colors.messengerBlue}
+          />
         </Pressable>
         <View style={styles.headerIdentity}>
           <View style={styles.headerAvatarWrap}>
@@ -305,7 +320,11 @@ export function ChatThreadScreen({
                 accessibilityLabel="Call history"
                 onPress={openCallHistory}
               >
-                <Ionicons name="time-outline" size={22} color={colors.messengerBlue} />
+                <Ionicons
+                  name="time-outline"
+                  size={22}
+                  color={colors.messengerBlue}
+                />
               </Pressable>
               <Pressable
                 hitSlop={10}
@@ -321,7 +340,11 @@ export function ChatThreadScreen({
                 disabled={sending}
                 onPress={() => void startCall('VIDEO')}
               >
-                <Ionicons name="videocam" size={24} color={colors.messengerBlue} />
+                <Ionicons
+                  name="videocam"
+                  size={24}
+                  color={colors.messengerBlue}
+                />
               </Pressable>
             </>
           ) : null}
@@ -389,7 +412,8 @@ export function ChatThreadScreen({
                     ) : null}
                     {message.kind === 'VIDEO' && message.media[0] ? (
                       <Text style={mine ? styles.mineText : styles.theirsText}>
-                        Video · {Math.round(message.media[0].durationSeconds ?? 0)}s
+                        Video ·{' '}
+                        {Math.round(message.media[0].durationSeconds ?? 0)}s
                       </Text>
                     ) : null}
                     {message.body ? (
@@ -420,7 +444,9 @@ export function ChatThreadScreen({
                   size={14}
                   color={colors.messengerCheckMuted}
                 />
-                <Text style={styles.footerStatusText}>{statusLabel(lastMine)}</Text>
+                <Text style={styles.footerStatusText}>
+                  {statusLabel(lastMine)}
+                </Text>
               </View>
             ) : (
               <View />
@@ -452,7 +478,11 @@ export function ChatThreadScreen({
             multiline
           />
           <Pressable hitSlop={8} accessibilityLabel="Emoji">
-            <Ionicons name="happy-outline" size={22} color={colors.messengerBlue} />
+            <Ionicons
+              name="happy-outline"
+              size={22}
+              color={colors.messengerBlue}
+            />
           </Pressable>
         </View>
         {hasDraft ? (
@@ -464,7 +494,11 @@ export function ChatThreadScreen({
             <Ionicons name="send" size={18} color={colors.white} />
           </Pressable>
         ) : (
-          <Pressable onPress={() => void onThumbsUp()} hitSlop={8} disabled={sending}>
+          <Pressable
+            onPress={() => void onThumbsUp()}
+            hitSlop={8}
+            disabled={sending}
+          >
             <Ionicons name="thumbs-up" size={26} color={colors.messengerBlue} />
           </Pressable>
         )}
@@ -474,7 +508,11 @@ export function ChatThreadScreen({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.messengerThreadBg, paddingTop: 44 },
+  screen: {
+    flex: 1,
+    backgroundColor: colors.messengerThreadBg,
+    paddingTop: 44,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

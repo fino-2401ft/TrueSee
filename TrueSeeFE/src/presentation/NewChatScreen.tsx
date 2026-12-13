@@ -26,7 +26,8 @@ export function NewChatScreen(): React.JSX.Element {
       const result = await deps.listEligibleChatPeers();
       if (result.kind === 'ok') setPeers(result.data);
       else if (result.kind === 'error') setError(result.message);
-      else if (result.kind === 'offline') setError('You need connectivity to start a chat.');
+      else if (result.kind === 'offline')
+        setError('You need connectivity to start a chat.');
       setLoading(false);
     })();
   }, [deps]);
@@ -62,7 +63,8 @@ export function NewChatScreen(): React.JSX.Element {
           keyExtractor={(item) => item.id}
           ListEmptyComponent={
             <Text style={styles.empty}>
-              No eligible people yet. Follow someone (or get followed) to start a DM.
+              No eligible people yet. Follow someone (or get followed) to start
+              a DM.
             </Text>
           }
           renderItem={({ item }) => {
@@ -114,5 +116,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     padding: space.xl,
   },
-  error: { ...type.body, color: colors.fault, textAlign: 'center', padding: 12 },
+  error: {
+    ...type.body,
+    color: colors.fault,
+    textAlign: 'center',
+    padding: 12,
+  },
 });

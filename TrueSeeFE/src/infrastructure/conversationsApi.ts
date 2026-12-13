@@ -47,7 +47,9 @@ async function requestJson<T>(
   } catch {
     return {
       ok: false,
-      error: controller.signal.aborted ? { kind: 'timeout' } : { kind: 'network' },
+      error: controller.signal.aborted
+        ? { kind: 'timeout' }
+        : { kind: 'network' },
     };
   } finally {
     clearTimeout(timer);
@@ -59,7 +61,10 @@ export interface ConversationsApi {
     accessToken: string,
     opts?: { cursor?: string; q?: string; limit?: number },
   ): Promise<AuthApiResult<ConversationPage>>;
-  get(accessToken: string, id: string): Promise<AuthApiResult<ConversationSummary>>;
+  get(
+    accessToken: string,
+    id: string,
+  ): Promise<AuthApiResult<ConversationSummary>>;
   createDirect(
     accessToken: string,
     peerUserId: string,
@@ -76,7 +81,11 @@ export interface ConversationsApi {
     id: string,
     newOwnerId: string,
   ): Promise<AuthApiResult<ConversationSummary>>;
-  leave(accessToken: string, id: string, userId: string): Promise<AuthApiResult<void>>;
+  leave(
+    accessToken: string,
+    id: string,
+    userId: string,
+  ): Promise<AuthApiResult<void>>;
 }
 
 export function createConversationsApi(apiBaseUrl: string): ConversationsApi {
@@ -102,25 +111,37 @@ export function createConversationsApi(apiBaseUrl: string): ConversationsApi {
       );
     },
     createDirect(accessToken, peerUserId) {
-      return requestJson<ConversationSummary>(fetchImpl, `${apiBaseUrl}/conversations`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ type: 'DIRECT', peerUserId }),
-      });
+      return requestJson<ConversationSummary>(
+        fetchImpl,
+        `${apiBaseUrl}/conversations`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({ type: 'DIRECT', peerUserId }),
+        },
+      );
     },
     createGroup(accessToken, title, memberIds) {
-      return requestJson<ConversationSummary>(fetchImpl, `${apiBaseUrl}/conversations`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ type: 'GROUP', title, memberIds }),
-      });
+      return requestJson<ConversationSummary>(
+        fetchImpl,
+        `${apiBaseUrl}/conversations`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({ type: 'GROUP', title, memberIds }),
+        },
+      );
     },
     markRead(accessToken, id) {
-      return requestJson<void>(fetchImpl, `${apiBaseUrl}/conversations/${id}/read`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({}),
-      });
+      return requestJson<void>(
+        fetchImpl,
+        `${apiBaseUrl}/conversations/${id}/read`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({}),
+        },
+      );
     },
     eligiblePeers(accessToken) {
       return requestJson<ChatUserPublic[]>(
@@ -144,7 +165,10 @@ export function createConversationsApi(apiBaseUrl: string): ConversationsApi {
       return requestJson<void>(
         fetchImpl,
         `${apiBaseUrl}/conversations/${id}/members/${userId}`,
-        { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } },
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
       );
     },
   };

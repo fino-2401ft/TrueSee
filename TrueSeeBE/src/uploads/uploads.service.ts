@@ -14,12 +14,24 @@ export class UploadsService {
     return this.createSignatureForFolder(`truesee/avatars/${userId}`);
   }
 
-  createPostMediaSignature(userId: string, kind: 'image' | 'video' = 'image'): SignatureResponseDto {
-    return this.createSignatureForFolder(`truesee/posts/${userId}/${kind}`, kind);
+  createPostMediaSignature(
+    userId: string,
+    kind: 'image' | 'video' = 'image',
+  ): SignatureResponseDto {
+    return this.createSignatureForFolder(
+      `truesee/posts/${userId}/${kind}`,
+      kind,
+    );
   }
 
-  createChatMediaSignature(userId: string, kind: 'image' | 'video'): SignatureResponseDto {
-    return this.createSignatureForFolder(`truesee/chat/${userId}/${kind}`, kind);
+  createChatMediaSignature(
+    userId: string,
+    kind: 'image' | 'video',
+  ): SignatureResponseDto {
+    return this.createSignatureForFolder(
+      `truesee/chat/${userId}/${kind}`,
+      kind,
+    );
   }
 
   private createSignatureForFolder(

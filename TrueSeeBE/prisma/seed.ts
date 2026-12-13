@@ -19,14 +19,18 @@ const DEMO_PASSWORD = 'Demo1234';
 
 const AVATARS = {
   maya: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&h=200&fit=crop',
-  kenji: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop',
-  elena: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&h=200&fit=crop',
+  kenji:
+    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop',
+  elena:
+    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&h=200&fit=crop',
   wire: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=200&h=200&fit=crop',
   sam: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200&h=200&fit=crop',
   leo: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&h=200&fit=crop',
   alex: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&h=200&fit=crop',
-  sarah: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&h=200&fit=crop',
-  david: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=200&h=200&fit=crop',
+  sarah:
+    'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&h=200&fit=crop',
+  david:
+    'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=200&h=200&fit=crop',
 } as const;
 
 function directKey(a: string, b: string): string {
@@ -58,7 +62,9 @@ async function main(): Promise<void> {
     adapter: new PrismaPg({ connectionString: url }),
   });
 
-  const passwordHash = await argon2.hash(DEMO_PASSWORD, { type: argon2.argon2id });
+  const passwordHash = await argon2.hash(DEMO_PASSWORD, {
+    type: argon2.argon2id,
+  });
 
   console.log('Seeding demo users…');
 
@@ -829,9 +835,13 @@ async function main(): Promise<void> {
 
   console.log('Demo seed complete.');
   console.log('  Login any demo user with password: Demo1234');
-  console.log('  e.g. maya@truesee.demo / kenji@truesee.demo / alex@truesee.demo');
+  console.log(
+    '  e.g. maya@truesee.demo / kenji@truesee.demo / alex@truesee.demo',
+  );
   console.log('  Notifications + Messenger demo: sign in as maya@truesee.demo');
-  console.log('  Messenger peers: alex, kenji, elena, sarah, david, sam + group “Provenance Desk”');
+  console.log(
+    '  Messenger peers: alex, kenji, elena, sarah, david, sam + group “Provenance Desk”',
+  );
 
   await prisma.$disconnect();
 }

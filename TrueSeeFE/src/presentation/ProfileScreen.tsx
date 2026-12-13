@@ -11,7 +11,10 @@ import {
 import { useRouter } from 'expo-router';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import type { AuthUser } from '../domain/auth';
-import type { ProfileShareItem, ProfileSharePage } from '../domain/notification';
+import type {
+  ProfileShareItem,
+  ProfileSharePage,
+} from '../domain/notification';
 import type { FeedPage, PostItem } from '../domain/post';
 import type { PublicProfile } from '../domain/profile';
 import { colors, space, type } from '../theme/tokens';
@@ -66,9 +69,7 @@ export function ProfileScreen({
     setLoading(true);
     setError(null);
 
-    const profileOut = loadProfileById
-      ? await loadProfileById(user.id)
-      : null;
+    const profileOut = loadProfileById ? await loadProfileById(user.id) : null;
     if (profileOut?.kind === 'rejected') {
       router.replace('/login');
       return;
@@ -158,7 +159,11 @@ export function ProfileScreen({
 
       <View style={styles.avatarBlock}>
         <View style={styles.avatarRing}>
-          <AvatarCircle url={display.avatarUrl} label={display.name} size={108} />
+          <AvatarCircle
+            url={display.avatarUrl}
+            label={display.name}
+            size={108}
+          />
           <Pressable
             style={styles.avatarCam}
             onPress={() => router.push('/edit-profile')}
@@ -176,7 +181,9 @@ export function ProfileScreen({
             <Ionicons name="checkmark-circle" size={18} color="#2F80ED" />
           ) : null}
         </View>
-        {display.handle ? <Text style={styles.handle}>{display.handle}</Text> : null}
+        {display.handle ? (
+          <Text style={styles.handle}>{display.handle}</Text>
+        ) : null}
         {display.bio ? <Text style={styles.bio}>{display.bio}</Text> : null}
         {display.location ? (
           <View style={styles.locRow}>
@@ -252,13 +259,16 @@ export function ProfileScreen({
           <View style={styles.detailRow}>
             <Ionicons name="location-outline" size={18} color={colors.slate} />
             <Text style={styles.detailText}>
-              Lives in <Text style={styles.detailStrong}>{display.location}</Text>
+              Lives in{' '}
+              <Text style={styles.detailStrong}>{display.location}</Text>
             </Text>
           </View>
         ) : null}
         <View style={styles.detailRow}>
           <Ionicons name="time-outline" size={18} color={colors.slate} />
-          <Text style={styles.detailText}>{formatJoined(display.createdAt)}</Text>
+          <Text style={styles.detailText}>
+            {formatJoined(display.createdAt)}
+          </Text>
         </View>
       </View>
 
@@ -280,8 +290,9 @@ export function ProfileScreen({
                 <>
                   <Text style={styles.shareLabel}>Shared a post</Text>
                   <Text style={styles.shareBody} numberOfLines={2}>
-                    {share.post.author.displayName ?? share.post.author.username}:{' '}
-                    {share.post.text}
+                    {share.post.author.displayName ??
+                      share.post.author.username}
+                    : {share.post.text}
                   </Text>
                   <Text style={styles.shareTime}>
                     {formatRelativeTime(share.sharedAt)}
@@ -299,7 +310,10 @@ export function ProfileScreen({
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {loading ? (
-        <ActivityIndicator color={colors.signal} style={{ marginVertical: 16 }} />
+        <ActivityIndicator
+          color={colors.signal}
+          style={{ marginVertical: 16 }}
+        />
       ) : null}
     </View>
   );
@@ -327,22 +341,39 @@ export function ProfileScreen({
                   <Text style={styles.postTime}>
                     {formatRelativeTime(item.createdAt)}
                   </Text>
-                  <Ionicons name="globe-outline" size={12} color={colors.muted} />
+                  <Ionicons
+                    name="globe-outline"
+                    size={12}
+                    color={colors.muted}
+                  />
                 </View>
               </View>
-              <Ionicons name="ellipsis-horizontal" size={18} color={colors.muted} />
+              <Ionicons
+                name="ellipsis-horizontal"
+                size={18}
+                color={colors.muted}
+              />
             </View>
             <Text style={styles.postBody}>{item.text}</Text>
             {item.media[0]?.url ? (
               <View style={styles.mediaWrap}>
-                <Image source={{ uri: item.media[0].url }} style={styles.media} />
+                <Image
+                  source={{ uri: item.media[0].url }}
+                  style={styles.media}
+                />
                 <View style={styles.expandHint}>
-                  <Ionicons name="expand-outline" size={16} color={colors.white} />
+                  <Ionicons
+                    name="expand-outline"
+                    size={16}
+                    color={colors.white}
+                  />
                 </View>
               </View>
             ) : null}
             <View style={styles.statsRow}>
-              <Text style={styles.engCount}>{formatCount(item.likesCount)}</Text>
+              <Text style={styles.engCount}>
+                {formatCount(item.likesCount)}
+              </Text>
               <Text style={styles.engSide}>
                 {formatCount(item.commentsCount)} comments ·{' '}
                 {formatCount(item.sharesCount)} shares
@@ -352,22 +383,23 @@ export function ProfileScreen({
               <Pressable
                 style={styles.actionBtn}
                 onPress={() => {
-                  void (item.isLikedByMe ? unlike(item.id) : like(item.id)).then(
-                    (res) => {
-                      if (res.kind !== 'ok') return;
-                      setPosts((prev) =>
-                        prev.map((p) =>
-                          p.id === item.id
-                            ? {
-                                ...p,
-                                isLikedByMe: !p.isLikedByMe,
-                                likesCount: p.likesCount + (p.isLikedByMe ? -1 : 1),
-                              }
-                            : p,
-                        ),
-                      );
-                    },
-                  );
+                  void (
+                    item.isLikedByMe ? unlike(item.id) : like(item.id)
+                  ).then((res) => {
+                    if (res.kind !== 'ok') return;
+                    setPosts((prev) =>
+                      prev.map((p) =>
+                        p.id === item.id
+                          ? {
+                              ...p,
+                              isLikedByMe: !p.isLikedByMe,
+                              likesCount:
+                                p.likesCount + (p.isLikedByMe ? -1 : 1),
+                            }
+                          : p,
+                      ),
+                    );
+                  });
                 }}
               >
                 <Ionicons
@@ -381,7 +413,11 @@ export function ProfileScreen({
                 style={styles.actionBtn}
                 onPress={() => onOpenComments?.(item)}
               >
-                <Ionicons name="chatbubble-outline" size={16} color={colors.slate} />
+                <Ionicons
+                  name="chatbubble-outline"
+                  size={16}
+                  color={colors.slate}
+                />
                 <Text style={styles.actionLabel}>Comment</Text>
               </Pressable>
               <Pressable style={styles.actionBtn}>
@@ -393,7 +429,9 @@ export function ProfileScreen({
         )}
         ListEmptyComponent={
           !loading ? (
-            <Text style={styles.empty}>No posts yet. Share something authentic.</Text>
+            <Text style={styles.empty}>
+              No posts yet. Share something authentic.
+            </Text>
           ) : (
             <View />
           )
@@ -424,7 +462,11 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 4,
   },
-  shareLabel: { ...type.caption, color: colors.authCyanDeep, fontWeight: '700' },
+  shareLabel: {
+    ...type.caption,
+    color: colors.authCyanDeep,
+    fontWeight: '700',
+  },
   shareBody: { ...type.body, color: colors.ink, fontSize: 14 },
   shareTime: { ...type.caption, color: colors.muted },
   shareUnavailable: { ...type.caption, color: colors.muted },
@@ -463,7 +505,11 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.white,
   },
-  identity: { alignItems: 'center', paddingHorizontal: space.lg, marginTop: 10 },
+  identity: {
+    alignItems: 'center',
+    paddingHorizontal: space.lg,
+    marginTop: 10,
+  },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { fontSize: 22, fontWeight: '800', color: colors.ink },
   handle: { marginTop: 2, color: '#2F80ED', fontWeight: '600' },
@@ -576,7 +622,12 @@ const styles = StyleSheet.create({
   },
   postHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   postAuthor: { fontWeight: '700', color: colors.ink },
-  postMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  postMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+  },
   postTime: { ...type.caption, color: colors.muted },
   postBody: { ...type.body, color: colors.ink, marginTop: 8 },
   mediaWrap: {

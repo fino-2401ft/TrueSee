@@ -1,8 +1,39 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { CurrentSession, type CurrentSessionInfo } from '../common/current-session.decorator.js';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
+import {
+  CurrentSession,
+  type CurrentSessionInfo,
+} from '../common/current-session.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
-import { CommentListDto, CommentRequestDto, CreatePostRequestDto, FeedPageDto, PostCommentDto, PostDto } from './posts.dto.js';
+import {
+  CommentListDto,
+  CommentRequestDto,
+  CreatePostRequestDto,
+  FeedPageDto,
+  PostCommentDto,
+  PostDto,
+} from './posts.dto.js';
 import { PostsService } from './posts.service.js';
 import {
   commentSchema,
@@ -28,7 +59,8 @@ export class PostsController {
   @ApiCreatedResponse({ type: PostDto })
   createPost(
     @CurrentSession() session: CurrentSessionInfo,
-    @Body(new ZodValidationPipe(createPostSchema, mapPostIssues)) body: CreatePostInput,
+    @Body(new ZodValidationPipe(createPostSchema, mapPostIssues))
+    body: CreatePostInput,
   ): Promise<PostDto> {
     return this.posts.createPost(session.userId, body);
   }
@@ -40,7 +72,8 @@ export class PostsController {
   @ApiOkResponse({ type: FeedPageDto })
   feed(
     @CurrentSession() session: CurrentSessionInfo,
-    @Query(new ZodValidationPipe(feedQuerySchema, mapPostIssues)) query: FeedQueryInput,
+    @Query(new ZodValidationPipe(feedQuerySchema, mapPostIssues))
+    query: FeedQueryInput,
   ): Promise<FeedPageDto> {
     return this.posts.getFeed(session.userId, query);
   }
@@ -63,7 +96,8 @@ export class PostsController {
   updatePost(
     @CurrentSession() session: CurrentSessionInfo,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(updatePostSchema, mapPostIssues)) body: UpdatePostInput,
+    @Body(new ZodValidationPipe(updatePostSchema, mapPostIssues))
+    body: UpdatePostInput,
   ): Promise<PostDto> {
     return this.posts.updatePost(id, session.userId, body);
   }
@@ -105,7 +139,9 @@ export class PostsController {
   @ApiOperation({ summary: 'List comments for a post' })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiOkResponse({ type: CommentListDto })
-  listComments(@Param('id', ParseUUIDPipe) id: string): Promise<CommentListDto> {
+  listComments(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<CommentListDto> {
     return this.posts.listComments(id);
   }
 
@@ -117,7 +153,8 @@ export class PostsController {
   comment(
     @CurrentSession() session: CurrentSessionInfo,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(commentSchema, mapPostIssues)) body: CommentInput,
+    @Body(new ZodValidationPipe(commentSchema, mapPostIssues))
+    body: CommentInput,
   ): Promise<PostCommentDto> {
     return this.posts.comment(id, session.userId, body);
   }

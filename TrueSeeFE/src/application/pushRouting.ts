@@ -8,7 +8,10 @@ export function routePushPayload(
     push(`/messenger/${data.conversationId}`);
     return;
   }
-  if ((kind === 'LIKE' || kind === 'COMMENT') && typeof data.postId === 'string') {
+  if (
+    (kind === 'LIKE' || kind === 'COMMENT') &&
+    typeof data.postId === 'string'
+  ) {
     push(`/posts/${data.postId}`);
   }
 }

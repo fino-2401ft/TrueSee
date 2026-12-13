@@ -49,7 +49,9 @@ async function requestJson<T>(
   } catch {
     return {
       ok: false,
-      error: controller.signal.aborted ? { kind: 'timeout' } : { kind: 'network' },
+      error: controller.signal.aborted
+        ? { kind: 'timeout' }
+        : { kind: 'network' },
     };
   } finally {
     clearTimeout(timer);
@@ -88,7 +90,11 @@ export interface CreatePostInput {
   clientPostId: string;
   text?: string;
   visibility?: PostVisibility;
-  media?: Array<{ mediaType: 'IMAGE' | 'VIDEO'; url: string; durationSeconds?: number }>;
+  media?: Array<{
+    mediaType: 'IMAGE' | 'VIDEO';
+    url: string;
+    durationSeconds?: number;
+  }>;
 }
 
 export interface UpdatePostInput {
@@ -97,13 +103,27 @@ export interface UpdatePostInput {
 }
 
 export interface PostsApi {
-  createPost(accessToken: string, body: CreatePostInput): Promise<AuthApiResult<PostItem>>;
-  updatePost(accessToken: string, postId: string, body: UpdatePostInput): Promise<AuthApiResult<PostItem>>;
+  createPost(
+    accessToken: string,
+    body: CreatePostInput,
+  ): Promise<AuthApiResult<PostItem>>;
+  updatePost(
+    accessToken: string,
+    postId: string,
+    body: UpdatePostInput,
+  ): Promise<AuthApiResult<PostItem>>;
   deletePost(accessToken: string, postId: string): Promise<AuthApiResult<void>>;
-  feed(accessToken: string, cursor?: string, limit?: number): Promise<AuthApiResult<FeedPage>>;
+  feed(
+    accessToken: string,
+    cursor?: string,
+    limit?: number,
+  ): Promise<AuthApiResult<FeedPage>>;
   like(accessToken: string, postId: string): Promise<AuthApiResult<void>>;
   unlike(accessToken: string, postId: string): Promise<AuthApiResult<void>>;
-  listComments(accessToken: string, postId: string): Promise<AuthApiResult<CommentList>>;
+  listComments(
+    accessToken: string,
+    postId: string,
+  ): Promise<AuthApiResult<CommentList>>;
   comment(
     accessToken: string,
     postId: string,
@@ -115,9 +135,15 @@ export interface PostsApi {
     commentId: string,
     content: string,
   ): Promise<AuthApiResult<PostComment>>;
-  deleteComment(accessToken: string, commentId: string): Promise<AuthApiResult<void>>;
+  deleteComment(
+    accessToken: string,
+    commentId: string,
+  ): Promise<AuthApiResult<void>>;
   share(accessToken: string, postId: string): Promise<AuthApiResult<void>>;
-  getPost(accessToken: string, postId: string): Promise<AuthApiResult<PostItem>>;
+  getPost(
+    accessToken: string,
+    postId: string,
+  ): Promise<AuthApiResult<PostItem>>;
 }
 
 export function createPostsApi(
@@ -155,7 +181,10 @@ export function createPostsApi(
         fetchImpl,
         `${apiBaseUrl}/posts/${postId}`,
         fb ? `${fb}/posts/${postId}` : undefined,
-        { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } },
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
       );
     },
     feed(accessToken, cursor, limit = 10) {
@@ -186,7 +215,10 @@ export function createPostsApi(
         fetchImpl,
         `${apiBaseUrl}/posts/${postId}/like`,
         fb ? `${fb}/posts/${postId}/like` : undefined,
-        { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } },
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
       );
     },
     listComments(accessToken, postId) {
@@ -232,7 +264,10 @@ export function createPostsApi(
         fetchImpl,
         `${apiBaseUrl}/comments/${commentId}`,
         fb ? `${fb}/comments/${commentId}` : undefined,
-        { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } },
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
       );
     },
     share(accessToken, postId) {

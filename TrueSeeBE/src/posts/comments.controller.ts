@@ -1,6 +1,23 @@
-import { Body, Controller, Delete, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CurrentSession, type CurrentSessionInfo } from '../common/current-session.decorator.js';
+import {
+  Body,
+  Controller,
+  Delete,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import {
+  CurrentSession,
+  type CurrentSessionInfo,
+} from '../common/current-session.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { PostCommentDto } from './posts.dto.js';
 import { PostsService } from './posts.service.js';
@@ -22,7 +39,8 @@ export class CommentsController {
   update(
     @CurrentSession() session: CurrentSessionInfo,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(updateCommentSchema, mapPostIssues)) body: UpdateCommentInput,
+    @Body(new ZodValidationPipe(updateCommentSchema, mapPostIssues))
+    body: UpdateCommentInput,
   ): Promise<PostCommentDto> {
     return this.posts.updateComment(id, session.userId, body);
   }

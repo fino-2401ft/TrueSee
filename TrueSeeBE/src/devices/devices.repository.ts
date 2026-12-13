@@ -1,13 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service.js';
-import type { DevicePushToken, PushPlatform } from '../generated/prisma/client.js';
+import type {
+  DevicePushToken,
+  PushPlatform,
+} from '../generated/prisma/client.js';
 
 @Injectable()
 export class DevicesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  upsertToken(userId: string, token: string, platform: PushPlatform): Promise<DevicePushToken> {
+  upsertToken(
+    userId: string,
+    token: string,
+    platform: PushPlatform,
+  ): Promise<DevicePushToken> {
     return this.prisma.devicePushToken.upsert({
       where: { token },
       create: { id: randomUUID(), userId, token, platform },

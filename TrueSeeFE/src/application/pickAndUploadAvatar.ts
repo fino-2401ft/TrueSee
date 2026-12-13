@@ -91,7 +91,7 @@ export function createPickAndUploadAvatar(
         message:
           uploaded.reason === 'network'
             ? 'Could not upload the photo (Cloudinary unreachable). Check internet and try again.'
-            : uploaded.message ?? 'Avatar upload failed. Try another photo.',
+            : (uploaded.message ?? 'Avatar upload failed. Try another photo.'),
       };
     }
     return { kind: 'uploaded', secureUrl: uploaded.secureUrl };

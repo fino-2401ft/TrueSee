@@ -16,7 +16,10 @@ export class CreatePostRequestDto {
   @ApiProperty({ format: 'uuid' })
   clientPostId: string;
 
-  @ApiPropertyOptional({ maxLength: 1000, description: 'Optional when media is present' })
+  @ApiPropertyOptional({
+    maxLength: 1000,
+    description: 'Optional when media is present',
+  })
   text?: string;
 
   @ApiPropertyOptional({ enum: PostVisibility, default: PostVisibility.PUBLIC })

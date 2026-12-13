@@ -8,6 +8,10 @@ describe('calls busy (integration anchors)', () => {
   });
 
   it('treats RINGING CONNECTING CONNECTED as active', () => {
-    expect([CallStatus.RINGING, CallStatus.CONNECTING, CallStatus.CONNECTED]).toHaveLength(3);
+    expect([
+      CallStatus.RINGING,
+      CallStatus.CONNECTING,
+      CallStatus.CONNECTED,
+    ]).toHaveLength(3);
   });
 });

@@ -11,7 +11,9 @@ export const notificationListQuerySchema = z.object({
     .transform((v) => v === true || v === 'true' || v === '1'),
 });
 
-export type NotificationListQueryInput = z.infer<typeof notificationListQuerySchema>;
+export type NotificationListQueryInput = z.infer<
+  typeof notificationListQuerySchema
+>;
 
 export function mapNotificationIssues(): ErrorCode {
   return Codes.VALIDATION_FAILED;

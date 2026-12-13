@@ -20,10 +20,6 @@ export function decodeFollowCursor(raw: string): FollowCursor {
     }
     return decoded;
   } catch {
-    throw new AppError(
-      ErrorCode.VALIDATION_FAILED,
-      400,
-      'Cursor is invalid',
-    );
+    throw new AppError(ErrorCode.VALIDATION_FAILED, 400, 'Cursor is invalid');
   }
 }

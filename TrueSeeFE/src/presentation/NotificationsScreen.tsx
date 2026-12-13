@@ -29,7 +29,13 @@ interface NotificationsScreenProps {
   listNotifications: (opts?: {
     cursor?: string;
     unreadOnly?: boolean;
-  }) => Promise<Outcome<{ items: NotificationItem[]; nextCursor: string | null; unreadCount: number }>>;
+  }) => Promise<
+    Outcome<{
+      items: NotificationItem[];
+      nextCursor: string | null;
+      unreadCount: number;
+    }>
+  >;
   markRead: (id: string) => Promise<Outcome<void>>;
   markAllRead: () => Promise<Outcome<void>>;
   followUser: (
@@ -45,7 +51,9 @@ interface NotificationsScreenProps {
 type FilterKey = 'all' | 'unread';
 
 function actorLabel(item: NotificationItem): string {
-  return item.actor.displayName?.trim() || item.actor.username?.trim() || 'Someone';
+  return (
+    item.actor.displayName?.trim() || item.actor.username?.trim() || 'Someone'
+  );
 }
 
 function actionCopy(item: NotificationItem): string {
@@ -66,9 +74,11 @@ function actionCopy(item: NotificationItem): string {
   }
 }
 
-function badgeFor(
-  type: NotificationItem['type'],
-): { name: keyof typeof Ionicons.glyphMap; bg: string; color: string } {
+function badgeFor(type: NotificationItem['type']): {
+  name: keyof typeof Ionicons.glyphMap;
+  bg: string;
+  color: string;
+} {
   switch (type) {
     case 'LIKE':
       return { name: 'heart', bg: '#E74C3C', color: '#fff' };
@@ -100,7 +110,11 @@ function NotificationCard({
   return (
     <Pressable onPress={onPress} style={styles.card} accessibilityRole="button">
       <View style={styles.avatarWrap}>
-        <AvatarCircle url={item.actor.avatarUrl} label={actorLabel(item)} size={48} />
+        <AvatarCircle
+          url={item.actor.avatarUrl}
+          label={actorLabel(item)}
+          size={48}
+        />
         <View style={[styles.badge, { backgroundColor: badge.bg }]}>
           <Ionicons name={badge.name} size={11} color={badge.color} />
         </View>
@@ -108,7 +122,9 @@ function NotificationCard({
 
       <View style={styles.cardBody}>
         <Text style={styles.cardText}>{actionCopy(item)}</Text>
-        <Text style={styles.cardTime}>{formatRelativeTime(item.createdAt)}</Text>
+        <Text style={styles.cardTime}>
+          {formatRelativeTime(item.createdAt)}
+        </Text>
       </View>
 
       {item.postThumbnailUrl ? (
@@ -314,7 +330,9 @@ export function NotificationsScreen({
           onPress={() => setFilter('all')}
           style={[styles.chip, filter === 'all' && styles.chipActive]}
         >
-          <Text style={[styles.chipText, filter === 'all' && styles.chipTextActive]}>
+          <Text
+            style={[styles.chipText, filter === 'all' && styles.chipTextActive]}
+          >
             All ({items.length || unreadCount})
           </Text>
         </Pressable>
@@ -323,7 +341,10 @@ export function NotificationsScreen({
           style={[styles.chip, filter === 'unread' && styles.chipActive]}
         >
           <Text
-            style={[styles.chipText, filter === 'unread' && styles.chipTextActive]}
+            style={[
+              styles.chipText,
+              filter === 'unread' && styles.chipTextActive,
+            ]}
           >
             Unread
           </Text>
@@ -333,7 +354,10 @@ export function NotificationsScreen({
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {loading && items.length === 0 ? (
-        <ActivityIndicator color={colors.authCyanDeep} style={{ marginTop: 24 }} />
+        <ActivityIndicator
+          color={colors.authCyanDeep}
+          style={{ marginTop: 24 }}
+        />
       ) : (
         <FlatList
           data={sections}

@@ -10,8 +10,7 @@ import type { SessionStore } from '../infrastructure/secureSessionStore';
 import type { AuthStore } from './authStore';
 
 export type RegisterOutcome =
-  | { kind: 'ok'; user: AuthUser }
-  | { kind: 'error'; message: string };
+  { kind: 'ok'; user: AuthUser } | { kind: 'error'; message: string };
 
 export function createRegister(
   authApi: AuthApi,

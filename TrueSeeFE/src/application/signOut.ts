@@ -8,9 +8,9 @@ export function createSignOut(
   authorizedFetch: AuthorizedFetch,
   sessionStore: SessionStore,
   authStore: AuthStore,
-  authApiLogout: (accessToken: string) => ReturnType<
-    import('../infrastructure/authApi').AuthApi['logout']
-  >,
+  authApiLogout: (
+    accessToken: string,
+  ) => ReturnType<import('../infrastructure/authApi').AuthApi['logout']>,
 ) {
   return async function signOut(): Promise<SignOutOutcome> {
     // Best-effort server revoke; always clear local session so the device can leave

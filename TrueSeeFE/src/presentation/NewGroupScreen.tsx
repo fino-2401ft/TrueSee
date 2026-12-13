@@ -35,7 +35,8 @@ export function NewGroupScreen(): React.JSX.Element {
   }, [deps]);
 
   const selectedIds = Object.keys(selected).filter((id) => selected[id]);
-  const canCreate = title.trim().length > 0 && selectedIds.length >= 2 && !submitting;
+  const canCreate =
+    title.trim().length > 0 && selectedIds.length >= 2 && !submitting;
 
   async function onCreate(): Promise<void> {
     if (!canCreate) return;
@@ -65,7 +66,9 @@ export function NewGroupScreen(): React.JSX.Element {
         </Pressable>
         <Text style={styles.title}>New group</Text>
         <Pressable disabled={!canCreate} onPress={() => void onCreate()}>
-          <Text style={[styles.create, !canCreate && styles.createDisabled]}>Create</Text>
+          <Text style={[styles.create, !canCreate && styles.createDisabled]}>
+            Create
+          </Text>
         </Pressable>
       </View>
       <TextInput
@@ -75,7 +78,9 @@ export function NewGroupScreen(): React.JSX.Element {
         placeholderTextColor={colors.muted}
         style={styles.nameInput}
       />
-      <Text style={styles.hint}>Select at least 2 people (3 including you).</Text>
+      <Text style={styles.hint}>
+        Select at least 2 people (3 including you).
+      </Text>
       {loading ? (
         <ActivityIndicator color={colors.signal} style={{ marginTop: 24 }} />
       ) : (
@@ -89,7 +94,10 @@ export function NewGroupScreen(): React.JSX.Element {
               <Pressable
                 style={styles.row}
                 onPress={() =>
-                  setSelected((prev) => ({ ...prev, [item.id]: !prev[item.id] }))
+                  setSelected((prev) => ({
+                    ...prev,
+                    [item.id]: !prev[item.id],
+                  }))
                 }
               >
                 <AvatarCircle url={item.avatarUrl} label={label} size={44} />
@@ -150,5 +158,10 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   name: { ...type.body, fontWeight: '600', color: colors.ink, flex: 1 },
-  error: { ...type.body, color: colors.fault, textAlign: 'center', padding: 12 },
+  error: {
+    ...type.body,
+    color: colors.fault,
+    textAlign: 'center',
+    padding: 12,
+  },
 });

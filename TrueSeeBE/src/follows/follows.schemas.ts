@@ -9,7 +9,12 @@ const LIMIT_DEFAULT = 20;
 export const followListQuerySchema = z
   .object({
     cursor: z.string().min(1).optional(),
-    limit: z.coerce.number().int().min(LIMIT_MIN).max(LIMIT_MAX).default(LIMIT_DEFAULT),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(LIMIT_MIN)
+      .max(LIMIT_MAX)
+      .default(LIMIT_DEFAULT),
   })
   .strict();
 

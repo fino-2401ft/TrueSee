@@ -116,7 +116,10 @@ export interface LocalPostMediaRow {
 
 export interface SqliteMessengerStore {
   upsertLocalMessage(userId: string, row: CachedMessageRow): Promise<void>;
-  listLocalMessages(userId: string, conversationId: string): Promise<CachedMessageRow[]>;
+  listLocalMessages(
+    userId: string,
+    conversationId: string,
+  ): Promise<CachedMessageRow[]>;
   updateLocalStatus(
     userId: string,
     clientMessageId: string,
@@ -141,8 +144,15 @@ export interface SqliteMessengerStore {
     serverPostId?: string,
     lastError?: string | null,
   ): Promise<void>;
-  replaceLocalPostMedia(userId: string, clientPostId: string, media: LocalPostMediaRow[]): Promise<void>;
-  listLocalPostMedia(userId: string, clientPostId: string): Promise<LocalPostMediaRow[]>;
+  replaceLocalPostMedia(
+    userId: string,
+    clientPostId: string,
+    media: LocalPostMediaRow[],
+  ): Promise<void>;
+  listLocalPostMedia(
+    userId: string,
+    clientPostId: string,
+  ): Promise<LocalPostMediaRow[]>;
 }
 
 export function createSqliteMessengerStore(): SqliteMessengerStore {
@@ -181,7 +191,13 @@ export function createSqliteMessengerStore(): SqliteMessengerStore {
         [userId, conversationId],
       );
     },
-    async updateLocalStatus(userId, clientMessageId, syncStatus, serverId, payloadJson) {
+    async updateLocalStatus(
+      userId,
+      clientMessageId,
+      syncStatus,
+      serverId,
+      payloadJson,
+    ) {
       const db = await getDb();
       if (serverId && payloadJson) {
         await db.runAsync(
@@ -277,20 +293,33 @@ export function createSqliteMessengerStore(): SqliteMessengerStore {
         [userId],
       );
     },
-    async updateLocalPostStatus(userId, clientPostId, status, serverPostId, lastError) {
+    async updateLocalPostStatus(
+      userId,
+      clientPostId,
+      status,
+      serverPostId,
+      lastError,
+    ) {
       const db = await getDb();
       await db.runAsync(
         `UPDATE local_post SET status = ?, serverPostId = COALESCE(?, serverPostId), lastError = ?, updatedAt = ?
          WHERE userId = ? AND clientPostId = ?`,
-        [status, serverPostId ?? null, lastError ?? null, new Date().toISOString(), userId, clientPostId],
+        [
+          status,
+          serverPostId ?? null,
+          lastError ?? null,
+          new Date().toISOString(),
+          userId,
+          clientPostId,
+        ],
       );
     },
     async replaceLocalPostMedia(userId, clientPostId, media) {
       const db = await getDb();
-      await db.runAsync(`DELETE FROM local_post_media WHERE userId = ? AND clientPostId = ?`, [
-        userId,
-        clientPostId,
-      ]);
+      await db.runAsync(
+        `DELETE FROM local_post_media WHERE userId = ? AND clientPostId = ?`,
+        [userId, clientPostId],
+      );
       for (const m of media) {
         await db.runAsync(
           `INSERT INTO local_post_media

@@ -10,10 +10,7 @@ import {
 } from '../posts/posts.service.js';
 import { assertAllowedAvatarUrl } from './avatar-url.js';
 import { isValidBio, normalizeBio } from './bio.js';
-import {
-  isValidDisplayName,
-  normalizeDisplayName,
-} from './display-name.js';
+import { isValidDisplayName, normalizeDisplayName } from './display-name.js';
 import type { PublicProfileDto } from './users.dto.js';
 import {
   DuplicateUsernameError,
@@ -24,7 +21,9 @@ import type { PatchProfileInput } from './users.schemas.js';
 import { isValidUsername, normalizeUsername } from './username.js';
 import type { FollowListQueryInput } from '../follows/follows.schemas.js';
 
-function trimOrNull(value: string | null | undefined): string | null | undefined {
+function trimOrNull(
+  value: string | null | undefined,
+): string | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
   const trimmed = value.trim();
@@ -48,9 +47,7 @@ export function toPublicProfile(
     work: user.work,
     isVerified: user.isVerified,
     createdAt: user.createdAt.toISOString(),
-    postsCount: counts
-      ? counts.posts + user.postsCountBoost
-      : undefined,
+    postsCount: counts ? counts.posts + user.postsCountBoost : undefined,
     followerCount: counts
       ? counts.followers + user.followersCountBoost
       : undefined,
@@ -76,7 +73,11 @@ export class UsersService {
   ): Promise<ProfileSharePageDto> {
     const user = await this.repository.findById(userId);
     if (!user) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'User not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'User not found',
+      );
     }
     return this.posts.listSharesForUser(userId, viewerId, query);
   }
@@ -86,7 +87,9 @@ export class UsersService {
     return toPublicProfile(user, counts);
   }
 
-  async searchUsers(query: import('./users.schemas.js').SearchUsersQueryInput): Promise<{
+  async searchUsers(
+    query: import('./users.schemas.js').SearchUsersQueryInput,
+  ): Promise<{
     items: Array<{
       id: string;
       username: string | null;
@@ -111,14 +114,18 @@ export class UsersService {
         avatarUrl: u.avatarUrl,
         bio: u.bio,
       })),
-      nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null,
+      nextCursor: hasMore ? (page[page.length - 1]?.id ?? null) : null,
     };
   }
 
   async getById(id: string, viewerId: string): Promise<PublicProfileDto> {
     const user = await this.repository.findById(id);
     if (!user) {
-      throw new AppError(ErrorCode.NOT_FOUND, HttpStatus.NOT_FOUND, 'User not found');
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'User not found',
+      );
     }
     if (id === viewerId) {
       return this.withCounts(user);
@@ -134,8 +141,10 @@ export class UsersService {
       work: user.work,
       isVerified: user.isVerified,
       postsCount: counts.posts + user.postsCountBoost,
-      followerCount: (base.followerCount ?? counts.followers) + user.followersCountBoost,
-      followingCount: (base.followingCount ?? counts.following) + user.followingCountBoost,
+      followerCount:
+        (base.followerCount ?? counts.followers) + user.followersCountBoost,
+      followingCount:
+        (base.followingCount ?? counts.following) + user.followingCountBoost,
     };
   }
 

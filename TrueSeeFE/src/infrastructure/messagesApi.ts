@@ -1,6 +1,10 @@
 import type { AuthApiError, AuthApiResult } from './authApi';
 import { AUTH_TIMEOUT_MS } from './authApi';
-import type { ChatMessage, MessagePage, SendMessageInput } from '../domain/message';
+import type {
+  ChatMessage,
+  MessagePage,
+  SendMessageInput,
+} from '../domain/message';
 
 type FetchLike = (
   url: string,
@@ -43,7 +47,9 @@ async function requestJson<T>(
   } catch {
     return {
       ok: false,
-      error: controller.signal.aborted ? { kind: 'timeout' } : { kind: 'network' },
+      error: controller.signal.aborted
+        ? { kind: 'timeout' }
+        : { kind: 'network' },
     };
   } finally {
     clearTimeout(timer);
@@ -65,7 +71,10 @@ export interface MessagesApi {
     accessToken: string,
     opts?: { since?: string; cursor?: string },
   ): Promise<AuthApiResult<MessagePage>>;
-  ackDelivered(accessToken: string, messageId: string): Promise<AuthApiResult<void>>;
+  ackDelivered(
+    accessToken: string,
+    messageId: string,
+  ): Promise<AuthApiResult<void>>;
 }
 
 export function createMessagesApi(apiBaseUrl: string): MessagesApi {

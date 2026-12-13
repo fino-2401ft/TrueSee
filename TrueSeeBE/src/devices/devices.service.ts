@@ -17,8 +17,15 @@ export interface DevicePushTokenDto {
 export class DevicesService {
   constructor(private readonly repository: DevicesRepository) {}
 
-  async register(userId: string, input: RegisterPushTokenInput): Promise<DevicePushTokenDto> {
-    const row = await this.repository.upsertToken(userId, input.token, input.platform);
+  async register(
+    userId: string,
+    input: RegisterPushTokenInput,
+  ): Promise<DevicePushTokenDto> {
+    const row = await this.repository.upsertToken(
+      userId,
+      input.token,
+      input.platform,
+    );
     return {
       id: row.id,
       userId: row.userId,
@@ -32,7 +39,11 @@ export class DevicesService {
     const row = await this.repository.findById(id);
     if (!row) return;
     if (row.userId !== userId) {
-      throw new AppError(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, 'Token belongs to another user');
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        'Token belongs to another user',
+      );
     }
     await this.repository.deleteById(id);
   }

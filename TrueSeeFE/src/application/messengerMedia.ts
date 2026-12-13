@@ -38,7 +38,8 @@ export function createMessengerMediaUseCases(
       | { kind: 'cancelled' }
       | { kind: 'error'; message: string }
     > {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
         return { kind: 'error', message: 'Photo library permission denied.' };
       }
@@ -64,7 +65,10 @@ export function createMessengerMediaUseCases(
         uploadsApi.createChatMediaSignature(token, 'chat_image'),
       );
       if (sig.kind === 'offline') {
-        return { kind: 'error', message: 'Offline — reconnect to send photos.' };
+        return {
+          kind: 'error',
+          message: 'Offline — reconnect to send photos.',
+        };
       }
       if (sig.kind !== 'ok') {
         return {
@@ -73,7 +77,7 @@ export function createMessengerMediaUseCases(
             sig.kind === 'failed'
               ? sig.code === 'UPLOAD_CONFIG_MISSING'
                 ? 'Image upload is not configured on the server.'
-                : sig.code ?? 'Could not prepare upload.'
+                : (sig.code ?? 'Could not prepare upload.')
               : 'Could not prepare upload.',
         };
       }
@@ -89,7 +93,7 @@ export function createMessengerMediaUseCases(
           message:
             uploaded.reason === 'network'
               ? 'Could not reach Cloudinary. Check internet and try again.'
-              : uploaded.message ?? 'Upload failed. Try another photo.',
+              : (uploaded.message ?? 'Upload failed. Try another photo.'),
         };
       }
 
@@ -116,7 +120,8 @@ export function createMessengerMediaUseCases(
       | { kind: 'error'; message: string }
       | { kind: 'too_long' }
     > {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
         return { kind: 'error', message: 'Photo library permission denied.' };
       }
@@ -151,7 +156,7 @@ export function createMessengerMediaUseCases(
             sig.kind === 'failed'
               ? sig.code === 'UPLOAD_CONFIG_MISSING'
                 ? 'Video upload is not configured on the server.'
-                : sig.code ?? 'Could not prepare upload.'
+                : (sig.code ?? 'Could not prepare upload.')
               : 'Could not prepare upload.',
         };
       }
@@ -168,7 +173,7 @@ export function createMessengerMediaUseCases(
           message:
             uploaded.reason === 'network'
               ? 'Could not reach Cloudinary. Check internet and try again.'
-              : uploaded.message ?? 'Upload failed. Try another video.',
+              : (uploaded.message ?? 'Upload failed. Try another video.'),
         };
       }
 

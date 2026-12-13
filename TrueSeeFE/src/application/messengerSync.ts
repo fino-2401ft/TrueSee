@@ -45,7 +45,11 @@ export function createMessengerSync(
             );
             await sqlite.removeQueueItem(item.id);
           } else if (result.kind === 'offline') {
-            await sqlite.updateQueueStatus(item.id, 'pending', item.attempts + 1);
+            await sqlite.updateQueueStatus(
+              item.id,
+              'pending',
+              item.attempts + 1,
+            );
             break;
           } else {
             await sqlite.updateLocalStatus(
@@ -53,7 +57,11 @@ export function createMessengerSync(
               payload.input.clientMessageId,
               'failed',
             );
-            await sqlite.updateQueueStatus(item.id, 'failed', item.attempts + 1);
+            await sqlite.updateQueueStatus(
+              item.id,
+              'failed',
+              item.attempts + 1,
+            );
           }
         } catch {
           await sqlite.updateQueueStatus(item.id, 'failed', item.attempts + 1);

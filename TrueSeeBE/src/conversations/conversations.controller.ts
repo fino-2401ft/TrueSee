@@ -57,7 +57,9 @@ export class ConversationsController {
   @ApiOkResponse({ type: ConversationPageDto })
   list(
     @CurrentSession() session: CurrentSessionInfo,
-    @Query(new ZodValidationPipe(conversationListQuerySchema, mapConversationIssues))
+    @Query(
+      new ZodValidationPipe(conversationListQuerySchema, mapConversationIssues),
+    )
     query: ConversationListQueryInput,
   ): Promise<ConversationPageDto> {
     return this.conversations.list(session.userId, query);
@@ -65,10 +67,13 @@ export class ConversationsController {
 
   @Get('eligible-peers')
   @ApiOperation({ summary: 'List users eligible for a new direct chat' })
-  eligiblePeers(
-    @CurrentSession() session: CurrentSessionInfo,
-  ): Promise<
-    { id: string; username: string | null; displayName: string | null; avatarUrl: string | null }[]
+  eligiblePeers(@CurrentSession() session: CurrentSessionInfo): Promise<
+    {
+      id: string;
+      username: string | null;
+      displayName: string | null;
+      avatarUrl: string | null;
+    }[]
   > {
     return this.conversations.listEligiblePeers(session.userId);
   }
@@ -77,7 +82,9 @@ export class ConversationsController {
   @ApiOperation({ summary: 'Create direct or group conversation' })
   async create(
     @CurrentSession() session: CurrentSessionInfo,
-    @Body(new ZodValidationPipe(createConversationSchema, mapConversationIssues))
+    @Body(
+      new ZodValidationPipe(createConversationSchema, mapConversationIssues),
+    )
     body: CreateConversationInput,
     @Res({ passthrough: true }) res: Response,
   ): Promise<ConversationSummaryDto> {

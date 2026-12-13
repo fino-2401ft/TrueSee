@@ -47,7 +47,8 @@ export function CreatePostDialog({
   onSubmit,
 }: CreatePostDialogProps): React.JSX.Element {
   const name = user?.displayName ?? user?.username ?? 'You';
-  const canPost = (draftText.trim().length > 0 || mediaUrls.length > 0) && !posting;
+  const canPost =
+    (draftText.trim().length > 0 || mediaUrls.length > 0) && !posting;
   const primaryMedia = mediaUrls[0] ?? null;
 
   return (
@@ -81,7 +82,12 @@ export function CreatePostDialog({
               {posting ? (
                 <ActivityIndicator color={colors.white} size="small" />
               ) : (
-                <Text style={[styles.postBtnText, !canPost && styles.postBtnTextDisabled]}>
+                <Text
+                  style={[
+                    styles.postBtnText,
+                    !canPost && styles.postBtnTextDisabled,
+                  ]}
+                >
                   Post
                 </Text>
               )}
@@ -104,14 +110,22 @@ export function CreatePostDialog({
                     accessibilityRole="button"
                   >
                     <Ionicons
-                      name={visibility === 'PUBLIC' ? 'globe-outline' : 'people-outline'}
+                      name={
+                        visibility === 'PUBLIC'
+                          ? 'globe-outline'
+                          : 'people-outline'
+                      }
                       size={13}
                       color={colors.slate}
                     />
                     <Text style={styles.privacyText}>
                       {visibility === 'PUBLIC' ? 'Public' : 'Followers'}
                     </Text>
-                    <Ionicons name="chevron-down" size={12} color={colors.muted} />
+                    <Ionicons
+                      name="chevron-down"
+                      size={12}
+                      color={colors.muted}
+                    />
                   </Pressable>
                 </View>
               </View>
@@ -131,7 +145,10 @@ export function CreatePostDialog({
             {primaryMedia ? (
               <View style={styles.mediaCard}>
                 <View style={styles.mediaImageWrap}>
-                  <Image source={{ uri: primaryMedia }} style={styles.mediaImage} />
+                  <Image
+                    source={{ uri: primaryMedia }}
+                    style={styles.mediaImage}
+                  />
                   <View style={styles.mediaTopRow}>
                     <Pressable
                       onPress={() => onRemoveImage(primaryMedia)}

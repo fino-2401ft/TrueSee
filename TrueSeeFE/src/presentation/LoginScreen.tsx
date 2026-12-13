@@ -24,7 +24,10 @@ import { AuthTabSwitch } from './AuthTabSwitch';
 import { BackendStatusLine } from './BackendStatusLine';
 
 interface LoginScreenProps {
-  signIn: (email: string, password: string) => Promise<
+  signIn: (
+    email: string,
+    password: string,
+  ) => Promise<
     { kind: 'ok'; user?: AuthUser } | { kind: 'error'; message: string }
   >;
   checkBackendStatus: () => Promise<ReachabilityState>;
