@@ -1,7 +1,8 @@
 # TrueSee Architecture
 
-This document describes the structure as of **Roadmap Phase 3 — User Profile** and
-the rules later phases must follow. The governing document is the
+This document describes the structure as of **Roadmap Phase 14 — Voice and video calls**
+(Phases 1–14 implemented; Phase 15 not started) and the rules later phases must follow.
+Sections below that name an earlier phase describe when that part was introduced. The governing document is the
 [Constitution](./.specify/memory/constitution.md); where they differ, the Constitution wins.
 
 ## Repository layout
@@ -15,7 +16,7 @@ TrueSee/
 ├── docker/postgres/init/       # creates the truesee_test database on first start
 ├── .github/workflows/ci.yml    # backend + mobile quality gate
 ├── TrueSeeBE/                  # NestJS backend
-│   ├── prisma/                 # User (+ profile fields), AuthSession, FailedSignInAttempt
+│   ├── prisma/                 # schema, migrations, seed
 │   ├── src/
 │   │   ├── config/             # Zod-validated environment → AppConfigService
 │   │   ├── logging/            # nestjs-pino setup, central redaction, request IDs
@@ -23,8 +24,16 @@ TrueSee/
 │   │   ├── common/             # exception filter, AppError, Zod pipe, @Public
 │   │   ├── health/             # GET /api/v1/health (@Public)
 │   │   ├── auth/               # register, login, refresh, logout, me + session guard
-│   │   ├── users/              # GET /users/:id, PATCH /users/me (Phase 3)
-│   │   ├── uploads/            # POST /uploads/signature avatar-only (Phase 3)
+│   │   ├── users/              # profiles, user search (Phases 3, 9)
+│   │   ├── follows/            # follow / unfollow, follower lists (Phase 4)
+│   │   ├── posts/              # posts, likes, comments, shares (Phases 5–9)
+│   │   ├── uploads/            # Cloudinary signed uploads: avatar, post and chat media
+│   │   ├── conversations/      # DIRECT + GROUP conversations, members (Phases 10, 12)
+│   │   ├── messages/           # messages, sync, delivery/read receipts (Phases 10–12)
+│   │   ├── realtime/           # Socket.IO /chat gateway (messages + call signaling)
+│   │   ├── notifications/      # in-app notifications + Expo push sender (Phase 13)
+│   │   ├── devices/            # push token register / revoke (Phase 13)
+│   │   ├── calls/              # LiveKit call lifecycle + tokens (Phase 14)
 │   │   ├── app.module.ts, app.setup.ts, main.ts
 │   │   └── generated/prisma/   # generated client (git-ignored)
 │   └── test/unit, test/integration
@@ -32,8 +41,8 @@ TrueSee/
     ├── app/                    # Expo Router routes (composition only)
     ├── src/domain/             # pure types and rules
     ├── src/application/        # use cases + Zustand vanilla auth store
-    ├── src/infrastructure/     # config, health, auth/users/uploads APIs, SecureStore
-    ├── src/presentation/       # screens (auth, profile gate, profile, settings, home)
+    ├── src/infrastructure/     # REST APIs, Socket.IO client, SQLite store, SecureStore, push
+    ├── src/presentation/       # screens (auth, profile, feed, posts, chat, calls, notifications)
     ├── src/theme/              # design tokens
     └── __tests__/              # mirrors src/
 ```
@@ -84,8 +93,9 @@ global exception filter. Features: `AuthModule` (Phase 2), `UsersModule` and ava
   upload → `PATCH /users/me` with allowlisted `secure_url`. Secrets stay server-side
   (`CLOUDINARY_*`). Post media remains Phase 6+.
 
-**Planned** (each in its own Roadmap Phase per [`prd.md`](./prd.md)): Follows, Posts, then
-messaging, media, and deepfake modules.
+Later phases added Follows, Posts (with media), Conversations/Messages, Realtime,
+Notifications/Devices and Calls modules (see the layout above). **Planned**: the deepfake module
+(Phase 15 only).
 
 ### Deepfake (Roadmap Phase 15 only — deferred)
 
@@ -131,8 +141,13 @@ app/
   (auth)/register.tsx
   (app)/_layout.tsx        # requires complete profile
   (app)/home.tsx
-  (app)/profile.tsx
-  (app)/settings.tsx
+  (app)/profile.tsx, edit-profile.tsx, settings.tsx
+  (app)/posts.tsx, posts/[id].tsx
+  (app)/search.tsx
+  (app)/users/[id].tsx, users/[id]/followers.tsx, users/[id]/following.tsx
+  (app)/notifications.tsx
+  (app)/messenger/index.tsx, messenger/new.tsx, messenger/new-group.tsx, messenger/[id].tsx
+  (app)/call/[id].tsx, calls/index.tsx
 ```
 
 ## Conventions

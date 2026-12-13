@@ -8,9 +8,12 @@ npm projects:
 | `TrueSeeBE/` | Backend API — NestJS 12, PostgreSQL 18 via Prisma 7, REST under `/api/v1` |
 | `TrueSeeFE/` | Mobile app — React Native 0.88 + Expo SDK 58 (development build), TypeScript |
 
-The current state is **Roadmap Phase 3 — User Profile**: Phase 2 auth plus profile gate,
-`GET /users/:id`, `PATCH /users/me`, and avatar-only Cloudinary signed upload. Product
-requirements are in [`prd.md`](./prd.md), governance in
+The code covers **Roadmap Phases 1–14**: auth, profiles, follows, posts with per-post
+visibility (text, image, video ≤ 30 s, offline create and sync), likes, comments, shares, user
+search, 1-1 and group chat with offline queueing, push notifications, and 1-1 voice/video calls.
+Many phases still need on-device validation; see each `specs/*/tasks.md` and completion report.
+Known gaps in offline sync are tracked for the next round of work. Phase 15 (deepfake) has not
+started. Product requirements are in [`prd.md`](./prd.md), governance in
 [`.specify/memory/constitution.md`](./.specify/memory/constitution.md), and the structure in
 [`ARCHITECTURE.md`](./ARCHITECTURE.md). Deepfake detection is Roadmap Phase 15 only; model
 approach is recorded in [`docs/deepfake-model-strategy.md`](./docs/deepfake-model-strategy.md)
