@@ -17,9 +17,23 @@ import {
   UsersRepository,
   type ProfileUpdateData,
 } from './users.repository.js';
-import type { PatchProfileInput } from './users.schemas.js';
+import type {
+  PatchProfileInput,
+  SearchUsersQueryInput,
+} from './users.schemas.js';
 import { isValidUsername, normalizeUsername } from './username.js';
 import type { FollowListQueryInput } from '../follows/follows.schemas.js';
+
+export interface UserSearchPage {
+  items: Array<{
+    id: string;
+    username: string | null;
+    displayName: string | null;
+    avatarUrl: string | null;
+    bio: string | null;
+  }>;
+  nextCursor: string | null;
+}
 
 function trimOrNull(
   value: string | null | undefined,
@@ -87,18 +101,7 @@ export class UsersService {
     return toPublicProfile(user, counts);
   }
 
-  async searchUsers(
-    query: import('./users.schemas.js').SearchUsersQueryInput,
-  ): Promise<{
-    items: Array<{
-      id: string;
-      username: string | null;
-      displayName: string | null;
-      avatarUrl: string | null;
-      bio: string | null;
-    }>;
-    nextCursor: string | null;
-  }> {
+  async searchUsers(query: SearchUsersQueryInput): Promise<UserSearchPage> {
     const rows = await this.repository.searchUsers({
       q: query.q,
       limitPlusOne: query.limit + 1,

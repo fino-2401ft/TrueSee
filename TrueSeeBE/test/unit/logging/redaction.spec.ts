@@ -45,6 +45,8 @@ describe('redaction', () => {
     expect([...REDACT_KEYS].sort()).toEqual(
       [
         'password',
+        'passwordHash',
+        'email',
         'token',
         'accessToken',
         'refreshToken',
@@ -52,6 +54,10 @@ describe('redaction', () => {
         'cookie',
         'set-cookie',
         'secret',
+        'api_secret',
+        'apiSecret',
+        'signature',
+        'CLOUDINARY_API_SECRET',
         'databaseUrl',
         'DATABASE_URL',
       ].sort(),

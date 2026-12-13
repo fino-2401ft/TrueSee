@@ -1,7 +1,10 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppError } from '../common/app-error.js';
 import { ErrorCode } from '../common/error-codes.js';
-import type { PushPlatform } from '../generated/prisma/client.js';
+import type {
+  DevicePushToken,
+  PushPlatform,
+} from '../generated/prisma/client.js';
 import { DevicesRepository } from './devices.repository.js';
 import type { RegisterPushTokenInput } from './devices.schemas.js';
 
@@ -48,7 +51,7 @@ export class DevicesService {
     await this.repository.deleteById(id);
   }
 
-  listTokensForUser(userId: string) {
+  listTokensForUser(userId: string): Promise<DevicePushToken[]> {
     return this.repository.listTokensForUser(userId);
   }
 }

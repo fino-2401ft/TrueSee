@@ -33,7 +33,7 @@ import {
   type PatchProfileInput,
   type SearchUsersQueryInput,
 } from './users.schemas.js';
-import { UsersService } from './users.service.js';
+import { UsersService, type UserSearchPage } from './users.service.js';
 
 @ApiTags('Users')
 @ApiBearerAuth()
@@ -61,7 +61,7 @@ export class UsersController {
     @CurrentSession() _session: CurrentSessionInfo,
     @Query(new ZodValidationPipe(searchUsersQuerySchema, mapSearchUsersIssues))
     query: SearchUsersQueryInput,
-  ) {
+  ): Promise<UserSearchPage> {
     return this.users.searchUsers(query);
   }
 

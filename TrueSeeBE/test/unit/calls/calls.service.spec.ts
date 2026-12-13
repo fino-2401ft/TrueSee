@@ -23,7 +23,14 @@ const callerId = '11111111-1111-4111-a111-111111111111';
 const calleeId = '22222222-2222-4222-a222-222222222222';
 const conversationId = '33333333-3333-4333-a333-333333333333';
 
-function user(id: string) {
+interface TestUser {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: null;
+}
+
+function user(id: string): TestUser {
   return {
     id,
     username: id.slice(0, 8),
@@ -32,7 +39,23 @@ function user(id: string) {
   };
 }
 
-function baseCall(overrides: Record<string, unknown> = {}) {
+interface TestCall {
+  id: string;
+  conversationId: string;
+  callerId: string;
+  calleeId: string;
+  mediaType: CallMediaType;
+  status: CallStatus;
+  livekitRoomName: string;
+  startedAt: Date | null;
+  endedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  caller: TestUser;
+  callee: TestUser;
+}
+
+function baseCall(overrides: Partial<TestCall> = {}): TestCall {
   const now = new Date();
   return {
     id: '44444444-4444-4444-a444-444444444444',
@@ -71,7 +94,7 @@ describe('CallsService', () => {
     jest.useFakeTimers();
     repository = {
       findConversation: jest.fn(),
-      findActiveForUser: jest.fn(async () => null),
+      findActiveForUser: jest.fn(() => Promise.resolve(null)),
       create: jest.fn(),
       findById: jest.fn(),
       updateStatus: jest.fn(),
@@ -108,7 +131,7 @@ describe('CallsService', () => {
         callerId,
         { conversationId, mediaType: 'VIDEO' },
         emit,
-        async () => true,
+        () => Promise.resolve(true),
       ),
     ).rejects.toMatchObject({ code: ErrorCode.CALLS_NOT_CONFIGURED });
   });
@@ -127,7 +150,7 @@ describe('CallsService', () => {
         callerId,
         { conversationId, mediaType: 'VIDEO' },
         emit,
-        async () => true,
+        () => Promise.resolve(true),
       ),
     ).rejects.toMatchObject({ code: ErrorCode.CALL_NOT_DIRECT });
   });
@@ -150,7 +173,7 @@ describe('CallsService', () => {
         callerId,
         { conversationId, mediaType: 'VOICE' },
         emit,
-        async () => false,
+        () => Promise.resolve(false),
       ),
     ).rejects.toMatchObject({ code: ErrorCode.CALL_PEER_UNAVAILABLE });
 
@@ -177,7 +200,7 @@ describe('CallsService', () => {
         callerId,
         { conversationId, mediaType: 'VIDEO' },
         emit,
-        async () => true,
+        () => Promise.resolve(true),
       ),
     ).rejects.toMatchObject({ code: ErrorCode.CALL_BUSY });
   });
@@ -205,7 +228,7 @@ describe('CallsService', () => {
       callerId,
       { conversationId, mediaType: 'VIDEO' },
       emit,
-      async () => true,
+      () => Promise.resolve(true),
     );
 
     const missed = baseCall({ status: CallStatus.MISSED, endedAt: new Date() });

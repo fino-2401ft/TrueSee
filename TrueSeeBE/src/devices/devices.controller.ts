@@ -19,7 +19,7 @@ import {
   type CurrentSessionInfo,
 } from '../common/current-session.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
-import { DevicesService } from './devices.service.js';
+import { DevicesService, type DevicePushTokenDto } from './devices.service.js';
 import {
   mapDeviceIssues,
   registerPushTokenSchema,
@@ -39,7 +39,7 @@ export class DevicesController {
     @CurrentSession() session: CurrentSessionInfo,
     @Body(new ZodValidationPipe(registerPushTokenSchema, mapDeviceIssues))
     body: RegisterPushTokenInput,
-  ) {
+  ): Promise<DevicePushTokenDto> {
     return this.devices.register(session.userId, body);
   }
 

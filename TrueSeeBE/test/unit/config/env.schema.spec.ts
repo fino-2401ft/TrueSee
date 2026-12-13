@@ -28,6 +28,10 @@ describe('parseEnv', () => {
         HEALTH_DB_TIMEOUT_MS: 1500,
         LOG_FORMAT: 'pretty',
         LOG_LEVEL: 'info',
+        AUTH_ACCESS_TTL_SECONDS: 900,
+        AUTH_REFRESH_TTL_SECONDS: 604800,
+        AUTH_LOGIN_MAX_FAILURES: 5,
+        AUTH_LOGIN_WINDOW_SECONDS: 900,
       },
     });
   });

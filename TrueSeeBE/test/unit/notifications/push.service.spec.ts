@@ -3,7 +3,7 @@ import { PushService } from '../../../src/notifications/push.service.js';
 
 describe('PushService.shouldNotify', () => {
   const service = new PushService(
-    { listTokensForUser: async () => [] } as never,
+    { listTokensForUser: () => Promise.resolve([]) } as never,
     { get: () => undefined } as never,
   );
 
