@@ -17,7 +17,8 @@ export default function PostsRoute(): React.JSX.Element {
       updateComment={deps.updateComment}
       deleteComment={deps.deleteComment}
       share={deps.sharePost}
-      pickAndUploadPostImage={deps.pickAndUploadPostImage}
+      pickPostImage={deps.pickPostImage}
+      onQueuedPostSettled={deps.onQueuedPostSettled}
       pickAndUploadPostVideo={deps.pickAndUploadPostVideo}
     />
   );

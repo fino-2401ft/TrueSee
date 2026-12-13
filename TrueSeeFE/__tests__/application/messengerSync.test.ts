@@ -237,3 +237,45 @@ describe('createMessengerSync', () => {
     expect(t.sync).not.toHaveBeenCalled();
   });
 });
+
+describe('createMessengerSync events', () => {
+  it('reports queued messages that were sent or abandoned', async () => {
+    const t = setup();
+    const events: unknown[] = [];
+    t.runner.subscribe((e) => events.push(e));
+    t.enqueue('MESSAGE_SEND', {
+      conversationId: 'c1',
+      input: { clientMessageId: 'cm1', kind: 'TEXT', body: 'a' },
+    });
+    t.enqueue('MESSAGE_SEND', {
+      conversationId: 'c1',
+      input: { clientMessageId: 'cm2', kind: 'TEXT', body: 'b' },
+    });
+    t.send
+      .mockResolvedValueOnce({
+        ok: true,
+        data: message('s1', '2026-06-01T00:00:01.000Z', {
+          senderId: USER_ID,
+          clientMessageId: 'cm1',
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { kind: 'api', status: 400, code: 'BAD' },
+      });
+
+    await t.runner.flush();
+
+    expect(events).toEqual([
+      {
+        kind: 'sent',
+        message: expect.objectContaining({
+          id: 's1',
+          clientMessageId: 'cm1',
+          localStatus: 'sent',
+        }) as unknown,
+      },
+      { kind: 'failed', conversationId: 'c1', clientMessageId: 'cm2' },
+    ]);
+  });
+});

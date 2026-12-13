@@ -2,6 +2,8 @@ import type { Connectivity } from '../../src/application/connectivity';
 import type { SyncQueueItem, SyncOpType } from '../../src/domain/syncQueue';
 import type {
   CachedMessageRow,
+  LocalPostMediaRow,
+  LocalPostRow,
   SqliteMessengerStore,
 } from '../../src/infrastructure/sqliteMessengerStore';
 
@@ -17,6 +19,8 @@ export function createFakeStore() {
     { status: string; serverPostId?: string; lastError?: string | null }
   >();
   const deletedPosts = new Set<string>();
+  const localPosts = new Map<string, LocalPostRow>();
+  const postMedia = new Map<string, LocalPostMediaRow[]>();
 
   const store: Pick<
     SqliteMessengerStore,
@@ -29,6 +33,13 @@ export function createFakeStore() {
     | 'setSyncState'
     | 'updateLocalPostStatus'
     | 'markLocalPostDeleted'
+    | 'listLocalPostMedia'
+    | 'setLocalPostMediaRemoteUrl'
+    | 'replaceLocalPostMedia'
+    | 'upsertLocalPost'
+    | 'listQueuedLocalPosts'
+    | 'enqueue'
+    | 'discardFailedQueueItems'
   > = {
     listActiveQueue: (userId) =>
       Promise.resolve(
@@ -82,6 +93,55 @@ export function createFakeStore() {
       deletedPosts.add(clientPostId);
       return Promise.resolve();
     },
+    listLocalPostMedia: (_userId, clientPostId) =>
+      Promise.resolve(
+        (postMedia.get(clientPostId) ?? []).map((m) => ({ ...m })),
+      ),
+    setLocalPostMediaRemoteUrl: (_userId, mediaId, remoteUrl) => {
+      for (const rows of postMedia.values()) {
+        const row = rows.find((m) => m.id === mediaId);
+        if (row) row.remoteUrl = remoteUrl;
+      }
+      return Promise.resolve();
+    },
+    replaceLocalPostMedia: (_userId, clientPostId, media) => {
+      postMedia.set(
+        clientPostId,
+        media.map((m) => ({ ...m })),
+      );
+      return Promise.resolve();
+    },
+    upsertLocalPost: (row) => {
+      localPosts.set(row.clientPostId, { ...row });
+      return Promise.resolve();
+    },
+    listQueuedLocalPosts: (userId) =>
+      Promise.resolve(
+        [...localPosts.values()].filter(
+          (p) =>
+            p.userId === userId &&
+            p.deletedLocally === 0 &&
+            (p.status === 'queued' || p.status === 'sending'),
+        ),
+      ),
+    enqueue: (item) => {
+      queue.push({ ...item });
+      return Promise.resolve();
+    },
+    discardFailedQueueItems: (userId, clientId) => {
+      for (let i = queue.length - 1; i >= 0; i -= 1) {
+        const item = queue[i];
+        if (
+          item &&
+          item.userId === userId &&
+          item.status === 'failed' &&
+          item.payloadJson.includes(`"${clientId}"`)
+        ) {
+          queue.splice(i, 1);
+        }
+      }
+      return Promise.resolve();
+    },
   };
 
   let seq = 0;
@@ -113,6 +173,8 @@ export function createFakeStore() {
     syncState,
     postStatus,
     deletedPosts,
+    localPosts,
+    postMedia,
     enqueue,
   };
 }

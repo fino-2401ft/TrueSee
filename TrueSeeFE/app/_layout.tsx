@@ -35,6 +35,9 @@ import { createMessagesApi } from '../src/infrastructure/messagesApi';
 import { createChatSocket } from '../src/infrastructure/chatSocket';
 import { createSqliteMessengerStore } from '../src/infrastructure/sqliteMessengerStore';
 import { createNetInfoConnectivity } from '../src/infrastructure/netInfoConnectivity';
+import { createExpoMediaPicker } from '../src/infrastructure/expoMediaPicker';
+import { createCloudinaryUploader } from '../src/infrastructure/cloudinaryUpload';
+import { createPostMediaUpload } from '../src/application/postMediaUpload';
 import { createMessengerListUseCases } from '../src/application/messengerList';
 import { createMessengerThreadUseCases } from '../src/application/messengerThread';
 import { createMessengerMediaUseCases } from '../src/application/messengerMedia';
@@ -82,20 +85,38 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     const s = authStore.getState();
     return s.status === 'signedIn' ? (s.user?.id ?? null) : null;
   };
-  const postsUseCases = createPostsUseCases(
+  const connectivity = createNetInfoConnectivity();
+  const mediaPicker = createExpoMediaPicker();
+  const mediaUploader = createCloudinaryUploader();
+  const postsUseCases = createPostsUseCases({
     authorizedFetch,
     postsApi,
     uploadsApi,
-    sqliteMessenger,
+    picker: mediaPicker,
+    uploader: mediaUploader,
+    store: sqliteMessenger,
     getUserId,
-  );
-  const connectivity = createNetInfoConnectivity();
+    getAuthor: () => {
+      const s = authStore.getState();
+      const u = s.status === 'signedIn' ? s.user : null;
+      return u
+        ? {
+            id: u.id,
+            username: u.username ?? null,
+            displayName: u.displayName ?? null,
+            avatarUrl: u.avatarUrl ?? null,
+            isVerified: u.isVerified,
+          }
+        : null;
+    },
+  });
   const postsSync = createPostsSync(
     authorizedFetch,
     postsApi,
     sqliteMessenger,
     getUserId,
     connectivity,
+    createPostMediaUpload(authorizedFetch, uploadsApi, mediaUploader),
   );
   const pushReg = createPushRegistration(authorizedFetch, devicesApi);
   const notificationsUseCases = createNotificationsUseCases(
@@ -117,6 +138,8 @@ function buildDeps(): AppDeps | { misconfigured: string } {
   const messengerMedia = createMessengerMediaUseCases(
     authorizedFetch,
     uploadsApi,
+    mediaPicker,
+    mediaUploader,
   );
   const messengerSync = createMessengerSync(
     authorizedFetch,
@@ -167,6 +190,8 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     pickAndUploadAvatar: createPickAndUploadAvatar(
       authorizedFetch,
       uploadsApi,
+      mediaPicker,
+      mediaUploader,
       authStore,
     ),
     loadUserProfileById: createLoadUserProfileById(authorizedFetch, usersApi),
@@ -186,6 +211,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     deleteComment: postsUseCases.deleteComment,
     sharePost: postsUseCases.share,
     getPost: postsUseCases.getPost,
+    pickPostImage: postsUseCases.pickPostImage,
     pickAndUploadPostImage: postsUseCases.pickAndUploadPostImage,
     pickAndUploadPostVideo: postsUseCases.pickAndUploadPostVideo,
     searchUsers: async (q, cursor) => {
@@ -198,6 +224,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
       return { kind: 'error', message: result.code ?? 'Search failed' };
     },
     startPostsSync: () => postsSync.start(),
+    onQueuedPostSettled: (listener) => postsSync.subscribe(listener),
     registerPush: () => pushReg.register(),
     revokePush: () => pushReg.revoke(),
     listNotifications: (opts) => notificationsUseCases.list(opts),
@@ -219,6 +246,8 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     loadMessages: (id) => messengerThread.loadHistory(id),
     sendChatText: (id, body) => messengerThread.sendText(id, body),
     sendChatMedia: (id, input) => messengerThread.sendMedia(id, input),
+    retryChatMessage: (message) => messengerThread.retry(message),
+    onQueuedMessageSettled: (listener) => messengerSync.subscribe(listener),
     ackMessageDelivered: (id) => messengerThread.ackDelivered(id),
     connectChatSocket: (token) => messengerThread.connectSocket(token),
     disconnectChatSocket: () => messengerThread.disconnectSocket(),

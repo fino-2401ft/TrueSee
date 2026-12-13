@@ -16,7 +16,11 @@ import type { createPostsUseCases } from '../application/posts';
 import type { createMessengerListUseCases } from '../application/messengerList';
 import type { createMessengerThreadUseCases } from '../application/messengerThread';
 import type { createMessengerMediaUseCases } from '../application/messengerMedia';
-import type { createMessengerSync } from '../application/messengerSync';
+import type {
+  createMessengerSync,
+  QueuedMessageEvent,
+} from '../application/messengerSync';
+import type { QueuedPostEvent } from '../application/postsSync';
 import type { createCallsUseCases } from '../application/calls';
 import type { ChatSocketHandlers } from '../infrastructure/chatSocket';
 import type { ReachabilityState } from '../domain/connectionState';
@@ -49,6 +53,7 @@ export interface AppDeps {
   deleteComment: ReturnType<typeof createPostsUseCases>['deleteComment'];
   sharePost: ReturnType<typeof createPostsUseCases>['share'];
   getPost: ReturnType<typeof createPostsUseCases>['getPost'];
+  pickPostImage: ReturnType<typeof createPostsUseCases>['pickPostImage'];
   pickAndUploadPostImage: ReturnType<
     typeof createPostsUseCases
   >['pickAndUploadPostImage'];
@@ -68,6 +73,9 @@ export interface AppDeps {
     | { kind: 'error'; message: string }
   >;
   startPostsSync: () => () => void;
+  onQueuedPostSettled: (
+    listener: (event: QueuedPostEvent) => void,
+  ) => () => void;
   registerPush: () => Promise<void>;
   revokePush: () => Promise<void>;
   listNotifications: ReturnType<
@@ -107,6 +115,10 @@ export interface AppDeps {
   loadMessages: ReturnType<typeof createMessengerThreadUseCases>['loadHistory'];
   sendChatText: ReturnType<typeof createMessengerThreadUseCases>['sendText'];
   sendChatMedia: ReturnType<typeof createMessengerThreadUseCases>['sendMedia'];
+  retryChatMessage: ReturnType<typeof createMessengerThreadUseCases>['retry'];
+  onQueuedMessageSettled: (
+    listener: (event: QueuedMessageEvent) => void,
+  ) => () => void;
   ackMessageDelivered: ReturnType<
     typeof createMessengerThreadUseCases
   >['ackDelivered'];

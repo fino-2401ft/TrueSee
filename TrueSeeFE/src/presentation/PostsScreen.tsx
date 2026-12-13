@@ -19,6 +19,7 @@ import type {
   PostVisibility,
 } from '../domain/post';
 import type { AuthUser } from '../domain/auth';
+import type { QueuedPostEvent } from '../application/postsSync';
 import { colors, space, type } from '../theme/tokens';
 import { AuthBrandMark } from './AuthBrandMark';
 import { AvatarCircle } from './AvatarCircle';
@@ -59,10 +60,15 @@ interface PostsScreenProps {
   ) => Promise<Outcome<PostComment>>;
   deleteComment?: (commentId: string) => Promise<Outcome<void>>;
   share: (postId: string) => Promise<Outcome<void>>;
-  pickAndUploadPostImage: () => Promise<Outcome<string>>;
+  /** Picks a photo for the composer; it is uploaded when the post is sent. */
+  pickPostImage: () => Promise<Outcome<string>>;
   pickAndUploadPostVideo?: () => Promise<
     Outcome<{ url: string; durationSeconds: number }>
   >;
+  /** Reports posts written offline once background sync settles them. */
+  onQueuedPostSettled?: (
+    listener: (event: QueuedPostEvent) => void,
+  ) => () => void;
 }
 
 interface StoryCard {
@@ -219,7 +225,8 @@ export function PostsScreen({
   updateComment,
   deleteComment,
   share,
-  pickAndUploadPostImage,
+  pickPostImage,
+  onQueuedPostSettled,
 }: PostsScreenProps): React.JSX.Element {
   const router = useRouter();
   const [items, setItems] = useState<PostItem[]>([]);
@@ -284,6 +291,20 @@ export function PostsScreen({
     return () => clearTimeout(t);
   }, [refresh]);
 
+  useEffect(() => {
+    if (!onQueuedPostSettled) return;
+    return onQueuedPostSettled((event) => {
+      setItems((prev) =>
+        prev.map((p) => {
+          if (p.id !== event.clientPostId) return p;
+          return event.kind === 'sent'
+            ? { ...event.post, syncStatus: 'sent' }
+            : { ...p, syncStatus: 'failed' };
+        }),
+      );
+    });
+  }, [onQueuedPostSettled]);
+
   const onCreate = async (): Promise<void> => {
     if (!draftText.trim() && draftMediaUrls.length === 0) return;
     setPosting(true);
@@ -333,7 +354,7 @@ export function PostsScreen({
             style={styles.composerAction}
             onPress={() => {
               void (async () => {
-                const up = await pickAndUploadPostImage();
+                const up = await pickPostImage();
                 if (up.kind === 'ok') {
                   setDraftMediaUrls((prev) => [...prev, up.data]);
                   setComposerOpen(true);
@@ -505,7 +526,7 @@ export function PostsScreen({
         mediaUrls={draftMediaUrls}
         onAddImage={() => {
           void (async () => {
-            const up = await pickAndUploadPostImage();
+            const up = await pickPostImage();
             if (up.kind === 'ok')
               setDraftMediaUrls((prev) => [...prev, up.data]);
             else if (up.kind !== 'rejected') setError('Image upload failed.');

@@ -1,7 +1,5 @@
-import * as ImagePicker from 'expo-image-picker';
-import { uploadImageToCloudinary } from '../infrastructure/cloudinaryUpload';
-import type { createAuthorizedFetch } from '../infrastructure/authorizedFetch';
-import type { PostsApi } from '../infrastructure/postsApi';
+import type { AuthorizedFetch } from '../infrastructure/authorizedFetch';
+import type { PostsApi, UpdatePostInput } from '../infrastructure/postsApi';
 import type { UploadsApi } from '../infrastructure/uploadsApi';
 import type { SqliteMessengerStore } from '../infrastructure/sqliteMessengerStore';
 import type {
@@ -9,10 +7,12 @@ import type {
   FeedPage,
   PostComment,
   PostItem,
+  PostMediaType,
   PostVisibility,
 } from '../domain/post';
-
-type AuthorizedFetch = ReturnType<typeof createAuthorizedFetch>;
+import { guessMimeType } from '../domain/media';
+import type { MediaPicker, MediaUploader } from './mediaPorts';
+import { createPostMediaUpload } from './postMediaUpload';
 
 type PostOutcome<T> =
   | { kind: 'ok'; data: T }
@@ -41,200 +41,331 @@ function newClientId(): string {
   });
 }
 
-export function createPostsUseCases(
-  authorizedFetch: AuthorizedFetch,
-  postsApi: PostsApi,
-  uploadsApi: UploadsApi,
-  sqlite?: SqliteMessengerStore,
-  getUserId?: () => string | null,
-) {
-  async function pickAndUploadPostImage(): Promise<PostOutcome<string>> {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
+export type PostAuthor = PostItem['author'];
+
+export type PostsStore = Pick<
+  SqliteMessengerStore,
+  | 'upsertLocalPost'
+  | 'replaceLocalPostMedia'
+  | 'listQueuedLocalPosts'
+  | 'listLocalPostMedia'
+  | 'enqueue'
+>;
+
+export interface PostsUseCaseDeps {
+  authorizedFetch: AuthorizedFetch;
+  postsApi: PostsApi;
+  uploadsApi: UploadsApi;
+  picker: MediaPicker;
+  uploader: MediaUploader;
+  store?: PostsStore;
+  getUserId?: () => string | null;
+  /** The signed-in user, shown as the author of posts not yet on the server. */
+  getAuthor?: () => PostAuthor | null;
+}
+
+export interface NewPostMedia {
+  mediaType: PostMediaType;
+  /** Remote URL, image data URI or local video file URI. */
+  url: string;
+  durationSeconds?: number;
+}
+
+export function createPostsUseCases(deps: PostsUseCaseDeps) {
+  const { authorizedFetch, postsApi, uploadsApi, picker, uploader, store } =
+    deps;
+  const uploadPostMedia = createPostMediaUpload(
+    authorizedFetch,
+    uploadsApi,
+    uploader,
+  );
+
+  function authorFor(userId: string): PostAuthor {
+    return (
+      deps.getAuthor?.() ?? {
+        id: userId,
+        username: null,
+        displayName: null,
+        avatarUrl: null,
+      }
+    );
+  }
+
+  function enqueue(
+    userId: string,
+    opType: 'POST_CREATE' | 'POST_UPDATE' | 'POST_DELETE',
+    payload: unknown,
+  ): Promise<void> {
+    return store!.enqueue({
+      id: newClientId(),
+      userId,
+      opType,
+      payloadJson: JSON.stringify(payload),
+      status: 'pending',
+      attempts: 0,
+      nextAttemptAt: null,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  function queueUser(): string | null {
+    return store ? (deps.getUserId?.() ?? null) : null;
+  }
+
+  /** Picks a photo for the composer without uploading it (works offline). */
+  async function pickPostImage(): Promise<PostOutcome<string>> {
+    const picked = await picker.pickImage({ quality: 0.9 });
+    if (picked.kind === 'denied') {
       return { kind: 'error', message: 'Photo library permission denied.' };
     }
-    const picked = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: false,
-      quality: 0.9,
-      base64: true,
-    });
-    if (picked.canceled || !picked.assets[0]?.base64) {
+    if (picked.kind === 'cancelled' || !picked.media.base64) {
       return { kind: 'error', message: 'No image selected.' };
     }
-
-    const sig = await authorizedFetch((token) =>
-      uploadsApi.createPostMediaSignature(token),
+    const mime = guessMimeType(
+      picked.media.mimeType,
+      picked.media.uri,
+      'image/jpeg',
     );
-    if (sig.kind !== 'ok') return mapOutcome(sig);
+    return {
+      kind: 'ok',
+      data: `data:${mime};base64,${picked.media.base64}`,
+    };
+  }
 
-    const uploaded = await uploadImageToCloudinary(
-      sig.data,
-      `data:image/jpeg;base64,${picked.assets[0].base64}`,
-    );
-    if (!uploaded.ok) {
-      return {
-        kind: uploaded.reason === 'network' ? 'offline' : 'error',
-        message: uploaded.message ?? 'Upload failed.',
-      };
+  /** Picks and uploads at once; used where a public URL is needed now. */
+  async function pickAndUploadPostImage(): Promise<PostOutcome<string>> {
+    const picked = await pickPostImage();
+    if (picked.kind !== 'ok') return picked;
+    const uploaded = await uploadPostMedia({
+      mediaType: 'IMAGE',
+      uri: picked.data,
+    });
+    if (uploaded.kind === 'offline') {
+      return { kind: 'offline' };
     }
-    return { kind: 'ok', data: uploaded.secureUrl };
+    if (uploaded.kind === 'failed' && uploaded.code === 'UPLOAD_REJECTED') {
+      return { kind: 'error', message: 'Upload failed.' };
+    }
+    return mapOutcome(uploaded);
   }
 
   async function pickAndUploadPostVideo(): Promise<
     PostOutcome<{ url: string; durationSeconds: number }>
   > {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
+    const picked = await picker.pickVideo({ maxDurationSeconds: 30 });
+    if (picked.kind === 'denied') {
       return { kind: 'error', message: 'Photo library permission denied.' };
     }
-    const picked = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['videos'],
-      allowsEditing: false,
-      videoMaxDuration: 30,
-    });
-    if (picked.canceled || !picked.assets[0]) {
+    if (picked.kind === 'cancelled') {
       return { kind: 'error', message: 'No video selected.' };
     }
-    const asset = picked.assets[0];
-    const durationSeconds =
-      asset.duration != null ? asset.duration / 1000 : null;
+    const durationSeconds = picked.media.durationSeconds;
     if (durationSeconds == null) {
       return { kind: 'error', message: 'VIDEO_DURATION_MISSING' };
     }
     if (durationSeconds > 30) {
       return { kind: 'error', message: 'VIDEO_DURATION_EXCEEDED' };
     }
-
-    const sig = await authorizedFetch((token) =>
-      uploadsApi.createPostVideoSignature
-        ? uploadsApi.createPostVideoSignature(token)
-        : uploadsApi.createPostMediaSignature(token),
-    );
-    if (sig.kind !== 'ok') return mapOutcome(sig);
-
-    // Reuse image uploader path for signed Cloudinary form; video URI without base64.
-    const uploaded = await uploadImageToCloudinary(sig.data, asset.uri);
-    if (!uploaded.ok) {
-      return {
-        kind: uploaded.reason === 'network' ? 'offline' : 'error',
-        message: uploaded.message ?? 'Upload failed.',
-      };
+    const uploaded = await uploadPostMedia({
+      mediaType: 'VIDEO',
+      uri: picked.media.uri,
+    });
+    if (uploaded.kind === 'ok') {
+      return { kind: 'ok', data: { url: uploaded.data, durationSeconds } };
     }
-    return { kind: 'ok', data: { url: uploaded.secureUrl, durationSeconds } };
+    if (uploaded.kind === 'failed' && uploaded.code === 'UPLOAD_REJECTED') {
+      return { kind: 'error', message: 'Upload failed.' };
+    }
+    return mapOutcome(uploaded);
+  }
+
+  /** Saves the post and its files locally and queues it for the sync. */
+  async function queuePost(
+    userId: string,
+    clientPostId: string,
+    text: string,
+    visibility: PostVisibility,
+    media: NewPostMedia[],
+  ): Promise<PostItem> {
+    const now = new Date().toISOString();
+    await store!.upsertLocalPost({
+      clientPostId,
+      userId,
+      serverPostId: null,
+      text,
+      visibility,
+      status: 'queued',
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+      deletedLocally: 0,
+    });
+    await store!.replaceLocalPostMedia(
+      userId,
+      clientPostId,
+      media.map((m) => {
+        const remote = m.url.startsWith('http');
+        return {
+          id: newClientId(),
+          clientPostId,
+          userId,
+          mediaType: m.mediaType,
+          localUri: remote ? null : m.url,
+          remoteUrl: remote ? m.url : null,
+          durationSeconds: m.durationSeconds ?? null,
+        };
+      }),
+    );
+    // Media come from local_post_media at send time, so uploads made by an
+    // earlier attempt are not repeated.
+    await enqueue(userId, 'POST_CREATE', { clientPostId, text, visibility });
+    return {
+      id: clientPostId,
+      clientPostId,
+      text,
+      visibility,
+      author: authorFor(userId),
+      media: media.map((m, i) => ({
+        id: String(i),
+        mediaType: m.mediaType,
+        url: m.url,
+        durationSeconds: m.durationSeconds,
+      })),
+      likesCount: 0,
+      commentsCount: 0,
+      sharesCount: 0,
+      isLikedByMe: false,
+      recentComments: [],
+      createdAt: now,
+      syncStatus: 'queued',
+    };
   }
 
   async function createPost(
     text: string,
     visibility: PostVisibility,
-    media: Array<{
-      mediaType: 'IMAGE' | 'VIDEO';
-      url: string;
-      durationSeconds?: number;
-    }>,
+    media: NewPostMedia[],
   ): Promise<PostOutcome<PostItem>> {
     const clientPostId = newClientId();
-    const body = {
-      clientPostId,
-      text,
-      visibility,
-      media,
-    };
+    const userId = queueUser();
+
+    const uploaded: NewPostMedia[] = [];
+    for (const item of media) {
+      const result = await uploadPostMedia({
+        mediaType: item.mediaType,
+        uri: item.url,
+      });
+      if (result.kind === 'ok') {
+        uploaded.push({ ...item, url: result.data });
+        continue;
+      }
+      if (result.kind === 'offline' && userId) {
+        const remaining = media.slice(uploaded.length);
+        return {
+          kind: 'ok',
+          data: await queuePost(userId, clientPostId, text, visibility, [
+            ...uploaded,
+            ...remaining,
+          ]),
+        };
+      }
+      if (result.kind === 'failed' && result.code === 'UPLOAD_REJECTED') {
+        return { kind: 'error', message: 'Upload failed.' };
+      }
+      return mapOutcome(result);
+    }
+
+    const body = { clientPostId, text, visibility, media: uploaded };
     const out = await authorizedFetch((token) =>
       postsApi.createPost(token, body),
     );
-    if (out.kind === 'offline' && sqlite && getUserId) {
-      const userId = getUserId();
-      if (userId) {
-        const now = new Date().toISOString();
-        await sqlite.upsertLocalPost({
-          clientPostId,
-          userId,
-          serverPostId: null,
-          text,
-          visibility,
-          status: 'queued',
-          lastError: null,
-          createdAt: now,
-          updatedAt: now,
-          deletedLocally: 0,
-        });
-        await sqlite.replaceLocalPostMedia(
-          userId,
-          clientPostId,
-          media.map((m) => ({
-            id: newClientId(),
-            clientPostId,
-            userId,
-            mediaType: m.mediaType,
-            localUri: null,
-            remoteUrl: m.url,
-            durationSeconds: m.durationSeconds ?? null,
-          })),
-        );
-        await sqlite.enqueue({
-          id: newClientId(),
-          userId,
-          opType: 'POST_CREATE',
-          payloadJson: JSON.stringify(body),
-          status: 'pending',
-          attempts: 0,
-          nextAttemptAt: null,
-          createdAt: now,
-        });
-        return {
-          kind: 'ok',
-          data: {
-            id: clientPostId,
-            clientPostId,
-            text,
-            visibility,
-            author: {
-              id: userId,
-              username: null,
-              displayName: null,
-              avatarUrl: null,
-            },
-            media: media.map((m, i) => ({
-              id: String(i),
-              mediaType: m.mediaType,
-              url: m.url,
-              durationSeconds: m.durationSeconds,
-            })),
-            likesCount: 0,
-            commentsCount: 0,
-            sharesCount: 0,
-            isLikedByMe: false,
-            recentComments: [],
-            createdAt: now,
-            syncStatus: 'queued',
-          },
-        };
-      }
+    if (out.kind === 'offline' && userId) {
+      return {
+        kind: 'ok',
+        data: await queuePost(userId, clientPostId, text, visibility, uploaded),
+      };
     }
     return mapOutcome(out);
   }
 
+  /** `current` lets an offline edit be shown at once and queued. */
   async function updatePost(
     postId: string,
-    body: { text?: string; visibility?: PostVisibility },
+    body: UpdatePostInput,
+    current?: PostItem,
   ): Promise<PostOutcome<PostItem>> {
-    return mapOutcome(
-      await authorizedFetch((token) =>
-        postsApi.updatePost(token, postId, body),
-      ),
+    const out = await authorizedFetch((token) =>
+      postsApi.updatePost(token, postId, body),
     );
+    const userId = queueUser();
+    if (out.kind === 'offline' && userId && current) {
+      await enqueue(userId, 'POST_UPDATE', {
+        postId,
+        clientPostId: current.clientPostId ?? postId,
+        body,
+      });
+      return { kind: 'ok', data: { ...current, ...body } };
+    }
+    return mapOutcome(out);
   }
 
   async function deletePost(postId: string): Promise<PostOutcome<void>> {
-    return mapOutcome(
-      await authorizedFetch((token) => postsApi.deletePost(token, postId)),
+    const out = await authorizedFetch((token) =>
+      postsApi.deletePost(token, postId),
     );
+    const userId = queueUser();
+    if (out.kind === 'offline' && userId) {
+      await enqueue(userId, 'POST_DELETE', { postId, clientPostId: postId });
+      return { kind: 'ok', data: undefined };
+    }
+    return mapOutcome(out);
+  }
+
+  /** Posts still waiting in the offline queue, newest first. */
+  async function listQueuedPosts(userId: string): Promise<PostItem[]> {
+    if (!store) return [];
+    const rows = await store.listQueuedLocalPosts(userId);
+    const posts: PostItem[] = [];
+    for (const row of rows) {
+      const media = await store.listLocalPostMedia(userId, row.clientPostId);
+      posts.push({
+        id: row.clientPostId,
+        clientPostId: row.clientPostId,
+        text: row.text,
+        visibility: row.visibility as PostVisibility,
+        author: authorFor(userId),
+        media: media.map((m) => ({
+          id: m.id,
+          mediaType: m.mediaType as PostMediaType,
+          url: m.remoteUrl ?? m.localUri ?? '',
+          durationSeconds: m.durationSeconds,
+        })),
+        likesCount: 0,
+        commentsCount: 0,
+        sharesCount: 0,
+        isLikedByMe: false,
+        recentComments: [],
+        createdAt: row.createdAt,
+        syncStatus: 'queued',
+      });
+    }
+    return posts;
   }
 
   async function loadFeed(cursor?: string): Promise<PostOutcome<FeedPage>> {
     const out = await authorizedFetch((token) => postsApi.feed(token, cursor));
-    return mapOutcome(out);
+    const userId = queueUser();
+    if (out.kind !== 'ok' || cursor || !userId) return mapOutcome(out);
+
+    const queued = await listQueuedPosts(userId);
+    const onServer = new Set(
+      out.data.items.map((p) => p.clientPostId).filter(Boolean),
+    );
+    const pending = queued.filter((p) => !onServer.has(p.clientPostId));
+    return {
+      kind: 'ok',
+      data: { ...out.data, items: [...pending, ...out.data.items] },
+    };
   }
 
   async function like(postId: string): Promise<PostOutcome<void>> {
@@ -301,6 +432,7 @@ export function createPostsUseCases(
   }
 
   return {
+    pickPostImage,
     pickAndUploadPostImage,
     pickAndUploadPostVideo,
     createPost,

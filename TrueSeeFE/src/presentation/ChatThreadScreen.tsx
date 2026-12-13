@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { ConversationSummary } from '../domain/conversation';
 import type { ChatMessage } from '../domain/message';
+import type { SendOutcome } from '../application/messengerThread';
 import { formatMessageClock, formatMessageDayPill } from './feedFormat';
 import { AvatarCircle } from './AvatarCircle';
 import { useDeps } from './deps';
@@ -185,6 +186,44 @@ export function ChatThreadScreen({
     };
   }, [conversationId, deps, mergeMessage, myId]);
 
+  // Messages sent or abandoned by background sync while this screen is open.
+  useEffect(() => {
+    return deps.onQueuedMessageSettled((event) => {
+      if (event.kind === 'sent') {
+        if (event.message.conversationId === conversationId) {
+          mergeMessage(event.message);
+        }
+        return;
+      }
+      if (event.conversationId !== conversationId) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.clientMessageId === event.clientMessageId
+            ? { ...m, localStatus: 'failed' }
+            : m,
+        ),
+      );
+    });
+  }, [conversationId, deps, mergeMessage]);
+
+  function showSendResult(result: SendOutcome): void {
+    if (result.kind === 'ok' || result.kind === 'queued') {
+      mergeMessage(result.data);
+      return;
+    }
+    if (result.kind === 'error') {
+      if (result.data) mergeMessage(result.data);
+      setError(result.message);
+      return;
+    }
+    setError('Send failed');
+  }
+
+  async function onRetry(message: ChatMessage): Promise<void> {
+    mergeMessage({ ...message, localStatus: 'sending' });
+    showSendResult(await deps.retryChatMessage(message));
+  }
+
   async function onSend(): Promise<void> {
     const text = draft.trim();
     if (!text || sending) return;
@@ -192,19 +231,14 @@ export function ChatThreadScreen({
     setDraft('');
     const result = await deps.sendChatText(conversationId, text);
     setSending(false);
-    if (result.kind === 'ok' || result.kind === 'queued') {
-      mergeMessage(result.data);
-    } else {
-      setError(result.kind === 'error' ? result.message : 'Send failed');
-    }
+    showSendResult(result);
   }
 
   async function onThumbsUp(): Promise<void> {
     setSending(true);
     const result = await deps.sendChatText(conversationId, '👍');
     setSending(false);
-    if (result.kind === 'ok' || result.kind === 'queued')
-      mergeMessage(result.data);
+    showSendResult(result);
   }
 
   async function onAttachImage(): Promise<void> {
@@ -217,9 +251,7 @@ export function ChatThreadScreen({
     setSending(true);
     const result = await deps.sendChatMedia(conversationId, built.input);
     setSending(false);
-    if (result.kind === 'ok' || result.kind === 'queued')
-      mergeMessage(result.data);
-    else setError(result.kind === 'error' ? result.message : 'Send failed');
+    showSendResult(result);
   }
 
   async function onAttachVideo(): Promise<void> {
@@ -236,9 +268,7 @@ export function ChatThreadScreen({
     setSending(true);
     const result = await deps.sendChatMedia(conversationId, built.input);
     setSending(false);
-    if (result.kind === 'ok' || result.kind === 'queued')
-      mergeMessage(result.data);
-    else setError(result.kind === 'error' ? result.message : 'Send failed');
+    showSendResult(result);
   }
 
   const hasDraft = draft.trim().length > 0;
@@ -396,7 +426,16 @@ export function ChatThreadScreen({
                     )}
                   </View>
                 ) : null}
-                <View style={styles.bubbleCol}>
+                <Pressable
+                  style={styles.bubbleCol}
+                  disabled={!(mine && message.localStatus === 'failed')}
+                  onPress={() => void onRetry(message)}
+                  accessibilityHint={
+                    mine && message.localStatus === 'failed'
+                      ? 'Sends this message again'
+                      : undefined
+                  }
+                >
                   <View
                     style={[
                       styles.bubble,
@@ -427,7 +466,7 @@ export function ChatThreadScreen({
                       {formatMessageClock(message.createdAt)}
                     </Text>
                   ) : null}
-                </View>
+                </Pressable>
               </View>
             );
           }}
@@ -444,7 +483,14 @@ export function ChatThreadScreen({
                   size={14}
                   color={colors.messengerCheckMuted}
                 />
-                <Text style={styles.footerStatusText}>
+                <Text
+                  style={styles.footerStatusText}
+                  onPress={
+                    lastMine.localStatus === 'failed'
+                      ? () => void onRetry(lastMine)
+                      : undefined
+                  }
+                >
                   {statusLabel(lastMine)}
                 </Text>
               </View>

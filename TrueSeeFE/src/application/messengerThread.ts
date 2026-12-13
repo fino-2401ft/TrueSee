@@ -11,6 +11,12 @@ import type { Connectivity } from './connectivity';
 
 type AuthFetch = ReturnType<typeof createAuthorizedFetch>;
 
+export type SendOutcome =
+  | { kind: 'ok'; data: ChatMessage }
+  | { kind: 'queued'; data: ChatMessage }
+  | { kind: 'rejected' }
+  | { kind: 'error'; message: string; data?: ChatMessage };
+
 function uuid(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
     const r = (Math.random() * 16) | 0;
@@ -42,6 +48,87 @@ export function createMessengerThreadUseCases(
       nextAttemptAt: null,
       createdAt: new Date().toISOString(),
     });
+  }
+
+  /**
+   * Stores the message locally, then sends it now or queues it when there is
+   * no connection. A refused send comes back with the message marked failed.
+   */
+  async function deliver(
+    conversationId: string,
+    input: SendMessageInput,
+    createdAt: string = new Date().toISOString(),
+  ): Promise<SendOutcome> {
+    const userId = getUserId();
+    if (!userId) return { kind: 'rejected' };
+    const optimistic: ChatMessage = {
+      id: input.clientMessageId,
+      conversationId,
+      senderId: userId,
+      clientMessageId: input.clientMessageId,
+      kind: input.kind,
+      body: input.body ?? null,
+      media: input.media ?? [],
+      createdAt,
+      localStatus: 'sending',
+    };
+    await sqlite.upsertLocalMessage(userId, {
+      id: optimistic.id,
+      conversationId,
+      senderId: userId,
+      clientMessageId: input.clientMessageId,
+      kind: input.kind,
+      body: optimistic.body,
+      createdAt,
+      payloadJson: JSON.stringify(optimistic),
+      syncStatus: 'sending',
+    });
+
+    if (!(await connectivity.isOnline())) {
+      await enqueueSend(userId, conversationId, input);
+      return { kind: 'queued', data: optimistic };
+    }
+
+    const result = await authorizedFetch((token) =>
+      messagesApi.send(token, conversationId, input),
+    );
+    if (result.kind === 'ok') {
+      const sent = { ...result.data, localStatus: 'sent' as const };
+      await sqlite.upsertLocalMessage(userId, {
+        id: sent.id,
+        conversationId,
+        senderId: userId,
+        clientMessageId: input.clientMessageId,
+        kind: sent.kind,
+        body: sent.body,
+        createdAt: sent.createdAt,
+        payloadJson: JSON.stringify(sent),
+        syncStatus: 'sent',
+      });
+      return { kind: 'ok', data: sent };
+    }
+    if (result.kind === 'offline') {
+      await enqueueSend(userId, conversationId, input);
+      return { kind: 'queued', data: optimistic };
+    }
+    const failed: ChatMessage = { ...optimistic, localStatus: 'failed' };
+    await sqlite.upsertLocalMessage(userId, {
+      id: failed.id,
+      conversationId,
+      senderId: userId,
+      clientMessageId: input.clientMessageId,
+      kind: input.kind,
+      body: failed.body,
+      createdAt,
+      payloadJson: JSON.stringify(failed),
+      syncStatus: 'failed',
+    });
+    if (result.kind === 'rejected') return { kind: 'rejected' };
+    return {
+      kind: 'error',
+      message: result.code ?? 'Send failed.',
+      data: failed,
+    };
   }
 
   return {
@@ -113,138 +200,36 @@ export function createMessengerThreadUseCases(
       return { kind: 'error', message: 'Could not load messages.' };
     },
 
-    async sendText(
-      conversationId: string,
-      body: string,
-    ): Promise<
-      | { kind: 'ok'; data: ChatMessage }
-      | { kind: 'queued'; data: ChatMessage }
-      | { kind: 'rejected' }
-      | { kind: 'error'; message: string }
-    > {
-      const userId = getUserId();
-      if (!userId) return { kind: 'rejected' };
-      const clientMessageId = uuid();
-      const optimistic: ChatMessage = {
-        id: clientMessageId,
-        conversationId,
-        senderId: userId,
-        clientMessageId,
+    sendText(conversationId: string, body: string): Promise<SendOutcome> {
+      return deliver(conversationId, {
+        clientMessageId: uuid(),
         kind: 'TEXT',
         body,
-        media: [],
-        createdAt: new Date().toISOString(),
-        localStatus: 'sending',
-      };
-      await sqlite.upsertLocalMessage(userId, {
-        id: optimistic.id,
-        conversationId,
-        senderId: userId,
-        clientMessageId,
-        kind: 'TEXT',
-        body,
-        createdAt: optimistic.createdAt,
-        payloadJson: JSON.stringify(optimistic),
-        syncStatus: 'sending',
       });
-
-      const online = await connectivity.isOnline();
-      const input: SendMessageInput = {
-        clientMessageId,
-        kind: 'TEXT',
-        body,
-      };
-
-      if (!online) {
-        await enqueueSend(userId, conversationId, input);
-        return { kind: 'queued', data: optimistic };
-      }
-
-      const result = await authorizedFetch((token) =>
-        messagesApi.send(token, conversationId, input),
-      );
-      if (result.kind === 'ok') {
-        const sent = { ...result.data, localStatus: 'sent' as const };
-        await sqlite.upsertLocalMessage(userId, {
-          id: sent.id,
-          conversationId,
-          senderId: userId,
-          clientMessageId,
-          kind: sent.kind,
-          body: sent.body,
-          createdAt: sent.createdAt,
-          payloadJson: JSON.stringify(sent),
-          syncStatus: 'sent',
-        });
-        return { kind: 'ok', data: sent };
-      }
-      if (result.kind === 'offline') {
-        await enqueueSend(userId, conversationId, input);
-        return { kind: 'queued', data: optimistic };
-      }
-      await sqlite.updateLocalStatus(userId, clientMessageId, 'failed');
-      if (result.kind === 'rejected') return { kind: 'rejected' };
-      return { kind: 'error', message: result.code ?? 'Send failed.' };
     },
 
-    async sendMedia(
+    sendMedia(
       conversationId: string,
       input: SendMessageInput,
-    ): Promise<
-      | { kind: 'ok'; data: ChatMessage }
-      | { kind: 'queued'; data: ChatMessage }
-      | { kind: 'rejected' }
-      | { kind: 'error'; message: string }
-    > {
+    ): Promise<SendOutcome> {
+      return deliver(conversationId, input);
+    },
+
+    /** Sends a failed message again with the same client id and timestamp. */
+    async retry(message: ChatMessage): Promise<SendOutcome> {
       const userId = getUserId();
       if (!userId) return { kind: 'rejected' };
-      const optimistic: ChatMessage = {
-        id: input.clientMessageId,
-        conversationId,
-        senderId: userId,
-        clientMessageId: input.clientMessageId,
-        kind: input.kind,
-        body: input.body ?? null,
-        media: input.media ?? [],
-        createdAt: new Date().toISOString(),
-        localStatus: 'sending',
-      };
-      await sqlite.upsertLocalMessage(userId, {
-        id: optimistic.id,
-        conversationId,
-        senderId: userId,
-        clientMessageId: input.clientMessageId,
-        kind: input.kind,
-        body: optimistic.body,
-        createdAt: optimistic.createdAt,
-        payloadJson: JSON.stringify(optimistic),
-        syncStatus: 'sending',
-      });
-      const result = await authorizedFetch((token) =>
-        messagesApi.send(token, conversationId, input),
+      await sqlite.discardFailedQueueItems(userId, message.clientMessageId);
+      return deliver(
+        message.conversationId,
+        {
+          clientMessageId: message.clientMessageId,
+          kind: message.kind,
+          ...(message.body != null ? { body: message.body } : {}),
+          ...(message.media.length > 0 ? { media: message.media } : {}),
+        },
+        message.createdAt,
       );
-      if (result.kind === 'ok') {
-        const sent = { ...result.data, localStatus: 'sent' as const };
-        await sqlite.upsertLocalMessage(userId, {
-          id: sent.id,
-          conversationId,
-          senderId: userId,
-          clientMessageId: input.clientMessageId,
-          kind: sent.kind,
-          body: sent.body,
-          createdAt: sent.createdAt,
-          payloadJson: JSON.stringify(sent),
-          syncStatus: 'sent',
-        });
-        return { kind: 'ok', data: sent };
-      }
-      if (result.kind === 'offline') {
-        await enqueueSend(userId, conversationId, input);
-        return { kind: 'queued', data: optimistic };
-      }
-      await sqlite.updateLocalStatus(userId, input.clientMessageId, 'failed');
-      if (result.kind === 'rejected') return { kind: 'rejected' };
-      return { kind: 'error', message: result.code ?? 'Send failed.' };
     },
 
     async ackDelivered(messageId: string): Promise<void> {

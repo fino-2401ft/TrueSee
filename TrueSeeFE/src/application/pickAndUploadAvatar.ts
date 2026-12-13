@@ -1,13 +1,12 @@
-import * as ImagePicker from 'expo-image-picker';
 import {
   inferImageMime,
   messageForProfileError,
   validateAvatarAsset,
 } from '../domain/profile';
 import type { AuthorizedFetch } from '../infrastructure/authorizedFetch';
-import { uploadImageToCloudinary } from '../infrastructure/cloudinaryUpload';
 import type { UploadsApi } from '../infrastructure/uploadsApi';
 import type { AuthStore } from './authStore';
+import type { MediaPicker, MediaUploader } from './mediaPorts';
 import type { UpdateProfileOutcome } from './updateProfile';
 
 export type PickAvatarOutcome =
@@ -19,35 +18,24 @@ export type PickAvatarOutcome =
 export function createPickAndUploadAvatar(
   authorizedFetch: AuthorizedFetch,
   uploadsApi: UploadsApi,
+  picker: MediaPicker,
+  uploader: MediaUploader,
   authStore?: AuthStore,
 ) {
   return async function pickAndUploadAvatar(): Promise<PickAvatarOutcome> {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
+    const picked = await picker.pickImage({ quality: 0.85, square: true });
+    if (picked.kind === 'denied') {
       return {
         kind: 'error',
         message: 'Photo library permission is required to set an avatar.',
       };
     }
-
-    const picked = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.85,
-      // Base64 avoids Android content:// FormData failures with OkHttp.
-      base64: true,
-    });
-    if (picked.canceled || !picked.assets[0]) {
+    if (picked.kind === 'cancelled') {
       return { kind: 'cancelled' };
     }
 
-    const asset = picked.assets[0];
-    const mime = inferImageMime(
-      asset.mimeType ?? undefined,
-      asset.uri,
-      asset.fileName ?? undefined,
-    );
+    const asset = picked.media;
+    const mime = inferImageMime(asset.mimeType, asset.uri, asset.fileName);
     if (!validateAvatarAsset(mime, asset.fileSize)) {
       return {
         kind: 'error',
@@ -81,10 +69,10 @@ export function createPickAndUploadAvatar(
       };
     }
 
-    const uploaded = await uploadImageToCloudinary(
-      sigOutcome.data,
-      `data:${mime};base64,${asset.base64}`,
-    );
+    const uploaded = await uploader.upload(sigOutcome.data, {
+      kind: 'dataUri',
+      dataUri: `data:${mime};base64,${asset.base64}`,
+    });
     if (!uploaded.ok) {
       return {
         kind: 'error',

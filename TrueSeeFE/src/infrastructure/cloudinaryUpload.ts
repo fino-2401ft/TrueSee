@@ -1,4 +1,5 @@
 import type { UploadSignature } from './uploadsApi';
+import type { MediaUploader } from '../application/mediaPorts';
 
 export type CloudinaryUploadResult =
   | { ok: true; secureUrl: string }
@@ -59,4 +60,17 @@ export async function uploadImageToCloudinary(
   } finally {
     clearTimeout(timer);
   }
+}
+
+export function createCloudinaryUploader(): MediaUploader {
+  return {
+    upload(signature, media) {
+      return uploadImageToCloudinary(
+        signature,
+        media.kind === 'dataUri'
+          ? media.dataUri
+          : { uri: media.uri, type: media.mimeType, name: media.name },
+      );
+    },
+  };
 }

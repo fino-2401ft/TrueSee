@@ -11,7 +11,7 @@ npm projects:
 The code covers **Roadmap Phases 1–14**: auth, profiles, follows, posts with per-post
 visibility (text, image, video ≤ 30 s), likes, comments, shares, user search, 1-1 and group
 chat, push notifications, and 1-1 voice/video calls. Messages and posts written offline are
-queued in SQLite and sent on reconnect; media must still upload while online. Many phases still
+queued in SQLite and sent on reconnect, including post photos and videos (uploaded by the sync). Many phases still
 need on-device validation; see each `specs/*/tasks.md` and completion report. Phase 15
 (deepfake) has not started. Product requirements are in [`prd.md`](./prd.md), governance in
 [`.specify/memory/constitution.md`](./.specify/memory/constitution.md), and the structure in

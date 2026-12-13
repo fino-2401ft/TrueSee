@@ -7,7 +7,13 @@ import {
   type SendMessageInput,
 } from '../domain/message';
 import type { Connectivity } from './connectivity';
+import { createEmitter } from './syncEvents';
 import { createSyncRunner } from './syncRunner';
+
+/** What background sync did to a message written offline. */
+export type QueuedMessageEvent =
+  | { kind: 'sent'; message: ChatMessage }
+  | { kind: 'failed'; conversationId: string; clientMessageId: string };
 
 export const MESSAGES_WATERMARK_KEY = 'messages.lastSyncedAt';
 /** Re-read a little before the watermark so equal timestamps are not missed. */
@@ -39,6 +45,8 @@ export function createMessengerSync(
   connectivity: Connectivity,
   now?: () => number,
 ) {
+  const events = createEmitter<QueuedMessageEvent>();
+
   async function saveMessage(userId: string, message: ChatMessage) {
     const localStatus = deriveLocalStatus(message, userId);
     await store.upsertLocalMessage(userId, {
@@ -88,7 +96,7 @@ export function createMessengerSync(
     }
   }
 
-  return createSyncRunner({
+  const runner = createSyncRunner({
     store,
     connectivity,
     getUserId,
@@ -104,14 +112,18 @@ export function createMessengerSync(
       },
       async onSent(userId, item, data) {
         const payload = JSON.parse(item.payloadJson) as QueuedMessage;
-        const sent = data as ChatMessage;
+        const sent: ChatMessage = {
+          ...(data as ChatMessage),
+          localStatus: 'sent',
+        };
         await store.updateLocalStatus(
           userId,
           payload.input.clientMessageId,
           'sent',
           sent.id,
-          JSON.stringify({ ...sent, localStatus: 'sent' }),
+          JSON.stringify(sent),
         );
+        events.emit({ kind: 'sent', message: sent });
       },
       async onGaveUp(userId, item) {
         const payload = JSON.parse(item.payloadJson) as QueuedMessage;
@@ -120,7 +132,14 @@ export function createMessengerSync(
           payload.input.clientMessageId,
           'failed',
         );
+        events.emit({
+          kind: 'failed',
+          conversationId: payload.conversationId,
+          clientMessageId: payload.input.clientMessageId,
+        });
       },
     },
   });
+
+  return { ...runner, subscribe: events.subscribe };
 }

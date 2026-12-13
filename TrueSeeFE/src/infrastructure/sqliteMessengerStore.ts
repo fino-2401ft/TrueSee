@@ -145,10 +145,14 @@ export interface SqliteMessengerStore {
     },
   ): Promise<void>;
   removeQueueItem(id: string): Promise<void>;
+  /** Drops failed queue items that mention `clientId` (before a manual retry). */
+  discardFailedQueueItems(userId: string, clientId: string): Promise<void>;
   getSyncState(userId: string, key: string): Promise<string | null>;
   setSyncState(userId: string, key: string, value: string): Promise<void>;
   upsertLocalPost(row: LocalPostRow): Promise<void>;
   listLocalPosts(userId: string): Promise<LocalPostRow[]>;
+  /** Posts written offline that have not reached the server yet. */
+  listQueuedLocalPosts(userId: string): Promise<LocalPostRow[]>;
   updateLocalPostStatus(
     userId: string,
     clientPostId: string,
@@ -166,6 +170,11 @@ export interface SqliteMessengerStore {
     userId: string,
     clientPostId: string,
   ): Promise<LocalPostMediaRow[]>;
+  setLocalPostMediaRemoteUrl(
+    userId: string,
+    mediaId: string,
+    remoteUrl: string,
+  ): Promise<void>;
 }
 
 export function createSqliteMessengerStore(): SqliteMessengerStore {
@@ -281,6 +290,14 @@ export function createSqliteMessengerStore(): SqliteMessengerStore {
       const db = await getDb();
       await db.runAsync(`DELETE FROM sync_queue WHERE id = ?`, [id]);
     },
+    async discardFailedQueueItems(userId, clientId) {
+      const db = await getDb();
+      await db.runAsync(
+        `DELETE FROM sync_queue
+         WHERE userId = ? AND status = 'failed' AND instr(payloadJson, ?) > 0`,
+        [userId, `"${clientId}"`],
+      );
+    },
     async upsertLocalPost(row) {
       const db = await getDb();
       await db.runAsync(
@@ -313,6 +330,15 @@ export function createSqliteMessengerStore(): SqliteMessengerStore {
       const db = await getDb();
       return db.getAllAsync<LocalPostRow>(
         `SELECT * FROM local_post WHERE userId = ? AND deletedLocally = 0 ORDER BY createdAt DESC`,
+        [userId],
+      );
+    },
+    async listQueuedLocalPosts(userId) {
+      const db = await getDb();
+      return db.getAllAsync<LocalPostRow>(
+        `SELECT * FROM local_post
+         WHERE userId = ? AND deletedLocally = 0 AND status IN ('queued', 'sending')
+         ORDER BY createdAt DESC`,
         [userId],
       );
     },
@@ -371,8 +397,16 @@ export function createSqliteMessengerStore(): SqliteMessengerStore {
     async listLocalPostMedia(userId, clientPostId) {
       const db = await getDb();
       return db.getAllAsync<LocalPostMediaRow>(
-        `SELECT * FROM local_post_media WHERE userId = ? AND clientPostId = ?`,
+        `SELECT * FROM local_post_media WHERE userId = ? AND clientPostId = ?
+         ORDER BY rowid ASC`,
         [userId, clientPostId],
+      );
+    },
+    async setLocalPostMediaRemoteUrl(userId, mediaId, remoteUrl) {
+      const db = await getDb();
+      await db.runAsync(
+        `UPDATE local_post_media SET remoteUrl = ? WHERE userId = ? AND id = ?`,
+        [remoteUrl, userId, mediaId],
       );
     },
   };

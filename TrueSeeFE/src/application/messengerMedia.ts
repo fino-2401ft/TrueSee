@@ -1,10 +1,8 @@
-import * as ImagePicker from 'expo-image-picker';
-import type { createAuthorizedFetch } from '../infrastructure/authorizedFetch';
+import type { AuthorizedFetch } from '../infrastructure/authorizedFetch';
 import type { UploadsApi } from '../infrastructure/uploadsApi';
-import { uploadImageToCloudinary } from '../infrastructure/cloudinaryUpload';
 import type { MessageMedia, SendMessageInput } from '../domain/message';
-
-type AuthFetch = ReturnType<typeof createAuthorizedFetch>;
+import { guessMimeType } from '../domain/media';
+import type { MediaPicker, MediaUploader } from './mediaPorts';
 
 function uuid(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -14,46 +12,40 @@ function uuid(): string {
   });
 }
 
-function mimeFromAsset(
-  asset: ImagePicker.ImagePickerAsset,
-  fallback: string,
-): string {
-  if (asset.mimeType) return asset.mimeType;
-  const uri = asset.uri.toLowerCase();
-  if (uri.endsWith('.png')) return 'image/png';
-  if (uri.endsWith('.webp')) return 'image/webp';
-  if (uri.endsWith('.gif')) return 'image/gif';
-  if (uri.endsWith('.mp4')) return 'video/mp4';
-  if (uri.endsWith('.mov')) return 'video/quicktime';
-  return fallback;
+type BuildOutcome =
+  | { kind: 'ok'; input: SendMessageInput }
+  | { kind: 'cancelled' }
+  | { kind: 'error'; message: string };
+
+function signatureError(
+  sig: { kind: 'rejected' } | { kind: 'failed'; code?: string },
+  what: 'Image' | 'Video',
+): BuildOutcome {
+  return {
+    kind: 'error',
+    message:
+      sig.kind === 'failed'
+        ? sig.code === 'UPLOAD_CONFIG_MISSING'
+          ? `${what} upload is not configured on the server.`
+          : (sig.code ?? 'Could not prepare upload.')
+        : 'Could not prepare upload.',
+  };
 }
 
 export function createMessengerMediaUseCases(
-  authorizedFetch: AuthFetch,
+  authorizedFetch: AuthorizedFetch,
   uploadsApi: UploadsApi,
+  picker: MediaPicker,
+  uploader: MediaUploader,
 ) {
   return {
-    async pickAndBuildImageInput(): Promise<
-      | { kind: 'ok'; input: SendMessageInput }
-      | { kind: 'cancelled' }
-      | { kind: 'error'; message: string }
-    > {
-      const permission =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
+    async pickAndBuildImageInput(): Promise<BuildOutcome> {
+      const picked = await picker.pickImage({ quality: 0.85 });
+      if (picked.kind === 'denied') {
         return { kind: 'error', message: 'Photo library permission denied.' };
       }
-
-      // Must use base64 data-URI — Android content:// URIs fail Cloudinary FormData uploads
-      // (same pattern as post/avatar uploads).
-      const picked = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: false,
-        quality: 0.85,
-        base64: true,
-      });
-      if (picked.canceled || !picked.assets[0]) return { kind: 'cancelled' };
-      const asset = picked.assets[0];
+      if (picked.kind === 'cancelled') return { kind: 'cancelled' };
+      const asset = picked.media;
       if (!asset.base64) {
         return {
           kind: 'error',
@@ -70,23 +62,13 @@ export function createMessengerMediaUseCases(
           message: 'Offline — reconnect to send photos.',
         };
       }
-      if (sig.kind !== 'ok') {
-        return {
-          kind: 'error',
-          message:
-            sig.kind === 'failed'
-              ? sig.code === 'UPLOAD_CONFIG_MISSING'
-                ? 'Image upload is not configured on the server.'
-                : (sig.code ?? 'Could not prepare upload.')
-              : 'Could not prepare upload.',
-        };
-      }
+      if (sig.kind !== 'ok') return signatureError(sig, 'Image');
 
-      const mime = mimeFromAsset(asset, 'image/jpeg');
-      const uploaded = await uploadImageToCloudinary(
-        sig.data,
-        `data:${mime};base64,${asset.base64}`,
-      );
+      const mime = guessMimeType(asset.mimeType, asset.uri, 'image/jpeg');
+      const uploaded = await uploader.upload(sig.data, {
+        kind: 'dataUri',
+        dataUri: `data:${mime};base64,${asset.base64}`,
+      });
       if (!uploaded.ok) {
         return {
           kind: 'error',
@@ -106,39 +88,20 @@ export function createMessengerMediaUseCases(
       };
       return {
         kind: 'ok',
-        input: {
-          clientMessageId: uuid(),
-          kind: 'IMAGE',
-          media: [media],
-        },
+        input: { clientMessageId: uuid(), kind: 'IMAGE', media: [media] },
       };
     },
 
     async pickAndBuildVideoInput(): Promise<
-      | { kind: 'ok'; input: SendMessageInput }
-      | { kind: 'cancelled' }
-      | { kind: 'error'; message: string }
-      | { kind: 'too_long' }
+      BuildOutcome | { kind: 'too_long' }
     > {
-      const permission =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
+      const picked = await picker.pickVideo({ quality: 0.8 });
+      if (picked.kind === 'denied') {
         return { kind: 'error', message: 'Photo library permission denied.' };
       }
-
-      const picked = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['videos'],
-        quality: 0.8,
-        // Avoid base64 for video (too large); use RN file FormData shape below.
-      });
-      if (picked.canceled || !picked.assets[0]) return { kind: 'cancelled' };
-      const asset = picked.assets[0];
-      const durationSec =
-        asset.duration != null
-          ? asset.duration > 1000
-            ? asset.duration / 1000
-            : asset.duration
-          : null;
+      if (picked.kind === 'cancelled') return { kind: 'cancelled' };
+      const asset = picked.media;
+      const durationSec = asset.durationSeconds ?? null;
       if (durationSec == null || durationSec > 30) {
         return { kind: 'too_long' };
       }
@@ -149,22 +112,13 @@ export function createMessengerMediaUseCases(
       if (sig.kind === 'offline') {
         return { kind: 'error', message: 'Offline — reconnect to send video.' };
       }
-      if (sig.kind !== 'ok') {
-        return {
-          kind: 'error',
-          message:
-            sig.kind === 'failed'
-              ? sig.code === 'UPLOAD_CONFIG_MISSING'
-                ? 'Video upload is not configured on the server.'
-                : (sig.code ?? 'Could not prepare upload.')
-              : 'Could not prepare upload.',
-        };
-      }
+      if (sig.kind !== 'ok') return signatureError(sig, 'Video');
 
-      const mime = mimeFromAsset(asset, 'video/mp4');
-      const uploaded = await uploadImageToCloudinary(sig.data, {
+      const mime = guessMimeType(asset.mimeType, asset.uri, 'video/mp4');
+      const uploaded = await uploader.upload(sig.data, {
+        kind: 'file',
         uri: asset.uri,
-        type: mime,
+        mimeType: mime,
         name: `chat-video.${mime.includes('quicktime') ? 'mov' : 'mp4'}`,
       });
       if (!uploaded.ok) {
@@ -187,11 +141,7 @@ export function createMessengerMediaUseCases(
       };
       return {
         kind: 'ok',
-        input: {
-          clientMessageId: uuid(),
-          kind: 'VIDEO',
-          media: [media],
-        },
+        input: { clientMessageId: uuid(), kind: 'VIDEO', media: [media] },
       };
     },
   };

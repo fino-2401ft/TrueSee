@@ -174,10 +174,11 @@ export function PostDetailScreen({
                 style={styles.saveBtn}
                 onPress={() => {
                   void (async () => {
-                    const out = await deps.updatePost(postId, {
-                      text: editText,
-                      visibility: editVisibility,
-                    });
+                    const out = await deps.updatePost(
+                      postId,
+                      { text: editText, visibility: editVisibility },
+                      post,
+                    );
                     if (out.kind === 'ok') {
                       setPost(out.data);
                       setEditing(false);
