@@ -50,3 +50,16 @@ export interface SendMessageInput {
   body?: string;
   media?: MessageMedia[];
 }
+
+/** Delivery state shown on a bubble, derived from server receipts. */
+export function deriveLocalStatus(
+  message: ChatMessage,
+  myUserId: string,
+): LocalMessageStatus {
+  if (message.senderId !== myUserId) return 'sent';
+  if (message.localStatus) return message.localStatus;
+  const readCount = message.read?.readCount ?? 0;
+  if (readCount > 0) return 'read';
+  if ((message.delivery?.deliveredCount ?? 0) > 0) return 'delivered';
+  return 'sent';
+}

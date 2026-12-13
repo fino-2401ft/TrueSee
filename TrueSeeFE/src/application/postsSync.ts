@@ -1,177 +1,108 @@
-import NetInfo from '@react-native-community/netinfo';
-import type { createAuthorizedFetch } from '../infrastructure/authorizedFetch';
-import type { PostsApi } from '../infrastructure/postsApi';
-import type { SqliteMessengerStore } from '../infrastructure/sqliteMessengerStore';
+import type {
+  AuthorizedFetch,
+  AuthorizedOutcome,
+} from '../infrastructure/authorizedFetch';
 import type {
   CreatePostInput,
+  PostsApi,
   UpdatePostInput,
 } from '../infrastructure/postsApi';
+import type { SqliteMessengerStore } from '../infrastructure/sqliteMessengerStore';
+import type { PostItem } from '../domain/post';
+import type { Connectivity } from './connectivity';
+import { createSyncRunner } from './syncRunner';
 
-type AuthFetch = ReturnType<typeof createAuthorizedFetch>;
+export type PostsSyncStore = Pick<
+  SqliteMessengerStore,
+  | 'listActiveQueue'
+  | 'updateQueueItem'
+  | 'removeQueueItem'
+  | 'updateLocalPostStatus'
+  | 'markLocalPostDeleted'
+>;
 
-const MAX_PARALLEL = 3;
+interface QueuedPostEdit {
+  postId: string;
+  clientPostId: string;
+  body: UpdatePostInput;
+}
+
+interface QueuedPostDelete {
+  postId: string;
+  clientPostId: string;
+}
+
+function clientPostIdOf(payloadJson: string): string {
+  return (JSON.parse(payloadJson) as { clientPostId: string }).clientPostId;
+}
 
 export function createPostsSync(
-  authorizedFetch: AuthFetch,
+  authorizedFetch: AuthorizedFetch,
   postsApi: PostsApi,
-  sqlite: SqliteMessengerStore,
+  store: PostsSyncStore,
   getUserId: () => string | null,
+  connectivity: Connectivity,
+  now?: () => number,
 ) {
-  let flushing = false;
-
-  async function flushQueue(): Promise<void> {
-    const userId = getUserId();
-    if (!userId || flushing) return;
-    const net = await NetInfo.fetch();
-    if (!net.isConnected || net.isInternetReachable === false) return;
-
-    flushing = true;
-    try {
-      const pending = (await sqlite.listPending(userId)).filter((i) =>
-        i.opType.startsWith('POST_'),
-      );
-      let inFlight = 0;
-      for (const item of pending) {
-        while (inFlight >= MAX_PARALLEL) {
-          await new Promise((r) => setTimeout(r, 50));
-        }
-        inFlight += 1;
-        await sqlite.updateQueueStatus(item.id, 'in_flight', item.attempts + 1);
-        try {
-          if (item.opType === 'POST_CREATE') {
+  return createSyncRunner({
+    store,
+    connectivity,
+    getUserId,
+    now,
+    handler: {
+      opTypes: ['POST_CREATE', 'POST_UPDATE', 'POST_DELETE'],
+      async send(_userId, item): Promise<AuthorizedOutcome<unknown>> {
+        switch (item.opType) {
+          case 'POST_CREATE': {
             const payload = JSON.parse(item.payloadJson) as CreatePostInput;
-            const result = await authorizedFetch((token) =>
+            return authorizedFetch((token) =>
               postsApi.createPost(token, payload),
             );
-            if (result.kind === 'ok') {
-              await sqlite.updateLocalPostStatus(
-                userId,
-                payload.clientPostId,
-                'sent',
-                result.data.id,
-                null,
-              );
-              await sqlite.removeQueueItem(item.id);
-            } else if (result.kind === 'offline') {
-              await sqlite.updateQueueStatus(
-                item.id,
-                'pending',
-                item.attempts + 1,
-              );
-            } else {
-              await sqlite.updateLocalPostStatus(
-                userId,
-                payload.clientPostId,
-                'failed',
-                undefined,
-                result.kind === 'failed' ? result.code : 'ERROR',
-              );
-              await sqlite.updateQueueStatus(
-                item.id,
-                'failed',
-                item.attempts + 1,
-              );
-            }
-          } else if (item.opType === 'POST_UPDATE') {
-            const payload = JSON.parse(item.payloadJson) as {
-              postId: string;
-              clientPostId: string;
-              body: UpdatePostInput;
-            };
-            const result = await authorizedFetch((token) =>
+          }
+          case 'POST_UPDATE': {
+            const payload = JSON.parse(item.payloadJson) as QueuedPostEdit;
+            return authorizedFetch((token) =>
               postsApi.updatePost(token, payload.postId, payload.body),
             );
-            if (result.kind === 'ok') {
-              await sqlite.removeQueueItem(item.id);
-            } else if (result.kind === 'offline') {
-              await sqlite.updateQueueStatus(
-                item.id,
-                'pending',
-                item.attempts + 1,
-              );
-            } else if (
-              result.kind === 'failed' &&
-              result.code === 'NOT_FOUND'
-            ) {
-              await sqlite.upsertLocalPost({
-                clientPostId: payload.clientPostId,
-                userId,
-                serverPostId: payload.postId,
-                text: '',
-                visibility: 'PUBLIC',
-                status: 'failed',
-                lastError: 'NOT_FOUND',
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-                deletedLocally: 1,
-              });
-              await sqlite.removeQueueItem(item.id);
-            } else {
-              await sqlite.updateQueueStatus(
-                item.id,
-                'failed',
-                item.attempts + 1,
-              );
-            }
-          } else if (item.opType === 'POST_DELETE') {
-            const payload = JSON.parse(item.payloadJson) as {
-              postId: string;
-              clientPostId: string;
-            };
+          }
+          case 'POST_DELETE': {
+            const payload = JSON.parse(item.payloadJson) as QueuedPostDelete;
             const result = await authorizedFetch((token) =>
               postsApi.deletePost(token, payload.postId),
             );
-            if (
-              result.kind === 'ok' ||
-              (result.kind === 'failed' && result.code === 'NOT_FOUND')
-            ) {
-              await sqlite.upsertLocalPost({
-                clientPostId: payload.clientPostId,
-                userId,
-                serverPostId: payload.postId,
-                text: '',
-                visibility: 'PUBLIC',
-                status: 'sent',
-                lastError: null,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-                deletedLocally: 1,
-              });
-              await sqlite.removeQueueItem(item.id);
-            } else if (result.kind === 'offline') {
-              await sqlite.updateQueueStatus(
-                item.id,
-                'pending',
-                item.attempts + 1,
-              );
-            } else {
-              await sqlite.updateQueueStatus(
-                item.id,
-                'failed',
-                item.attempts + 1,
-              );
+            // Already gone on the server is the outcome we wanted.
+            if (result.kind === 'failed' && result.code === 'NOT_FOUND') {
+              return { kind: 'ok', data: undefined };
             }
+            return result;
           }
-        } catch {
-          await sqlite.updateQueueStatus(item.id, 'failed', item.attempts + 1);
-        } finally {
-          inFlight -= 1;
+          default:
+            throw new Error(`Unsupported op ${item.opType}`);
         }
-      }
-    } finally {
-      flushing = false;
-    }
-  }
-
-  function start(): () => void {
-    const sub = NetInfo.addEventListener((state) => {
-      if (state.isConnected && state.isInternetReachable !== false) {
-        void flushQueue();
-      }
-    });
-    void flushQueue();
-    return () => sub();
-  }
-
-  return { flushQueue, start };
+      },
+      async onSent(userId, item, data) {
+        const clientPostId = clientPostIdOf(item.payloadJson);
+        if (item.opType === 'POST_CREATE') {
+          await store.updateLocalPostStatus(
+            userId,
+            clientPostId,
+            'sent',
+            (data as PostItem).id,
+            null,
+          );
+        } else if (item.opType === 'POST_DELETE') {
+          await store.markLocalPostDeleted(userId, clientPostId);
+        }
+      },
+      async onGaveUp(userId, item, reason) {
+        await store.updateLocalPostStatus(
+          userId,
+          clientPostIdOf(item.payloadJson),
+          'failed',
+          undefined,
+          reason,
+        );
+      },
+    },
+  });
 }

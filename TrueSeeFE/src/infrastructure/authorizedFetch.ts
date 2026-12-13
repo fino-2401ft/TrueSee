@@ -6,7 +6,7 @@ export type AuthorizedOutcome<T> =
   | { kind: 'ok'; data: T }
   | { kind: 'rejected' }
   | { kind: 'offline' }
-  | { kind: 'failed'; code?: string };
+  | { kind: 'failed'; code?: string; status?: number };
 
 interface AuthorizedFetchDeps {
   authApi: AuthApi;
@@ -58,10 +58,7 @@ function mapFailure(
     return { kind: 'offline' };
   }
   if (error.status === 401) return { kind: 'rejected' };
-  return {
-    kind: 'failed',
-    code: error.kind === 'api' ? error.code : undefined,
-  };
+  return { kind: 'failed', code: error.code, status: error.status };
 }
 
 export function createAuthorizedFetch(deps: AuthorizedFetchDeps) {

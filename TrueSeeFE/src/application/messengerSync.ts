@@ -1,87 +1,126 @@
-import NetInfo from '@react-native-community/netinfo';
-import type { createAuthorizedFetch } from '../infrastructure/authorizedFetch';
+import type { AuthorizedFetch } from '../infrastructure/authorizedFetch';
 import type { MessagesApi } from '../infrastructure/messagesApi';
 import type { SqliteMessengerStore } from '../infrastructure/sqliteMessengerStore';
-import type { SendMessageInput } from '../domain/message';
+import {
+  deriveLocalStatus,
+  type ChatMessage,
+  type SendMessageInput,
+} from '../domain/message';
+import type { Connectivity } from './connectivity';
+import { createSyncRunner } from './syncRunner';
 
-type AuthFetch = ReturnType<typeof createAuthorizedFetch>;
+export const MESSAGES_WATERMARK_KEY = 'messages.lastSyncedAt';
+/** Re-read a little before the watermark so equal timestamps are not missed. */
+export const CATCH_UP_OVERLAP_MS = 1_000;
+/** Upper bound on pages pulled per reconnect; older gaps load with history. */
+export const CATCH_UP_MAX_PAGES = 10;
+
+export type MessengerSyncStore = Pick<
+  SqliteMessengerStore,
+  | 'listActiveQueue'
+  | 'updateQueueItem'
+  | 'removeQueueItem'
+  | 'updateLocalStatus'
+  | 'upsertLocalMessage'
+  | 'getSyncState'
+  | 'setSyncState'
+>;
+
+interface QueuedMessage {
+  conversationId: string;
+  input: SendMessageInput;
+}
 
 export function createMessengerSync(
-  authorizedFetch: AuthFetch,
+  authorizedFetch: AuthorizedFetch,
   messagesApi: MessagesApi,
-  sqlite: SqliteMessengerStore,
+  store: MessengerSyncStore,
   getUserId: () => string | null,
+  connectivity: Connectivity,
+  now?: () => number,
 ) {
-  let flushing = false;
+  async function saveMessage(userId: string, message: ChatMessage) {
+    const localStatus = deriveLocalStatus(message, userId);
+    await store.upsertLocalMessage(userId, {
+      id: message.id,
+      conversationId: message.conversationId,
+      senderId: message.senderId,
+      clientMessageId: message.clientMessageId,
+      kind: message.kind,
+      body: message.body,
+      createdAt: message.createdAt,
+      payloadJson: JSON.stringify({ ...message, localStatus }),
+      syncStatus: localStatus,
+    });
+  }
 
-  async function flushQueue(): Promise<void> {
-    const userId = getUserId();
-    if (!userId || flushing) return;
-    const net = await NetInfo.fetch();
-    if (!net.isConnected || net.isInternetReachable === false) return;
+  /**
+   * Pulls messages created while the app was away and stores them in SQLite.
+   * The first run takes only the newest page. The watermark moves only after
+   * every page is stored, so a failure part-way is retried next time.
+   */
+  async function catchUp(userId: string): Promise<void> {
+    const watermark = await store.getSyncState(userId, MESSAGES_WATERMARK_KEY);
+    const since = watermark
+      ? new Date(Date.parse(watermark) - CATCH_UP_OVERLAP_MS).toISOString()
+      : undefined;
 
-    flushing = true;
-    try {
-      const pending = (await sqlite.listPending(userId)).filter(
-        (i) => i.opType === 'MESSAGE_SEND' || i.opType === 'MESSAGE_RETRY',
+    let newest = watermark ? Date.parse(watermark) : 0;
+    let cursor: string | undefined;
+    for (let page = 0; page < CATCH_UP_MAX_PAGES; page += 1) {
+      const result = await authorizedFetch((token) =>
+        messagesApi.sync(token, { since, cursor }),
       );
-      for (const item of pending) {
-        await sqlite.updateQueueStatus(item.id, 'in_flight', item.attempts + 1);
-        try {
-          const payload = JSON.parse(item.payloadJson) as {
-            conversationId: string;
-            input: SendMessageInput;
-          };
-          const result = await authorizedFetch((token) =>
-            messagesApi.send(token, payload.conversationId, payload.input),
-          );
-          if (result.kind === 'ok') {
-            await sqlite.updateLocalStatus(
-              userId,
-              payload.input.clientMessageId,
-              'sent',
-              result.data.id,
-              JSON.stringify({ ...result.data, localStatus: 'sent' }),
-            );
-            await sqlite.removeQueueItem(item.id);
-          } else if (result.kind === 'offline') {
-            await sqlite.updateQueueStatus(
-              item.id,
-              'pending',
-              item.attempts + 1,
-            );
-            break;
-          } else {
-            await sqlite.updateLocalStatus(
-              userId,
-              payload.input.clientMessageId,
-              'failed',
-            );
-            await sqlite.updateQueueStatus(
-              item.id,
-              'failed',
-              item.attempts + 1,
-            );
-          }
-        } catch {
-          await sqlite.updateQueueStatus(item.id, 'failed', item.attempts + 1);
-        }
+      if (result.kind !== 'ok') return;
+      for (const message of result.data.items) {
+        await saveMessage(userId, message);
+        newest = Math.max(newest, Date.parse(message.createdAt));
       }
-      await authorizedFetch((token) => messagesApi.sync(token));
-    } finally {
-      flushing = false;
+      cursor = result.data.nextCursor ?? undefined;
+      if (!cursor || !since) break;
+    }
+    if (newest > 0) {
+      await store.setSyncState(
+        userId,
+        MESSAGES_WATERMARK_KEY,
+        new Date(newest).toISOString(),
+      );
     }
   }
 
-  function start(): () => void {
-    const sub = NetInfo.addEventListener((state) => {
-      if (state.isConnected && state.isInternetReachable !== false) {
-        void flushQueue();
-      }
-    });
-    void flushQueue();
-    return () => sub();
-  }
-
-  return { flushQueue, start };
+  return createSyncRunner({
+    store,
+    connectivity,
+    getUserId,
+    now,
+    catchUp,
+    handler: {
+      opTypes: ['MESSAGE_SEND', 'MESSAGE_RETRY'],
+      send(_userId, item) {
+        const payload = JSON.parse(item.payloadJson) as QueuedMessage;
+        return authorizedFetch((token) =>
+          messagesApi.send(token, payload.conversationId, payload.input),
+        );
+      },
+      async onSent(userId, item, data) {
+        const payload = JSON.parse(item.payloadJson) as QueuedMessage;
+        const sent = data as ChatMessage;
+        await store.updateLocalStatus(
+          userId,
+          payload.input.clientMessageId,
+          'sent',
+          sent.id,
+          JSON.stringify({ ...sent, localStatus: 'sent' }),
+        );
+      },
+      async onGaveUp(userId, item) {
+        const payload = JSON.parse(item.payloadJson) as QueuedMessage;
+        await store.updateLocalStatus(
+          userId,
+          payload.input.clientMessageId,
+          'failed',
+        );
+      },
+    },
+  });
 }

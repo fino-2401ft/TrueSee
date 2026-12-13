@@ -34,6 +34,7 @@ import { createConversationsApi } from '../src/infrastructure/conversationsApi';
 import { createMessagesApi } from '../src/infrastructure/messagesApi';
 import { createChatSocket } from '../src/infrastructure/chatSocket';
 import { createSqliteMessengerStore } from '../src/infrastructure/sqliteMessengerStore';
+import { createNetInfoConnectivity } from '../src/infrastructure/netInfoConnectivity';
 import { createMessengerListUseCases } from '../src/application/messengerList';
 import { createMessengerThreadUseCases } from '../src/application/messengerThread';
 import { createMessengerMediaUseCases } from '../src/application/messengerMedia';
@@ -88,11 +89,13 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     sqliteMessenger,
     getUserId,
   );
+  const connectivity = createNetInfoConnectivity();
   const postsSync = createPostsSync(
     authorizedFetch,
     postsApi,
     sqliteMessenger,
     getUserId,
+    connectivity,
   );
   const pushReg = createPushRegistration(authorizedFetch, devicesApi);
   const notificationsUseCases = createNotificationsUseCases(
@@ -109,6 +112,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     chatSocket,
     sqliteMessenger,
     getUserId,
+    connectivity,
   );
   const messengerMedia = createMessengerMediaUseCases(
     authorizedFetch,
@@ -119,6 +123,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     messagesApi,
     sqliteMessenger,
     getUserId,
+    connectivity,
   );
 
   async function listUserShares(

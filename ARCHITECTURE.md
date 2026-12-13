@@ -118,8 +118,16 @@ only. Relative imports therefore use `.js` extensions, and Jest runs in native E
   `AuthSession`, `FailedSignInAttempt`). Avatar image bytes live in Cloudinary; only `avatarUrl`
   is stored in PostgreSQL.
 - **SecureStore** holds the auth session JSON (`truesee.auth.session`) only.
-- **SQLite** (`truesee_messenger.db`) holds local messages, local posts, and a shared
-  `sync_queue` (message + post ops). PostgreSQL remains authoritative after sync.
+- **SQLite** (`truesee_messenger.db`) holds local messages, local posts, a shared
+  `sync_queue` (message + post ops) and `sync_state` (per-user catch-up watermark). PostgreSQL
+  remains authoritative after sync.
+- **Offline sync** (`src/application/syncRunner.ts`) drains the queue in order on start,
+  reconnect, a 30 s heartbeat and when a retry is due. Items left `in_flight` by a killed app are
+  resent; the server dedupes by `clientMessageId` / `clientPostId`. Failure rules live in
+  `src/domain/syncPolicy.ts`: no connection or a rejected session waits without using an
+  attempt; 5xx/408/429 back off exponentially (2 s → 5 min cap) and give up after 8 tries; other
+  4xx fail at once and mark the local message or post `failed`. On reconnect, messages created
+  while away are pulled from `GET /messages/sync` into SQLite.
 - **DevicePushToken** stores Expo push tokens for Phase 13 real device notifications
   (`EXPO_ACCESS_TOKEN` optional on the server).
 - Mobile configuration is public (`EXPO_PUBLIC_*` values are bundled into the app) and must never

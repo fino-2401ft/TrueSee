@@ -84,6 +84,12 @@ async function getDb(): Promise<SQLite.SQLiteDatabase> {
         );
         CREATE INDEX IF NOT EXISTS idx_local_post_user
           ON local_post(userId, createdAt);
+        CREATE TABLE IF NOT EXISTS sync_state (
+          userId TEXT NOT NULL,
+          key TEXT NOT NULL,
+          value TEXT NOT NULL,
+          PRIMARY KEY (userId, key)
+        );
       `);
       return db;
     })();
@@ -128,13 +134,19 @@ export interface SqliteMessengerStore {
     payloadJson?: string,
   ): Promise<void>;
   enqueue(item: SyncQueueRow): Promise<void>;
-  listPending(userId: string): Promise<SyncQueueRow[]>;
-  updateQueueStatus(
+  /** pending and in_flight items, oldest first (in_flight = interrupted). */
+  listActiveQueue(userId: string): Promise<SyncQueueRow[]>;
+  updateQueueItem(
     id: string,
-    status: SyncQueueStatus,
-    attempts?: number,
+    patch: {
+      status: SyncQueueStatus;
+      attempts: number;
+      nextAttemptAt: string | null;
+    },
   ): Promise<void>;
   removeQueueItem(id: string): Promise<void>;
+  getSyncState(userId: string, key: string): Promise<string | null>;
+  setSyncState(userId: string, key: string, value: string): Promise<void>;
   upsertLocalPost(row: LocalPostRow): Promise<void>;
   listLocalPosts(userId: string): Promise<LocalPostRow[]>;
   updateLocalPostStatus(
@@ -144,6 +156,7 @@ export interface SqliteMessengerStore {
     serverPostId?: string,
     lastError?: string | null,
   ): Promise<void>;
+  markLocalPostDeleted(userId: string, clientPostId: string): Promise<void>;
   replaceLocalPostMedia(
     userId: string,
     clientPostId: string,
@@ -231,28 +244,38 @@ export function createSqliteMessengerStore(): SqliteMessengerStore {
         ],
       );
     },
-    async listPending(userId) {
+    async listActiveQueue(userId) {
       const db = await getDb();
       return db.getAllAsync<SyncQueueRow>(
         `SELECT * FROM sync_queue
-         WHERE userId = ? AND status IN ('pending', 'failed')
-         ORDER BY createdAt ASC`,
+         WHERE userId = ? AND status IN ('pending', 'in_flight')
+         ORDER BY createdAt ASC, rowid ASC`,
         [userId],
       );
     },
-    async updateQueueStatus(id, status, attempts) {
+    async updateQueueItem(id, patch) {
       const db = await getDb();
-      if (attempts != null) {
-        await db.runAsync(
-          `UPDATE sync_queue SET status = ?, attempts = ? WHERE id = ?`,
-          [status, attempts, id],
-        );
-      } else {
-        await db.runAsync(`UPDATE sync_queue SET status = ? WHERE id = ?`, [
-          status,
-          id,
-        ]);
-      }
+      await db.runAsync(
+        `UPDATE sync_queue SET status = ?, attempts = ?, nextAttemptAt = ?
+         WHERE id = ?`,
+        [patch.status, patch.attempts, patch.nextAttemptAt, id],
+      );
+    },
+    async getSyncState(userId, key) {
+      const db = await getDb();
+      const row = await db.getFirstAsync<{ value: string }>(
+        `SELECT value FROM sync_state WHERE userId = ? AND key = ?`,
+        [userId, key],
+      );
+      return row?.value ?? null;
+    },
+    async setSyncState(userId, key, value) {
+      const db = await getDb();
+      await db.runAsync(
+        `INSERT INTO sync_state (userId, key, value) VALUES (?, ?, ?)
+         ON CONFLICT(userId, key) DO UPDATE SET value = excluded.value`,
+        [userId, key, value],
+      );
     },
     async removeQueueItem(id) {
       const db = await getDb();
@@ -312,6 +335,14 @@ export function createSqliteMessengerStore(): SqliteMessengerStore {
           userId,
           clientPostId,
         ],
+      );
+    },
+    async markLocalPostDeleted(userId, clientPostId) {
+      const db = await getDb();
+      await db.runAsync(
+        `UPDATE local_post SET deletedLocally = 1, updatedAt = ?
+         WHERE userId = ? AND clientPostId = ?`,
+        [new Date().toISOString(), userId, clientPostId],
       );
     },
     async replaceLocalPostMedia(userId, clientPostId, media) {

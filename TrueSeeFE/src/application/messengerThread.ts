@@ -2,26 +2,14 @@ import type { createAuthorizedFetch } from '../infrastructure/authorizedFetch';
 import type { MessagesApi } from '../infrastructure/messagesApi';
 import type { ChatSocketClient } from '../infrastructure/chatSocket';
 import type { SqliteMessengerStore } from '../infrastructure/sqliteMessengerStore';
-import type {
-  ChatMessage,
-  LocalMessageStatus,
-  SendMessageInput,
+import {
+  deriveLocalStatus,
+  type ChatMessage,
+  type SendMessageInput,
 } from '../domain/message';
-import NetInfo from '@react-native-community/netinfo';
+import type { Connectivity } from './connectivity';
 
 type AuthFetch = ReturnType<typeof createAuthorizedFetch>;
-
-function deriveLocalStatus(
-  message: ChatMessage,
-  myUserId: string,
-): LocalMessageStatus {
-  if (message.senderId !== myUserId) return 'sent';
-  if (message.localStatus) return message.localStatus;
-  const readCount = message.read?.readCount ?? 0;
-  if (readCount > 0) return 'read';
-  if ((message.delivery?.deliveredCount ?? 0) > 0) return 'delivered';
-  return 'sent';
-}
 
 function uuid(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -37,7 +25,25 @@ export function createMessengerThreadUseCases(
   chatSocket: ChatSocketClient,
   sqlite: SqliteMessengerStore,
   getUserId: () => string | null,
+  connectivity: Connectivity,
 ) {
+  async function enqueueSend(
+    userId: string,
+    conversationId: string,
+    input: SendMessageInput,
+  ): Promise<void> {
+    await sqlite.enqueue({
+      id: uuid(),
+      userId,
+      opType: 'MESSAGE_SEND',
+      payloadJson: JSON.stringify({ conversationId, input }),
+      status: 'pending',
+      attempts: 0,
+      nextAttemptAt: null,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
   return {
     connectSocket(accessToken: string) {
       chatSocket.connect(accessToken);
@@ -142,10 +148,7 @@ export function createMessengerThreadUseCases(
         syncStatus: 'sending',
       });
 
-      const net = await NetInfo.fetch();
-      const online = Boolean(
-        net.isConnected && net.isInternetReachable !== false,
-      );
+      const online = await connectivity.isOnline();
       const input: SendMessageInput = {
         clientMessageId,
         kind: 'TEXT',
@@ -153,16 +156,7 @@ export function createMessengerThreadUseCases(
       };
 
       if (!online) {
-        await sqlite.enqueue({
-          id: uuid(),
-          userId,
-          opType: 'MESSAGE_SEND',
-          payloadJson: JSON.stringify({ conversationId, input }),
-          status: 'pending',
-          attempts: 0,
-          nextAttemptAt: null,
-          createdAt: new Date().toISOString(),
-        });
+        await enqueueSend(userId, conversationId, input);
         return { kind: 'queued', data: optimistic };
       }
 
@@ -185,16 +179,7 @@ export function createMessengerThreadUseCases(
         return { kind: 'ok', data: sent };
       }
       if (result.kind === 'offline') {
-        await sqlite.enqueue({
-          id: uuid(),
-          userId,
-          opType: 'MESSAGE_SEND',
-          payloadJson: JSON.stringify({ conversationId, input }),
-          status: 'pending',
-          attempts: 0,
-          nextAttemptAt: null,
-          createdAt: new Date().toISOString(),
-        });
+        await enqueueSend(userId, conversationId, input);
         return { kind: 'queued', data: optimistic };
       }
       await sqlite.updateLocalStatus(userId, clientMessageId, 'failed');
@@ -253,21 +238,12 @@ export function createMessengerThreadUseCases(
         });
         return { kind: 'ok', data: sent };
       }
-      await sqlite.updateLocalStatus(userId, input.clientMessageId, 'failed');
-      if (result.kind === 'rejected') return { kind: 'rejected' };
       if (result.kind === 'offline') {
-        await sqlite.enqueue({
-          id: uuid(),
-          userId,
-          opType: 'MESSAGE_SEND',
-          payloadJson: JSON.stringify({ conversationId, input }),
-          status: 'pending',
-          attempts: 0,
-          nextAttemptAt: null,
-          createdAt: new Date().toISOString(),
-        });
+        await enqueueSend(userId, conversationId, input);
         return { kind: 'queued', data: optimistic };
       }
+      await sqlite.updateLocalStatus(userId, input.clientMessageId, 'failed');
+      if (result.kind === 'rejected') return { kind: 'rejected' };
       return { kind: 'error', message: result.code ?? 'Send failed.' };
     },
 
