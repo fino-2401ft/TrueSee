@@ -3,7 +3,7 @@ export function routePushPayload(
   push: (href: string) => void,
   data: Record<string, unknown>,
 ): void {
-  const kind = String(data.kind ?? '');
+  const kind = typeof data.kind === 'string' ? data.kind : '';
   if (kind === 'MESSAGE' && typeof data.conversationId === 'string') {
     push(`/messenger/${data.conversationId}`);
     return;

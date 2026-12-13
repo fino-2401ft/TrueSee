@@ -22,12 +22,13 @@ export default function SearchUsersScreen(): React.JSX.Element {
   const [items, setItems] = useState<UserSearchHit[]>([]);
   const [loading, setLoading] = useState(false);
 
+  const trimmedQuery = q.trim();
+  // An empty query shows no results; derive it instead of resetting state.
+  const visibleItems = trimmedQuery ? items : [];
+
   useEffect(() => {
     const trimmed = q.trim();
-    if (!trimmed) {
-      setItems([]);
-      return;
-    }
+    if (!trimmed) return;
     const handle = setTimeout(() => {
       void (async () => {
         setLoading(true);
@@ -63,11 +64,11 @@ export default function SearchUsersScreen(): React.JSX.Element {
         />
       ) : null}
       <FlatList
-        data={items}
+        data={visibleItems}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ padding: space.md }}
         ListEmptyComponent={
-          !loading && q.trim() ? (
+          !loading && trimmedQuery ? (
             <Text style={styles.empty}>No users found.</Text>
           ) : (
             <Text style={styles.empty}>Type a username or display name.</Text>

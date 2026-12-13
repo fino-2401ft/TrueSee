@@ -4,12 +4,13 @@ import Constants from 'expo-constants';
 import type { PushPlatform } from '../domain/pushRegistration';
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  handleNotification: () =>
+    Promise.resolve({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
 });
 
 export async function ensurePushPermissions(): Promise<boolean> {
