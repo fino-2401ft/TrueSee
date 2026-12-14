@@ -14,7 +14,8 @@ import { useRouter } from 'expo-router';
 import type { ReachabilityState } from '../domain/connectionState';
 import { isProfileComplete } from '../domain/profile';
 import type { AuthUser } from '../domain/auth';
-import { colors, radius, space, type } from '../theme/tokens';
+import { radius, space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AuthAtmosphere } from './AuthAtmosphere';
 import { AuthBrandMark } from './AuthBrandMark';
 import { AuthField } from './AuthField';
@@ -37,6 +38,8 @@ export function LoginScreen({
   signIn,
   checkBackendStatus,
 }: LoginScreenProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -207,97 +210,98 @@ export function LoginScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  scroll: {
-    flexGrow: 1,
-    paddingHorizontal: space.lg,
-    paddingTop: space.xxl,
-    paddingBottom: space.xl,
-    justifyContent: 'center',
-  },
-  brandWrap: {
-    marginBottom: space.xl,
-    alignItems: 'flex-start',
-    alignSelf: 'stretch',
-  },
-  fields: {
-    marginTop: space.lg,
-    gap: space.md,
-  },
-  options: {
-    marginTop: space.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  keepRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  checkbox: {
-    width: 18,
-    height: 18,
-    borderRadius: 4,
-    borderWidth: 1.5,
-    borderColor: colors.line,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxOn: {
-    backgroundColor: colors.authCyanDeep,
-    borderColor: colors.authCyanDeep,
-  },
-  keepLabel: {
-    ...type.caption,
-    color: colors.slate,
-  },
-  forgot: {
-    ...type.caption,
-    color: colors.authCyanDeep,
-    fontWeight: '600',
-  },
-  error: {
-    ...type.caption,
-    color: colors.fault,
-    backgroundColor: colors.faultSoft,
-    marginTop: space.md,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: radius.field,
-  },
-  cta: {
-    marginTop: space.lg,
-    backgroundColor: colors.authCyanDeep,
-    borderRadius: radius.button,
-    paddingVertical: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 52,
-    overflow: 'hidden',
-  },
-  ctaShine: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: '35%',
-    backgroundColor: colors.authCyan,
-    opacity: 0.45,
-  },
-  ctaPressed: {
-    backgroundColor: colors.authTealPressed,
-  },
-  ctaDisabled: {
-    opacity: 0.45,
-  },
-  ctaText: {
-    ...type.button,
-    color: colors.white,
-  },
-  footer: {
-    marginTop: space.lg,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    flex: { flex: 1 },
+    scroll: {
+      flexGrow: 1,
+      paddingHorizontal: space.lg,
+      paddingTop: space.xxl,
+      paddingBottom: space.xl,
+      justifyContent: 'center',
+    },
+    brandWrap: {
+      marginBottom: space.xl,
+      alignItems: 'flex-start',
+      alignSelf: 'stretch',
+    },
+    fields: {
+      marginTop: space.lg,
+      gap: space.md,
+    },
+    options: {
+      marginTop: space.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    keepRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+    },
+    checkbox: {
+      width: 18,
+      height: 18,
+      borderRadius: 4,
+      borderWidth: 1.5,
+      borderColor: colors.line,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkboxOn: {
+      backgroundColor: colors.authCyanDeep,
+      borderColor: colors.authCyanDeep,
+    },
+    keepLabel: {
+      ...type.caption,
+      color: colors.slate,
+    },
+    forgot: {
+      ...type.caption,
+      color: colors.authCyanDeep,
+      fontWeight: '600',
+    },
+    error: {
+      ...type.caption,
+      color: colors.fault,
+      backgroundColor: colors.faultSoft,
+      marginTop: space.md,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+      borderRadius: radius.field,
+    },
+    cta: {
+      marginTop: space.lg,
+      backgroundColor: colors.authCyanDeep,
+      borderRadius: radius.button,
+      paddingVertical: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 52,
+      overflow: 'hidden',
+    },
+    ctaShine: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: '35%',
+      backgroundColor: colors.authCyan,
+      opacity: 0.45,
+    },
+    ctaPressed: {
+      backgroundColor: colors.authTealPressed,
+    },
+    ctaDisabled: {
+      opacity: 0.45,
+    },
+    ctaText: {
+      ...type.button,
+      color: colors.white,
+    },
+    footer: {
+      marginTop: space.lg,
+    },
+  });

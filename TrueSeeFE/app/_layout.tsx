@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { registerGlobals } from '@livekit/react-native';
 import { createAuthStore } from '../src/application/authStore';
@@ -52,7 +52,12 @@ import type { ProfileSharePage } from '../src/domain/notification';
 import { LoadingScreen } from '../src/presentation/LoadingScreen';
 import { useAuthStore } from '../src/presentation/useAuthStore';
 import { Text, View, StyleSheet } from 'react-native';
-import { colors, space, type } from '../src/theme/tokens';
+import { space, type, type Palette } from '../src/theme/tokens';
+import {
+  useColors,
+  useIsDarkMode,
+  useThemedStyles,
+} from '../src/theme/useTheme';
 
 registerGlobals();
 
@@ -270,6 +275,24 @@ function buildDeps(): AppDeps | { misconfigured: string } {
 
 function RootNavigator({ deps }: { deps: AppDeps }): React.JSX.Element {
   const status = useAuthStore(deps.authStore, (s) => s.status);
+  const colors = useColors();
+  const dark = useIsDarkMode();
+  // Light keeps the default navigation theme; dark paints behind screens.
+  const navigationTheme = useMemo(
+    () =>
+      dark
+        ? {
+            ...DarkTheme,
+            colors: {
+              ...DarkTheme.colors,
+              background: colors.canvas,
+              card: colors.surface,
+              border: colors.hairline,
+            },
+          }
+        : DefaultTheme,
+    [colors, dark],
+  );
 
   useEffect(() => {
     void deps.restoreSession();
@@ -291,15 +314,16 @@ function RootNavigator({ deps }: { deps: AppDeps }): React.JSX.Element {
   }
 
   return (
-    <>
-      <StatusBar style="dark" />
+    <ThemeProvider value={navigationTheme}>
+      <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false, animation: 'fade' }} />
       {status === 'signedIn' ? <IncomingCallHost /> : null}
-    </>
+    </ThemeProvider>
   );
 }
 
 export default function RootLayout(): React.JSX.Element {
+  const styles = useThemedStyles(createStyles);
   const built = useMemo(() => buildDeps(), []);
 
   if ('misconfigured' in built) {
@@ -320,22 +344,23 @@ export default function RootLayout(): React.JSX.Element {
   );
 }
 
-const styles = StyleSheet.create({
-  misconfigured: {
-    flex: 1,
-    backgroundColor: colors.mist,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: space.lg,
-  },
-  brand: {
-    ...type.brand,
-    color: colors.ink,
-    marginBottom: space.md,
-  },
-  error: {
-    ...type.body,
-    color: colors.fault,
-    textAlign: 'center',
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    misconfigured: {
+      flex: 1,
+      backgroundColor: colors.mist,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: space.lg,
+    },
+    brand: {
+      ...type.brand,
+      color: colors.ink,
+      marginBottom: space.md,
+    },
+    error: {
+      ...type.body,
+      color: colors.fault,
+      textAlign: 'center',
+    },
+  });

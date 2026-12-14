@@ -13,7 +13,8 @@ import type { CallRecord } from '../domain/call';
 import { formatMessengerTime } from './feedFormat';
 import { useDeps } from './deps';
 import { useAuthStore } from './useAuthStore';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 
 function peerName(call: CallRecord, myId: string | null): string {
   const peer = call.callerId === myId ? call.callee : call.caller;
@@ -39,6 +40,8 @@ function statusLabel(status: CallRecord['status']): string {
 
 /** Per-DM call history (conversationId required). */
 export function CallHistoryScreen(): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const deps = useDeps();
   const router = useRouter();
   const params = useLocalSearchParams<{ conversationId?: string }>();
@@ -157,46 +160,47 @@ export function CallHistoryScreen(): React.JSX.Element {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#fff' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 52,
-    paddingHorizontal: space.md,
-    paddingBottom: space.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E7EB',
-  },
-  title: { ...type.headline, color: colors.ink },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  list: { paddingVertical: space.sm },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: space.md,
-    paddingVertical: space.md,
-    gap: space.sm,
-  },
-  iconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  meta: { flex: 1 },
-  name: { ...type.body, color: colors.ink, fontWeight: '600' },
-  sub: { ...type.caption, color: '#6B7280', marginTop: 2 },
-  time: { ...type.caption, color: '#9CA3AF' },
-  empty: {
-    ...type.body,
-    color: '#6B7280',
-    textAlign: 'center',
-    marginTop: space.xl,
-    paddingHorizontal: space.lg,
-  },
-  error: { ...type.body, color: colors.fault },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.surface },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingTop: 52,
+      paddingHorizontal: space.md,
+      paddingBottom: space.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.dividerGray,
+    },
+    title: { ...type.headline, color: colors.ink },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    list: { paddingVertical: space.sm },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: space.md,
+      paddingVertical: space.md,
+      gap: space.sm,
+    },
+    iconWrap: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: colors.infoSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    meta: { flex: 1 },
+    name: { ...type.body, color: colors.ink, fontWeight: '600' },
+    sub: { ...type.caption, color: colors.textTertiary, marginTop: 2 },
+    time: { ...type.caption, color: colors.textFaint },
+    empty: {
+      ...type.body,
+      color: colors.textTertiary,
+      textAlign: 'center',
+      marginTop: space.xl,
+      paddingHorizontal: space.lg,
+    },
+    error: { ...type.body, color: colors.fault },
+  });

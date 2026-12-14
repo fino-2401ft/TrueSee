@@ -12,9 +12,12 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ChatUserPublic } from '../domain/conversation';
 import { AvatarCircle } from './AvatarCircle';
 import { useDeps } from './deps';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 
 export function NewChatScreen(): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const deps = useDeps();
   const router = useRouter();
   const [peers, setPeers] = useState<ChatUserPublic[]>([]);
@@ -88,38 +91,39 @@ export function NewChatScreen(): React.JSX.Element {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.frost, paddingTop: 48 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: space.md,
-    paddingBottom: 12,
-  },
-  title: { ...type.headline, color: colors.ink },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: space.lg,
-    paddingVertical: 12,
-    backgroundColor: colors.white,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
-  },
-  name: { ...type.body, fontWeight: '600', color: colors.ink },
-  username: { ...type.body, color: colors.muted, fontSize: 13 },
-  empty: {
-    ...type.body,
-    color: colors.muted,
-    textAlign: 'center',
-    padding: space.xl,
-  },
-  error: {
-    ...type.body,
-    color: colors.fault,
-    textAlign: 'center',
-    padding: 12,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.frost, paddingTop: 48 },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: space.md,
+      paddingBottom: 12,
+    },
+    title: { ...type.headline, color: colors.ink },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: space.lg,
+      paddingVertical: 12,
+      backgroundColor: colors.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.line,
+    },
+    name: { ...type.body, fontWeight: '600', color: colors.ink },
+    username: { ...type.body, color: colors.muted, fontSize: 13 },
+    empty: {
+      ...type.body,
+      color: colors.muted,
+      textAlign: 'center',
+      padding: space.xl,
+    },
+    error: {
+      ...type.body,
+      color: colors.fault,
+      textAlign: 'center',
+      padding: 12,
+    },
+  });

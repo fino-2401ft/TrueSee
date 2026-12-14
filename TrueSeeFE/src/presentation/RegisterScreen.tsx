@@ -12,7 +12,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import type { UpdateProfileOutcome } from '../application/updateProfile';
-import { colors, radius, space, type } from '../theme/tokens';
+import { radius, space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AuthAtmosphere } from './AuthAtmosphere';
 import { AuthBrandMark } from './AuthBrandMark';
 import { AuthField } from './AuthField';
@@ -35,6 +36,8 @@ export function RegisterScreen({
   register,
   updateProfile,
 }: RegisterScreenProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
@@ -268,68 +271,69 @@ export function RegisterScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  scroll: {
-    flexGrow: 1,
-    paddingHorizontal: space.lg,
-    paddingTop: space.xxl,
-    paddingBottom: space.xl,
-    justifyContent: 'center',
-  },
-  brandWrap: {
-    marginBottom: space.lg,
-    alignItems: 'flex-start',
-    alignSelf: 'stretch',
-  },
-  fields: {
-    marginTop: space.lg,
-    gap: space.sm + 4,
-  },
-  hint: {
-    ...type.caption,
-    color: colors.muted,
-    marginTop: space.sm,
-  },
-  error: {
-    ...type.caption,
-    color: colors.fault,
-    backgroundColor: colors.faultSoft,
-    marginTop: space.md,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: radius.field,
-  },
-  cta: {
-    marginTop: space.lg,
-    backgroundColor: colors.authTeal,
-    borderRadius: radius.button,
-    paddingVertical: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 52,
-  },
-  ctaPressed: {
-    backgroundColor: colors.authTealPressed,
-  },
-  ctaDisabled: {
-    opacity: 0.45,
-  },
-  ctaText: {
-    ...type.button,
-    color: colors.white,
-  },
-  footerLink: {
-    marginTop: space.lg,
-    alignItems: 'center',
-    paddingVertical: space.sm,
-  },
-  footerText: {
-    ...type.body,
-    color: colors.slate,
-  },
-  footerAction: {
-    color: colors.authCyanDeep,
-    fontWeight: '700',
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    flex: { flex: 1 },
+    scroll: {
+      flexGrow: 1,
+      paddingHorizontal: space.lg,
+      paddingTop: space.xxl,
+      paddingBottom: space.xl,
+      justifyContent: 'center',
+    },
+    brandWrap: {
+      marginBottom: space.lg,
+      alignItems: 'flex-start',
+      alignSelf: 'stretch',
+    },
+    fields: {
+      marginTop: space.lg,
+      gap: space.sm + 4,
+    },
+    hint: {
+      ...type.caption,
+      color: colors.muted,
+      marginTop: space.sm,
+    },
+    error: {
+      ...type.caption,
+      color: colors.fault,
+      backgroundColor: colors.faultSoft,
+      marginTop: space.md,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+      borderRadius: radius.field,
+    },
+    cta: {
+      marginTop: space.lg,
+      backgroundColor: colors.authTeal,
+      borderRadius: radius.button,
+      paddingVertical: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 52,
+    },
+    ctaPressed: {
+      backgroundColor: colors.authTealPressed,
+    },
+    ctaDisabled: {
+      opacity: 0.45,
+    },
+    ctaText: {
+      ...type.button,
+      color: colors.white,
+    },
+    footerLink: {
+      marginTop: space.lg,
+      alignItems: 'center',
+      paddingVertical: space.sm,
+    },
+    footerText: {
+      ...type.body,
+      color: colors.slate,
+    },
+    footerAction: {
+      color: colors.authCyanDeep,
+      fontWeight: '700',
+    },
+  });

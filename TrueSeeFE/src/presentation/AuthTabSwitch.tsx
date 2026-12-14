@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, type } from '../theme/tokens';
+import { radius, type, type Palette } from '../theme/tokens';
+import { useThemedStyles } from '../theme/useTheme';
 
 export type AuthTab = 'signIn' | 'signUp';
 
@@ -12,6 +13,7 @@ export function AuthTabSwitch({
   active,
   onChange,
 }: AuthTabSwitchProps): React.JSX.Element {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.track} accessibilityRole="tablist">
       <Pressable
@@ -58,39 +60,40 @@ export function AuthTabSwitch({
   );
 }
 
-const styles = StyleSheet.create({
-  track: {
-    flexDirection: 'row',
-    backgroundColor: colors.authTabTrack,
-    borderRadius: radius.tab,
-    padding: 4,
-    gap: 4,
-  },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: radius.tab - 2,
-  },
-  tabActive: {
-    backgroundColor: colors.white,
-    shadowColor: '#0B1F2A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  tabPressed: {
-    opacity: 0.88,
-  },
-  tabText: {
-    ...type.tab,
-  },
-  tabTextActive: {
-    color: colors.authTeal,
-  },
-  tabTextIdle: {
-    color: colors.muted,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    track: {
+      flexDirection: 'row',
+      backgroundColor: colors.authTabTrack,
+      borderRadius: radius.tab,
+      padding: 4,
+      gap: 4,
+    },
+    tab: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 12,
+      borderRadius: radius.tab - 2,
+    },
+    tabActive: {
+      backgroundColor: colors.surface,
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 6,
+      elevation: 2,
+    },
+    tabPressed: {
+      opacity: 0.88,
+    },
+    tabText: {
+      ...type.tab,
+    },
+    tabTextActive: {
+      color: colors.authTeal,
+    },
+    tabTextIdle: {
+      color: colors.muted,
+    },
+  });

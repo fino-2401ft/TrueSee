@@ -6,7 +6,8 @@ import {
   View,
   type TextInputProps,
 } from 'react-native';
-import { colors, radius, space, type } from '../theme/tokens';
+import { radius, space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 
 interface AuthFieldProps extends Omit<TextInputProps, 'style'> {
   leftIcon: ReactNode;
@@ -24,6 +25,8 @@ export function AuthField({
   testID,
   ...inputProps
 }: AuthFieldProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.wrap}>
       <View style={styles.left}>{leftIcon}</View>
@@ -52,32 +55,33 @@ export function AuthField({
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.authField,
-    borderWidth: 1,
-    borderColor: colors.authFieldBorder,
-    borderRadius: radius.field,
-    paddingHorizontal: space.md,
-    minHeight: 52,
-  },
-  left: {
-    marginRight: space.sm,
-    width: 22,
-    alignItems: 'center',
-  },
-  input: {
-    ...type.body,
-    flex: 1,
-    color: colors.ink,
-    paddingVertical: 14,
-  },
-  right: {
-    marginLeft: space.sm,
-    width: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    wrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.authField,
+      borderWidth: 1,
+      borderColor: colors.authFieldBorder,
+      borderRadius: radius.field,
+      paddingHorizontal: space.md,
+      minHeight: 52,
+    },
+    left: {
+      marginRight: space.sm,
+      width: 22,
+      alignItems: 'center',
+    },
+    input: {
+      ...type.body,
+      flex: 1,
+      color: colors.ink,
+      paddingVertical: 14,
+    },
+    right: {
+      marginLeft: space.sm,
+      width: 28,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });

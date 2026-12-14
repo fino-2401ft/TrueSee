@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import type { ReachabilityState } from '../domain/connectionState';
-import { colors, type } from '../theme/tokens';
+import { type, type Palette } from '../theme/tokens';
+import { useThemedStyles } from '../theme/useTheme';
 
 interface BackendStatusLineProps {
   checkBackendStatus: () => Promise<ReachabilityState>;
@@ -23,6 +24,7 @@ function labelFor(state: ReachabilityState | 'checking'): string {
 export function BackendStatusLine({
   checkBackendStatus,
 }: BackendStatusLineProps): React.JSX.Element {
+  const styles = useThemedStyles(createStyles);
   const [state, setState] = useState<ReachabilityState | 'checking'>(
     'checking',
   );
@@ -52,15 +54,16 @@ export function BackendStatusLine({
   );
 }
 
-const styles = StyleSheet.create({
-  text: {
-    ...type.caption,
-    textAlign: 'center',
-  },
-  ok: {
-    color: colors.signal,
-  },
-  warn: {
-    color: colors.muted,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    text: {
+      ...type.caption,
+      textAlign: 'center',
+    },
+    ok: {
+      color: colors.signal,
+    },
+    warn: {
+      color: colors.muted,
+    },
+  });

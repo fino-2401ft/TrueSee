@@ -1,5 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme/tokens';
+import { type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 
 export function AvatarCircle({
   url,
@@ -10,6 +11,8 @@ export function AvatarCircle({
   label: string;
   size: number;
 }): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const letter = label.slice(0, 1).toUpperCase() || '?';
   if (url) {
     return (
@@ -43,10 +46,11 @@ export function AvatarCircle({
   );
 }
 
-const styles = StyleSheet.create({
-  fallback: {
-    backgroundColor: colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    fallback: {
+      backgroundColor: colors.inkFill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });

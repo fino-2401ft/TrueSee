@@ -11,7 +11,8 @@ import { useRouter } from 'expo-router';
 import type { AuthUser } from '../domain/auth';
 import type { LoadCurrentUserOutcome } from '../application/loadCurrentUser';
 import type { SignOutOutcome } from '../application/signOut';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AuthAtmosphere } from './AuthAtmosphere';
 import { AuthBrandMark } from './AuthBrandMark';
 
@@ -26,6 +27,8 @@ export function HomeScreen({
   loadCurrentUser,
   signOut,
 }: HomeScreenProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const [offline, setOffline] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -204,133 +207,134 @@ export function HomeScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: space.lg,
-    paddingTop: space.xxl,
-    paddingBottom: space.xl,
-  },
-  brandWrap: {
-    alignItems: 'flex-start',
-    marginBottom: space.md,
-  },
-  headline: {
-    ...type.headline,
-    color: colors.ink,
-  },
-  support: {
-    ...type.body,
-    color: colors.slate,
-    marginTop: space.sm,
-    marginBottom: space.xl,
-    maxWidth: 320,
-  },
-  identity: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-    paddingVertical: space.lg,
-  },
-  navRow: {
-    flexDirection: 'row',
-    gap: space.md,
-    marginTop: space.lg,
-  },
-  navButton: {
-    flex: 1,
-    borderBottomWidth: 1.5,
-    borderBottomColor: colors.signal,
-    paddingVertical: space.sm,
-  },
-  navText: {
-    ...type.button,
-    color: colors.signal,
-  },
-  metaLabel: {
-    ...type.label,
-    color: colors.muted,
-  },
-  metaGap: {
-    marginTop: space.md,
-  },
-  metaValue: {
-    ...type.body,
-    color: colors.ink,
-    marginTop: space.xs,
-  },
-  metaValueMono: {
-    ...type.caption,
-    color: colors.slate,
-    marginTop: space.xs,
-  },
-  offline: {
-    marginTop: space.lg,
-    backgroundColor: colors.frost,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.signal,
-    padding: space.md,
-  },
-  demoCard: {
-    marginTop: space.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-    padding: space.md,
-  },
-  demoInput: {
-    marginTop: space.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-    paddingVertical: space.sm,
-    ...type.body,
-    color: colors.ink,
-  },
-  demoButton: {
-    marginTop: space.md,
-    alignSelf: 'flex-start',
-    backgroundColor: colors.ink,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-  },
-  demoButtonText: {
-    ...type.button,
-    color: colors.white,
-  },
-  offlineText: {
-    ...type.body,
-    color: colors.ink,
-  },
-  retry: {
-    marginTop: space.sm,
-    alignSelf: 'flex-start',
-    paddingVertical: space.sm,
-  },
-  retryText: {
-    ...type.button,
-    color: colors.signal,
-  },
-  error: {
-    ...type.caption,
-    color: colors.fault,
-    backgroundColor: colors.faultSoft,
-    marginTop: space.md,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-  },
-  logout: {
-    marginTop: space.xxl,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
-    paddingVertical: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 52,
-  },
-  logoutDisabled: {
-    opacity: 0.45,
-  },
-  logoutText: {
-    ...type.button,
-    color: colors.ink,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      paddingHorizontal: space.lg,
+      paddingTop: space.xxl,
+      paddingBottom: space.xl,
+    },
+    brandWrap: {
+      alignItems: 'flex-start',
+      marginBottom: space.md,
+    },
+    headline: {
+      ...type.headline,
+      color: colors.ink,
+    },
+    support: {
+      ...type.body,
+      color: colors.slate,
+      marginTop: space.sm,
+      marginBottom: space.xl,
+      maxWidth: 320,
+    },
+    identity: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.line,
+      paddingVertical: space.lg,
+    },
+    navRow: {
+      flexDirection: 'row',
+      gap: space.md,
+      marginTop: space.lg,
+    },
+    navButton: {
+      flex: 1,
+      borderBottomWidth: 1.5,
+      borderBottomColor: colors.signal,
+      paddingVertical: space.sm,
+    },
+    navText: {
+      ...type.button,
+      color: colors.signal,
+    },
+    metaLabel: {
+      ...type.label,
+      color: colors.muted,
+    },
+    metaGap: {
+      marginTop: space.md,
+    },
+    metaValue: {
+      ...type.body,
+      color: colors.ink,
+      marginTop: space.xs,
+    },
+    metaValueMono: {
+      ...type.caption,
+      color: colors.slate,
+      marginTop: space.xs,
+    },
+    offline: {
+      marginTop: space.lg,
+      backgroundColor: colors.frost,
+      borderLeftWidth: 3,
+      borderLeftColor: colors.signal,
+      padding: space.md,
+    },
+    demoCard: {
+      marginTop: space.lg,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.line,
+      padding: space.md,
+    },
+    demoInput: {
+      marginTop: space.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.line,
+      paddingVertical: space.sm,
+      ...type.body,
+      color: colors.ink,
+    },
+    demoButton: {
+      marginTop: space.md,
+      alignSelf: 'flex-start',
+      backgroundColor: colors.inkFill,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+    },
+    demoButtonText: {
+      ...type.button,
+      color: colors.white,
+    },
+    offlineText: {
+      ...type.body,
+      color: colors.ink,
+    },
+    retry: {
+      marginTop: space.sm,
+      alignSelf: 'flex-start',
+      paddingVertical: space.sm,
+    },
+    retryText: {
+      ...type.button,
+      color: colors.signal,
+    },
+    error: {
+      ...type.caption,
+      color: colors.fault,
+      backgroundColor: colors.faultSoft,
+      marginTop: space.md,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+    },
+    logout: {
+      marginTop: space.xxl,
+      borderWidth: 1.5,
+      borderColor: colors.ink,
+      paddingVertical: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 52,
+    },
+    logoutDisabled: {
+      opacity: 0.45,
+    },
+    logoutText: {
+      ...type.button,
+      color: colors.ink,
+    },
+  });

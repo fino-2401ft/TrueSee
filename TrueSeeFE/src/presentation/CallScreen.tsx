@@ -19,7 +19,7 @@ import {
 } from '@livekit/react-native';
 import { Track } from 'livekit-client';
 import { useDeps } from './deps';
-import { colors, space, type } from '../theme/tokens';
+import { lightColors as colors, space, type } from '../theme/tokens';
 
 function participantLabel(params: {
   peerName?: string;

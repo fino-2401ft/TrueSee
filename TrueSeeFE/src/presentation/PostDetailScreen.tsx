@@ -13,7 +13,8 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { PostItem, PostVisibility } from '../domain/post';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AvatarCircle } from './AvatarCircle';
 import { formatCount, formatRelativeTime } from './feedFormat';
 import { useDeps } from './deps';
@@ -34,6 +35,8 @@ export function PostDetailScreen({
   postId,
   getPost,
 }: PostDetailScreenProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const deps = useDeps();
   const userId = useAuthStore(deps.authStore, (s) =>
@@ -120,7 +123,11 @@ export function PostDetailScreen({
               accessibilityRole="button"
               accessibilityLabel="Delete post"
             >
-              <Ionicons name="trash-outline" size={22} color="#c0392b" />
+              <Ionicons
+                name="trash-outline"
+                size={22}
+                color={colors.errorText}
+              />
             </Pressable>
           </View>
         ) : null}
@@ -208,47 +215,48 @@ export function PostDetailScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.frost },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.md,
-    paddingTop: space.lg,
-  },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  backText: { ...type.body, color: colors.ink },
-  ownerActions: { flexDirection: 'row', gap: space.md },
-  content: { padding: space.md, gap: space.md },
-  header: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
-  name: { ...type.body, fontWeight: '700', color: colors.ink },
-  time: { ...type.caption, color: colors.muted },
-  body: { ...type.body, color: colors.ink },
-  media: {
-    width: '100%',
-    height: 280,
-    borderRadius: 12,
-    backgroundColor: colors.line,
-  },
-  meta: { ...type.caption, color: colors.slate },
-  error: { ...type.body, color: '#c0392b', margin: space.md },
-  editBox: { gap: space.sm },
-  editInput: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 12,
-    padding: space.md,
-    minHeight: 100,
-    color: colors.ink,
-    textAlignVertical: 'top',
-  },
-  saveBtn: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.authCyanDeep,
-    paddingHorizontal: space.md,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  saveText: { ...type.body, fontWeight: '700', color: colors.white },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.frost },
+    topBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: space.md,
+      paddingTop: space.lg,
+    },
+    back: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    backText: { ...type.body, color: colors.ink },
+    ownerActions: { flexDirection: 'row', gap: space.md },
+    content: { padding: space.md, gap: space.md },
+    header: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+    name: { ...type.body, fontWeight: '700', color: colors.ink },
+    time: { ...type.caption, color: colors.muted },
+    body: { ...type.body, color: colors.ink },
+    media: {
+      width: '100%',
+      height: 280,
+      borderRadius: 12,
+      backgroundColor: colors.line,
+    },
+    meta: { ...type.caption, color: colors.slate },
+    error: { ...type.body, color: colors.errorText, margin: space.md },
+    editBox: { gap: space.sm },
+    editInput: {
+      borderWidth: 1,
+      borderColor: colors.line,
+      borderRadius: 12,
+      padding: space.md,
+      minHeight: 100,
+      color: colors.ink,
+      textAlignVertical: 'top',
+    },
+    saveBtn: {
+      alignSelf: 'flex-start',
+      backgroundColor: colors.authCyanDeep,
+      paddingHorizontal: space.md,
+      paddingVertical: 8,
+      borderRadius: 10,
+    },
+    saveText: { ...type.body, fontWeight: '700', color: colors.white },
+  });

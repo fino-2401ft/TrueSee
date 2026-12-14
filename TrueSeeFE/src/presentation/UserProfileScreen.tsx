@@ -10,7 +10,8 @@ import { useRouter } from 'expo-router';
 import type { PublicProfile } from '../domain/profile';
 import type { AuthUser } from '../domain/auth';
 import type { LoadUserProfileByIdOutcome } from '../application/loadUserProfileById';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 
 interface UserProfileScreenProps {
   id: string;
@@ -41,6 +42,8 @@ export function UserProfileScreen({
   followUser,
   unfollowUser,
 }: UserProfileScreenProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
@@ -186,56 +189,63 @@ export function UserProfileScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#fff',
-    padding: space.lg,
-    paddingTop: space.xl,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#fff',
-  },
-  back: { marginBottom: space.lg, alignSelf: 'flex-start' },
-  link: { ...type.button, color: colors.signal },
-  title: { ...type.headline, color: colors.ink, marginBottom: space.sm },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  avatar: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    backgroundColor: '#111',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { color: '#fff', fontSize: 28, fontWeight: '700' },
-  meta: { flex: 1 },
-  name: { ...type.headline, color: '#111' },
-  handle: { ...type.caption, color: '#666', marginTop: 4 },
-  bio: { ...type.body, color: '#222', marginTop: 8 },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 32,
-    marginTop: space.xl,
-    marginBottom: space.lg,
-  },
-  statValue: { fontSize: 20, fontWeight: '700', color: '#111' },
-  statLabel: { ...type.caption, color: '#666' },
-  followBtn: {
-    borderRadius: 10,
-    minHeight: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-  },
-  followCta: { backgroundColor: '#111', borderColor: '#111' },
-  followingBtn: { backgroundColor: '#fff', borderColor: '#ddd' },
-  followText: { ...type.button },
-  followCtaText: { color: '#fff' },
-  followingText: { color: '#111' },
-  ownHint: { ...type.caption, color: '#666' },
-  error: { ...type.caption, color: colors.fault, marginTop: space.md },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      padding: space.lg,
+      paddingTop: space.xl,
+    },
+    center: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.surface,
+    },
+    back: { marginBottom: space.lg, alignSelf: 'flex-start' },
+    link: { ...type.button, color: colors.signal },
+    title: { ...type.headline, color: colors.ink, marginBottom: space.sm },
+    header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    avatar: {
+      width: 84,
+      height: 84,
+      borderRadius: 42,
+      backgroundColor: colors.inkFillStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    avatarText: { color: colors.white, fontSize: 28, fontWeight: '700' },
+    meta: { flex: 1 },
+    name: { ...type.headline, color: colors.textStrong },
+    handle: { ...type.caption, color: colors.textMuted, marginTop: 4 },
+    bio: { ...type.body, color: colors.textBody, marginTop: 8 },
+    statsRow: {
+      flexDirection: 'row',
+      gap: 32,
+      marginTop: space.xl,
+      marginBottom: space.lg,
+    },
+    statValue: { fontSize: 20, fontWeight: '700', color: colors.textStrong },
+    statLabel: { ...type.caption, color: colors.textMuted },
+    followBtn: {
+      borderRadius: 10,
+      minHeight: 46,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+    },
+    followCta: {
+      backgroundColor: colors.inkFillStrong,
+      borderColor: colors.inkFillStrong,
+    },
+    followingBtn: {
+      backgroundColor: colors.surface,
+      borderColor: colors.borderNeutral,
+    },
+    followText: { ...type.button },
+    followCtaText: { color: colors.white },
+    followingText: { color: colors.textStrong },
+    ownHint: { ...type.caption, color: colors.textMuted },
+    error: { ...type.caption, color: colors.fault, marginTop: space.md },
+  });

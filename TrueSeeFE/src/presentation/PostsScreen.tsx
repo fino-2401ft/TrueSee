@@ -20,7 +20,8 @@ import type {
 } from '../domain/post';
 import type { AuthUser } from '../domain/auth';
 import type { QueuedPostEvent } from '../application/postsSync';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AuthBrandMark } from './AuthBrandMark';
 import { AvatarCircle } from './AvatarCircle';
 import { BottomNav } from './BottomNav';
@@ -90,6 +91,8 @@ function FeedPostCard({
   onComment: () => void;
   onShare: () => void;
 }): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const authorLabel =
     item.author.displayName ?? item.author.username ?? 'Unknown';
   const media = item.media[0];
@@ -106,7 +109,11 @@ function FeedPostCard({
           <View style={styles.nameRow}>
             <Text style={styles.authorName}>{authorLabel}</Text>
             {item.author.isVerified === true ? (
-              <Ionicons name="checkmark-circle" size={15} color="#2F80ED" />
+              <Ionicons
+                name="checkmark-circle"
+                size={15}
+                color={colors.messengerBlue}
+              />
             ) : null}
           </View>
           <View style={styles.timeRow}>
@@ -146,7 +153,12 @@ function FeedPostCard({
 
       <View style={styles.statsRow}>
         <View style={styles.statCluster}>
-          <View style={[styles.statBubble, { backgroundColor: '#2F80ED' }]}>
+          <View
+            style={[
+              styles.statBubble,
+              { backgroundColor: colors.messengerBlue },
+            ]}
+          >
             <Ionicons name="thumbs-up" size={10} color={colors.white} />
           </View>
           <View
@@ -160,7 +172,7 @@ function FeedPostCard({
           <View
             style={[
               styles.statBubble,
-              { backgroundColor: '#E74C3C', marginLeft: -4 },
+              { backgroundColor: colors.red, marginLeft: -4 },
             ]}
           >
             <Ionicons name="heart" size={10} color={colors.white} />
@@ -182,7 +194,7 @@ function FeedPostCard({
           <Ionicons
             name={item.isLikedByMe ? 'thumbs-up' : 'thumbs-up-outline'}
             size={18}
-            color={item.isLikedByMe ? '#2F80ED' : colors.slate}
+            color={item.isLikedByMe ? colors.messengerBlue : colors.slate}
           />
           <Text
             style={[
@@ -228,6 +240,8 @@ export function PostsScreen({
   pickPostImage,
   onQueuedPostSettled,
 }: PostsScreenProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const [items, setItems] = useState<PostItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -347,7 +361,7 @@ export function PostsScreen({
             style={styles.composerAction}
             onPress={() => setComposerOpen(true)}
           >
-            <Ionicons name="videocam" size={18} color="#E74C3C" />
+            <Ionicons name="videocam" size={18} color={colors.red} />
             <Text style={styles.composerActionText}>Live</Text>
           </Pressable>
           <Pressable
@@ -364,7 +378,7 @@ export function PostsScreen({
               })();
             }}
           >
-            <Ionicons name="image" size={18} color="#27AE60" />
+            <Ionicons name="image" size={18} color={colors.green} />
             <Text style={styles.composerActionText}>Photo</Text>
           </Pressable>
         </View>
@@ -572,212 +586,216 @@ export function PostsScreen({
   );
 }
 
-const FEED_BG = '#F4F6FA';
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: FEED_BG, paddingTop: 48 },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingLeft: space.md,
-    paddingRight: space.md,
-    paddingBottom: 10,
-  },
-  topActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flexShrink: 0,
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  list: { paddingBottom: 120, paddingHorizontal: space.md, gap: space.md },
-  composerCard: {
-    backgroundColor: colors.white,
-    borderRadius: 18,
-    padding: space.md,
-    marginBottom: space.md,
-    shadowColor: '#0B1F2A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  mindRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  mindField: {
-    flex: 1,
-    backgroundColor: FEED_BG,
-    borderRadius: 22,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  mindText: { ...type.body, color: colors.muted },
-  composerActions: {
-    flexDirection: 'row',
-    marginTop: space.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E8EDF2',
-    paddingTop: space.sm,
-  },
-  composerAction: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 6,
-  },
-  composerActionText: {
-    ...type.caption,
-    color: colors.slate,
-    fontWeight: '600',
-  },
-  stories: { paddingBottom: space.md, gap: 10 },
-  storyCard: {
-    width: 110,
-    height: 168,
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: '#CBD5E1',
-    marginRight: 2,
-  },
-  storyCover: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: '100%',
-    height: '100%',
-  },
-  storyCoverEmpty: { backgroundColor: '#94A3B8' },
-  storyScrim: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.18)',
-  },
-  addBadge: {
-    position: 'absolute',
-    bottom: 36,
-    alignSelf: 'center',
-    left: '50%',
-    marginLeft: -14,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#0B5F9E',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.white,
-  },
-  storyAvatarRing: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: colors.white,
-  },
-  storyName: {
-    position: 'absolute',
-    left: 8,
-    right: 8,
-    bottom: 10,
-    color: colors.white,
-    fontWeight: '700',
-    fontSize: 12,
-    textShadowColor: 'rgba(0,0,0,0.45)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
-  postCard: {
-    backgroundColor: colors.white,
-    borderRadius: 18,
-    padding: space.md,
-    marginBottom: space.md,
-    shadowColor: '#0B1F2A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  postHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  postHeaderMeta: { flex: 1 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  authorName: { ...type.button, color: colors.ink, fontSize: 15 },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  timeText: { ...type.caption, color: colors.muted },
-  postBody: {
-    ...type.body,
-    color: colors.ink,
-    marginTop: space.sm,
-    lineHeight: 22,
-  },
-  mediaWrap: {
-    marginTop: space.sm,
-    borderRadius: 14,
-    overflow: 'hidden',
-    backgroundColor: '#E2E8F0',
-  },
-  media: { width: '100%', height: 240 },
-  playHint: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: space.sm,
-    paddingBottom: space.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E8EDF2',
-  },
-  statCluster: { flexDirection: 'row', alignItems: 'center' },
-  statBubble: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.white,
-  },
-  statCount: { ...type.caption, color: colors.slate, marginLeft: 6 },
-  statSide: { ...type.caption, color: colors.muted },
-  actionBar: {
-    flexDirection: 'row',
-    marginTop: 4,
-  },
-  actionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-  },
-  actionLabel: { ...type.caption, color: colors.slate, fontWeight: '600' },
-  actionLabelOn: { color: '#2F80ED' },
-  error: {
-    ...type.caption,
-    color: colors.fault,
-    marginBottom: space.sm,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.canvas, paddingTop: 48 },
+    topBar: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingLeft: space.md,
+      paddingRight: space.md,
+      paddingBottom: 10,
+    },
+    topActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flexShrink: 0,
+    },
+    iconBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    list: { paddingBottom: 120, paddingHorizontal: space.md, gap: space.md },
+    composerCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: space.md,
+      marginBottom: space.md,
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.06,
+      shadowRadius: 12,
+      elevation: 2,
+    },
+    mindRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    mindField: {
+      flex: 1,
+      backgroundColor: colors.canvas,
+      borderRadius: 22,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+    },
+    mindText: { ...type.body, color: colors.muted },
+    composerActions: {
+      flexDirection: 'row',
+      marginTop: space.md,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.divider,
+      paddingTop: space.sm,
+    },
+    composerAction: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 6,
+    },
+    composerActionText: {
+      ...type.caption,
+      color: colors.slate,
+      fontWeight: '600',
+    },
+    stories: { paddingBottom: space.md, gap: 10 },
+    storyCard: {
+      width: 110,
+      height: 168,
+      borderRadius: 16,
+      overflow: 'hidden',
+      backgroundColor: colors.placeholderFill,
+      marginRight: 2,
+    },
+    storyCover: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      width: '100%',
+      height: '100%',
+    },
+    storyCoverEmpty: { backgroundColor: colors.placeholderFillStrong },
+    storyScrim: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: 'rgba(0,0,0,0.18)',
+    },
+    addBadge: {
+      position: 'absolute',
+      bottom: 36,
+      alignSelf: 'center',
+      left: '50%',
+      marginLeft: -14,
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: colors.brandDeep,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 2,
+      borderColor: colors.surface,
+    },
+    storyAvatarRing: {
+      position: 'absolute',
+      top: 10,
+      left: 10,
+      borderRadius: 16,
+      borderWidth: 2,
+      borderColor: colors.surface,
+    },
+    storyName: {
+      position: 'absolute',
+      left: 8,
+      right: 8,
+      bottom: 10,
+      color: colors.white,
+      fontWeight: '700',
+      fontSize: 12,
+      textShadowColor: 'rgba(0,0,0,0.45)',
+      textShadowOffset: { width: 0, height: 1 },
+      textShadowRadius: 3,
+    },
+    postCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: space.md,
+      marginBottom: space.md,
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.06,
+      shadowRadius: 12,
+      elevation: 2,
+    },
+    postHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    postHeaderMeta: { flex: 1 },
+    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    authorName: { ...type.button, color: colors.ink, fontSize: 15 },
+    timeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginTop: 2,
+    },
+    timeText: { ...type.caption, color: colors.muted },
+    postBody: {
+      ...type.body,
+      color: colors.ink,
+      marginTop: space.sm,
+      lineHeight: 22,
+    },
+    mediaWrap: {
+      marginTop: space.sm,
+      borderRadius: 14,
+      overflow: 'hidden',
+      backgroundColor: colors.hairline,
+    },
+    media: { width: '100%', height: 240 },
+    playHint: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    statsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: space.sm,
+      paddingBottom: space.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.divider,
+    },
+    statCluster: { flexDirection: 'row', alignItems: 'center' },
+    statBubble: {
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1.5,
+      borderColor: colors.surface,
+    },
+    statCount: { ...type.caption, color: colors.slate, marginLeft: 6 },
+    statSide: { ...type.caption, color: colors.muted },
+    actionBar: {
+      flexDirection: 'row',
+      marginTop: 4,
+    },
+    actionBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 10,
+    },
+    actionLabel: { ...type.caption, color: colors.slate, fontWeight: '600' },
+    actionLabelOn: { color: colors.messengerBlue },
+    error: {
+      ...type.caption,
+      color: colors.fault,
+      marginBottom: space.sm,
+    },
+  });

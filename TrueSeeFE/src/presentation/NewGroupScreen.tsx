@@ -13,9 +13,12 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ChatUserPublic } from '../domain/conversation';
 import { AvatarCircle } from './AvatarCircle';
 import { useDeps } from './deps';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 
 export function NewGroupScreen(): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const deps = useDeps();
   const router = useRouter();
   const [peers, setPeers] = useState<ChatUserPublic[]>([]);
@@ -117,51 +120,52 @@ export function NewGroupScreen(): React.JSX.Element {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.frost, paddingTop: 48 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: space.md,
-    paddingBottom: 12,
-  },
-  title: { ...type.headline, color: colors.ink, flex: 1 },
-  create: { ...type.body, color: colors.signal, fontWeight: '700' },
-  createDisabled: { opacity: 0.4 },
-  nameInput: {
-    marginHorizontal: space.lg,
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    ...type.body,
-    color: colors.ink,
-  },
-  hint: {
-    ...type.body,
-    color: colors.muted,
-    paddingHorizontal: space.lg,
-    paddingVertical: 8,
-    fontSize: 13,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: space.lg,
-    paddingVertical: 12,
-    backgroundColor: colors.white,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
-  },
-  name: { ...type.body, fontWeight: '600', color: colors.ink, flex: 1 },
-  error: {
-    ...type.body,
-    color: colors.fault,
-    textAlign: 'center',
-    padding: 12,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.frost, paddingTop: 48 },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: space.md,
+      paddingBottom: 12,
+    },
+    title: { ...type.headline, color: colors.ink, flex: 1 },
+    create: { ...type.body, color: colors.signal, fontWeight: '700' },
+    createDisabled: { opacity: 0.4 },
+    nameInput: {
+      marginHorizontal: space.lg,
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.line,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      ...type.body,
+      color: colors.ink,
+    },
+    hint: {
+      ...type.body,
+      color: colors.muted,
+      paddingHorizontal: space.lg,
+      paddingVertical: 8,
+      fontSize: 13,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: space.lg,
+      paddingVertical: 12,
+      backgroundColor: colors.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.line,
+    },
+    name: { ...type.body, fontWeight: '600', color: colors.ink, flex: 1 },
+    error: {
+      ...type.body,
+      color: colors.fault,
+      textAlign: 'center',
+      padding: 12,
+    },
+  });

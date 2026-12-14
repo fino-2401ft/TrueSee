@@ -6,7 +6,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 
 interface AvatarPickerProps {
   uri: string | null;
@@ -21,6 +22,8 @@ export function AvatarPicker({
   onChangePhoto,
   onClear,
 }: AvatarPickerProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.wrap}>
       <Pressable
@@ -67,52 +70,53 @@ export function AvatarPicker({
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    marginBottom: space.lg,
-  },
-  avatarHit: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: colors.line,
-    backgroundColor: colors.frost,
-  },
-  avatar: {
-    width: '100%',
-    height: '100%',
-  },
-  placeholder: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.signalSoft,
-  },
-  placeholderMark: {
-    fontSize: 28,
-    color: colors.signal,
-  },
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(11, 31, 42, 0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actions: {
-    flex: 1,
-    gap: space.sm,
-  },
-  actionPrimary: {
-    ...type.button,
-    color: colors.signal,
-  },
-  actionMuted: {
-    ...type.caption,
-    color: colors.muted,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    wrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      marginBottom: space.lg,
+    },
+    avatarHit: {
+      width: 88,
+      height: 88,
+      borderRadius: 44,
+      overflow: 'hidden',
+      borderWidth: 1.5,
+      borderColor: colors.line,
+      backgroundColor: colors.frost,
+    },
+    avatar: {
+      width: '100%',
+      height: '100%',
+    },
+    placeholder: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.signalSoft,
+    },
+    placeholderMark: {
+      fontSize: 28,
+      color: colors.signal,
+    },
+    overlay: {
+      ...StyleSheet.absoluteFill,
+      backgroundColor: 'rgba(11, 31, 42, 0.45)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    actions: {
+      flex: 1,
+      gap: space.sm,
+    },
+    actionPrimary: {
+      ...type.button,
+      color: colors.signal,
+    },
+    actionMuted: {
+      ...type.caption,
+      color: colors.muted,
+    },
+  });

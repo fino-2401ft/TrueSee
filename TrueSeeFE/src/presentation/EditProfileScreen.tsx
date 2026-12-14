@@ -16,7 +16,8 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import type { PickAvatarOutcome } from '../application/pickAndUploadAvatar';
 import type { UpdateProfileOutcome } from '../application/updateProfile';
 import type { AuthUser } from '../domain/auth';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AvatarCircle } from './AvatarCircle';
 
 interface EditProfileScreenProps {
@@ -51,6 +52,8 @@ export function EditProfileScreen({
   pickAndUploadAvatar,
   pickAndUploadPostImage,
 }: EditProfileScreenProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [username, setUsername] = useState(user?.username ?? '');
@@ -140,7 +143,11 @@ export function EditProfileScreen({
           onPress={() => router.back()}
           accessibilityRole="button"
         >
-          <Ionicons name="chevron-back" size={22} color="#1E4F8A" />
+          <Ionicons
+            name="chevron-back"
+            size={22}
+            color={colors.brandNavyText}
+          />
           <Text style={styles.cancelText}>Cancel</Text>
         </Pressable>
         <Pressable
@@ -196,7 +203,11 @@ export function EditProfileScreen({
             }}
             accessibilityRole="button"
           >
-            <Ionicons name="camera-outline" size={14} color="#1E4F8A" />
+            <Ionicons
+              name="camera-outline"
+              size={14}
+              color={colors.brandNavyText}
+            />
             <Text style={styles.changePhotoText}>Change Photo</Text>
           </Pressable>
         </View>
@@ -309,6 +320,7 @@ function FieldLabel({
   text: string;
   required?: boolean;
 }): React.JSX.Element {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.labelRow}>
       <Text style={styles.label}>{text}</Text>
@@ -317,121 +329,130 @@ function FieldLabel({
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: '#F4F6FA' },
-  topBar: {
-    paddingTop: 48,
-    paddingHorizontal: space.md,
-    paddingBottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.white,
-  },
-  cancelRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  cancelText: { color: '#1E4F8A', fontWeight: '600', fontSize: 16 },
-  saveBtn: {
-    backgroundColor: '#1E4F8A',
-    borderRadius: 18,
-    paddingHorizontal: 18,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 72,
-  },
-  saveDisabled: { opacity: 0.5 },
-  saveText: { color: colors.white, fontWeight: '800', letterSpacing: 0.6 },
-  scroll: { paddingBottom: space.xxl },
-  coverWrap: {
-    height: 150,
-    backgroundColor: '#CBD5E1',
-  },
-  cover: { width: '100%', height: '100%' },
-  changeCover: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(15,23,42,0.55)',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  changeCoverText: { color: colors.white, fontSize: 12, fontWeight: '700' },
-  avatarBlock: {
-    marginTop: -42,
-    marginLeft: space.lg,
-    alignItems: 'flex-start',
-  },
-  changePhoto: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 8,
-  },
-  changePhotoText: { color: '#1E4F8A', fontWeight: '700', fontSize: 13 },
-  card: {
-    marginHorizontal: space.md,
-    marginTop: space.md,
-    backgroundColor: colors.white,
-    borderRadius: 18,
-    padding: space.md,
-  },
-  sectionTitle: {
-    ...type.label,
-    color: colors.muted,
-    letterSpacing: 1.2,
-    marginBottom: space.md,
-  },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
-    marginTop: 10,
-  },
-  label: { ...type.label, color: colors.slate, fontWeight: '600' },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#2F80ED',
-  },
-  field: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#EEF1F8',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    minHeight: 48,
-  },
-  input: {
-    flex: 1,
-    ...type.body,
-    color: colors.ink,
-    paddingVertical: 12,
-  },
-  at: { color: colors.muted, fontWeight: '700' },
-  bioHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 10,
-    marginBottom: 6,
-  },
-  counter: { ...type.caption, color: colors.muted },
-  bioField: { alignItems: 'flex-start', minHeight: 96, paddingVertical: 8 },
-  bioInput: { minHeight: 80 },
-  error: {
-    ...type.caption,
-    color: colors.fault,
-    backgroundColor: colors.faultSoft,
-    marginHorizontal: space.md,
-    marginTop: space.md,
-    padding: space.md,
-    borderRadius: 12,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    flex: { flex: 1, backgroundColor: colors.canvas },
+    topBar: {
+      paddingTop: 48,
+      paddingHorizontal: space.md,
+      paddingBottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surface,
+    },
+    cancelRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+    cancelText: {
+      color: colors.brandNavyText,
+      fontWeight: '600',
+      fontSize: 16,
+    },
+    saveBtn: {
+      backgroundColor: colors.brandNavy,
+      borderRadius: 18,
+      paddingHorizontal: 18,
+      height: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minWidth: 72,
+    },
+    saveDisabled: { opacity: 0.5 },
+    saveText: { color: colors.white, fontWeight: '800', letterSpacing: 0.6 },
+    scroll: { paddingBottom: space.xxl },
+    coverWrap: {
+      height: 150,
+      backgroundColor: colors.placeholderFill,
+    },
+    cover: { width: '100%', height: '100%' },
+    changeCover: {
+      position: 'absolute',
+      top: 12,
+      right: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: 'rgba(15,23,42,0.55)',
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+    },
+    changeCoverText: { color: colors.white, fontSize: 12, fontWeight: '700' },
+    avatarBlock: {
+      marginTop: -42,
+      marginLeft: space.lg,
+      alignItems: 'flex-start',
+    },
+    changePhoto: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginTop: 8,
+    },
+    changePhotoText: {
+      color: colors.brandNavyText,
+      fontWeight: '700',
+      fontSize: 13,
+    },
+    card: {
+      marginHorizontal: space.md,
+      marginTop: space.md,
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: space.md,
+    },
+    sectionTitle: {
+      ...type.label,
+      color: colors.muted,
+      letterSpacing: 1.2,
+      marginBottom: space.md,
+    },
+    labelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginBottom: 6,
+      marginTop: 10,
+    },
+    label: { ...type.label, color: colors.slate, fontWeight: '600' },
+    dot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: colors.messengerBlue,
+    },
+    field: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.surfaceInput,
+      borderRadius: 14,
+      paddingHorizontal: 12,
+      minHeight: 48,
+    },
+    input: {
+      flex: 1,
+      ...type.body,
+      color: colors.ink,
+      paddingVertical: 12,
+    },
+    at: { color: colors.muted, fontWeight: '700' },
+    bioHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginTop: 10,
+      marginBottom: 6,
+    },
+    counter: { ...type.caption, color: colors.muted },
+    bioField: { alignItems: 'flex-start', minHeight: 96, paddingVertical: 8 },
+    bioInput: { minHeight: 80 },
+    error: {
+      ...type.caption,
+      color: colors.fault,
+      backgroundColor: colors.faultSoft,
+      marginHorizontal: space.md,
+      marginTop: space.md,
+      padding: space.md,
+      borderRadius: 12,
+    },
+  });

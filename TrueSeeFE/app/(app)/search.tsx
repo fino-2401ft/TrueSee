@@ -12,10 +12,13 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useDeps } from '../../src/presentation/deps';
 import { AvatarCircle } from '../../src/presentation/AvatarCircle';
-import { colors, space, type } from '../../src/theme/tokens';
+import { space, type, type Palette } from '../../src/theme/tokens';
+import { useColors, useThemedStyles } from '../../src/theme/useTheme';
 import type { UserSearchHit } from '../../src/infrastructure/usersSearchApi';
 
 export default function SearchUsersScreen(): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const deps = useDeps();
   const router = useRouter();
   const [q, setQ] = useState('');
@@ -102,39 +105,40 @@ export default function SearchUsersScreen(): React.JSX.Element {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.frost },
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    paddingHorizontal: space.md,
-    paddingTop: space.lg,
-    paddingBottom: space.sm,
-  },
-  input: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 12,
-    paddingHorizontal: space.md,
-    paddingVertical: 10,
-    color: colors.ink,
-    ...type.body,
-  },
-  row: {
-    flexDirection: 'row',
-    gap: space.md,
-    alignItems: 'center',
-    paddingVertical: space.sm,
-  },
-  name: { ...type.body, fontWeight: '700', color: colors.ink },
-  username: { ...type.caption, color: colors.slate },
-  bio: { ...type.caption, color: colors.muted, marginTop: 2 },
-  empty: {
-    ...type.body,
-    color: colors.muted,
-    textAlign: 'center',
-    marginTop: space.xl,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.frost },
+    bar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      paddingHorizontal: space.md,
+      paddingTop: space.lg,
+      paddingBottom: space.sm,
+    },
+    input: {
+      flex: 1,
+      borderWidth: 1,
+      borderColor: colors.line,
+      borderRadius: 12,
+      paddingHorizontal: space.md,
+      paddingVertical: 10,
+      color: colors.ink,
+      ...type.body,
+    },
+    row: {
+      flexDirection: 'row',
+      gap: space.md,
+      alignItems: 'center',
+      paddingVertical: space.sm,
+    },
+    name: { ...type.body, fontWeight: '700', color: colors.ink },
+    username: { ...type.caption, color: colors.slate },
+    bio: { ...type.caption, color: colors.muted, marginTop: 2 },
+    empty: {
+      ...type.body,
+      color: colors.muted,
+      textAlign: 'center',
+      marginTop: space.xl,
+    },
+  });

@@ -21,7 +21,8 @@ import { AuthBrandMark } from './AuthBrandMark';
 import { BottomNav } from './BottomNav';
 import { useDeps } from './deps';
 import { useAuthStore } from './useAuthStore';
-import { colors, space } from '../theme/tokens';
+import { space, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 
 function conversationTitle(
   item: ConversationSummary,
@@ -63,6 +64,8 @@ function StatusTick({
   unread: boolean;
   lastFromMe: boolean;
 }): React.JSX.Element | null {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   if (unread) {
     return <View style={styles.unreadDot} />;
   }
@@ -78,6 +81,8 @@ function StatusTick({
 }
 
 export function MessengerListScreen(): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const deps = useDeps();
   const router = useRouter();
   const me = useAuthStore(deps.authStore, (s) =>
@@ -139,7 +144,7 @@ export function MessengerListScreen(): React.JSX.Element {
           value={query}
           onChangeText={setQuery}
           placeholder="Search conversation"
-          placeholderTextColor="#9AA8B5"
+          placeholderTextColor={colors.textHint}
           style={styles.search}
           returnKeyType="search"
         />
@@ -299,151 +304,157 @@ export function MessengerListScreen(): React.JSX.Element {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.white, paddingTop: 48 },
-  flexGrow: { flexGrow: 1 },
-  listContent: { paddingBottom: 12 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: { paddingHorizontal: space.lg, paddingBottom: 4 },
-  searchRow: {
-    marginTop: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.messengerSearch,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  search: {
-    flex: 1,
-    fontSize: 15,
-    color: colors.ink,
-    padding: 0,
-  },
-  stories: {
-    paddingTop: 18,
-    paddingBottom: 6,
-    gap: 14,
-    paddingRight: 8,
-  },
-  storyItem: { width: 68, alignItems: 'center', gap: 6 },
-  storyAvatarWrap: { position: 'relative' },
-  storyPlus: {
-    position: 'absolute',
-    right: -1,
-    bottom: -1,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: colors.messengerBlue,
-    borderWidth: 2,
-    borderColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  onlineDot: {
-    position: 'absolute',
-    right: 2,
-    bottom: 2,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: colors.messengerOnline,
-    borderWidth: 2,
-    borderColor: colors.white,
-  },
-  storyName: {
-    fontSize: 11,
-    color: colors.slate,
-    textAlign: 'center',
-    width: '100%',
-  },
-  quickActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-  },
-  quickLink: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.messengerBlue,
-  },
-  quickSep: { color: colors.muted },
-  card: {
-    flexDirection: 'row',
-    gap: 12,
-    marginHorizontal: space.lg,
-    marginBottom: 10,
-    padding: 14,
-    backgroundColor: colors.white,
-    borderRadius: 18,
-    shadowColor: '#0B1F2A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 2,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#EEF2F6',
-  },
-  cardAvatarWrap: { position: 'relative' },
-  cardOnline: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 13,
-    height: 13,
-    borderRadius: 7,
-    backgroundColor: colors.messengerOnline,
-    borderWidth: 2,
-    borderColor: colors.white,
-  },
-  cardBody: { flex: 1, justifyContent: 'center', gap: 4 },
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  cardTitle: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  cardTitleUnread: { fontWeight: '800' },
-  cardTime: { fontSize: 12, color: colors.muted, fontWeight: '500' },
-  cardBottom: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardPreview: { flex: 1, fontSize: 13, color: '#8A9AAB', lineHeight: 18 },
-  cardPreviewUnread: { color: colors.ink, fontWeight: '600' },
-  unreadDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.messengerBlue,
-  },
-  empty: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: space.xl,
-    gap: 8,
-  },
-  emptyTitle: { fontSize: 20, fontWeight: '700', color: colors.ink },
-  emptyBody: {
-    fontSize: 15,
-    color: colors.muted,
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-  cta: {
-    marginTop: 12,
-    backgroundColor: colors.messengerBlue,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 14,
-  },
-  ctaText: { color: colors.white, fontWeight: '700', fontSize: 15 },
-  error: {
-    fontSize: 13,
-    color: colors.fault,
-    textAlign: 'center',
-    padding: 8,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.surface, paddingTop: 48 },
+    flexGrow: { flexGrow: 1 },
+    listContent: { paddingBottom: 12 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    header: { paddingHorizontal: space.lg, paddingBottom: 4 },
+    searchRow: {
+      marginTop: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: colors.messengerSearch,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+    },
+    search: {
+      flex: 1,
+      fontSize: 15,
+      color: colors.ink,
+      padding: 0,
+    },
+    stories: {
+      paddingTop: 18,
+      paddingBottom: 6,
+      gap: 14,
+      paddingRight: 8,
+    },
+    storyItem: { width: 68, alignItems: 'center', gap: 6 },
+    storyAvatarWrap: { position: 'relative' },
+    storyPlus: {
+      position: 'absolute',
+      right: -1,
+      bottom: -1,
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      backgroundColor: colors.messengerBlue,
+      borderWidth: 2,
+      borderColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    onlineDot: {
+      position: 'absolute',
+      right: 2,
+      bottom: 2,
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      backgroundColor: colors.messengerOnline,
+      borderWidth: 2,
+      borderColor: colors.surface,
+    },
+    storyName: {
+      fontSize: 11,
+      color: colors.slate,
+      textAlign: 'center',
+      width: '100%',
+    },
+    quickActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 8,
+    },
+    quickLink: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.messengerBlue,
+    },
+    quickSep: { color: colors.muted },
+    card: {
+      flexDirection: 'row',
+      gap: 12,
+      marginHorizontal: space.lg,
+      marginBottom: 10,
+      padding: 14,
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.06,
+      shadowRadius: 12,
+      elevation: 2,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.cardBorder,
+    },
+    cardAvatarWrap: { position: 'relative' },
+    cardOnline: {
+      position: 'absolute',
+      right: 0,
+      bottom: 0,
+      width: 13,
+      height: 13,
+      borderRadius: 7,
+      backgroundColor: colors.messengerOnline,
+      borderWidth: 2,
+      borderColor: colors.surface,
+    },
+    cardBody: { flex: 1, justifyContent: 'center', gap: 4 },
+    cardTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+    cardTitle: {
+      flex: 1,
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.ink,
+    },
+    cardTitleUnread: { fontWeight: '800' },
+    cardTime: { fontSize: 12, color: colors.muted, fontWeight: '500' },
+    cardBottom: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    cardPreview: {
+      flex: 1,
+      fontSize: 13,
+      color: colors.textPreview,
+      lineHeight: 18,
+    },
+    cardPreviewUnread: { color: colors.ink, fontWeight: '600' },
+    unreadDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: colors.messengerBlue,
+    },
+    empty: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: space.xl,
+      gap: 8,
+    },
+    emptyTitle: { fontSize: 20, fontWeight: '700', color: colors.ink },
+    emptyBody: {
+      fontSize: 15,
+      color: colors.muted,
+      textAlign: 'center',
+      lineHeight: 22,
+    },
+    cta: {
+      marginTop: 12,
+      backgroundColor: colors.messengerBlue,
+      paddingHorizontal: 20,
+      paddingVertical: 12,
+      borderRadius: 14,
+    },
+    ctaText: { color: colors.white, fontWeight: '700', fontSize: 15 },
+    error: {
+      fontSize: 13,
+      color: colors.fault,
+      textAlign: 'center',
+      padding: 8,
+    },
+  });

@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons, FontAwesome } from '@expo/vector-icons';
-import { colors, radius, space, type } from '../theme/tokens';
+import { radius, space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 
 type SocialVariant = 'or' | 'fastSync';
 
@@ -14,6 +15,8 @@ export function AuthSocialRow({
   variant = 'or',
   third = 'meta',
 }: AuthSocialRowProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const label = variant === 'fastSync' ? 'FAST SYNC' : 'OR';
 
   return (
@@ -62,45 +65,46 @@ export function AuthSocialRow({
   );
 }
 
-const styles = StyleSheet.create({
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    marginTop: space.lg,
-    marginBottom: space.md,
-  },
-  rule: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.line,
-  },
-  dividerText: {
-    ...type.caption,
-    color: colors.muted,
-    letterSpacing: 1.2,
-    fontWeight: '600',
-  },
-  row: {
-    flexDirection: 'row',
-    gap: space.sm,
-  },
-  btn: {
-    flex: 1,
-    height: 48,
-    borderRadius: radius.social,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.authFieldBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btnPressed: {
-    opacity: 0.75,
-  },
-  googleG: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#4285F4',
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    dividerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      marginTop: space.lg,
+      marginBottom: space.md,
+    },
+    rule: {
+      flex: 1,
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.line,
+    },
+    dividerText: {
+      ...type.caption,
+      color: colors.muted,
+      letterSpacing: 1.2,
+      fontWeight: '600',
+    },
+    row: {
+      flexDirection: 'row',
+      gap: space.sm,
+    },
+    btn: {
+      flex: 1,
+      height: 48,
+      borderRadius: radius.social,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.authFieldBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    btnPressed: {
+      opacity: 0.75,
+    },
+    googleG: {
+      fontSize: 20,
+      fontWeight: '700',
+      color: colors.google,
+    },
+  });

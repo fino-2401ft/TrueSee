@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { FollowListItem } from '../domain/follow';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 
 type LoadOutcome =
   | { kind: 'ok'; page: { items: FollowListItem[]; nextCursor: string | null } }
@@ -28,6 +29,8 @@ export function FollowListScreen({
   userId,
   loadPage,
 }: FollowListScreenProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const [items, setItems] = useState<FollowListItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -123,38 +126,43 @@ export function FollowListScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#fff',
-    padding: space.lg,
-    paddingTop: space.xl,
-  },
-  back: { marginBottom: space.md, alignSelf: 'flex-start' },
-  link: { ...type.button, color: colors.signal },
-  title: { ...type.headline, color: '#111', marginBottom: space.md },
-  error: { ...type.caption, color: colors.fault, marginBottom: space.sm },
-  empty: { ...type.body, color: '#666', marginTop: space.md },
-  list: { paddingBottom: space.xl },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f1f1',
-  },
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#222',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { color: '#fff', fontWeight: '700' },
-  meta: { marginLeft: space.md },
-  name: { ...type.body, color: '#111' },
-  handle: { ...type.caption, color: '#777' },
-  more: { marginTop: space.md, alignItems: 'center' },
-  moreText: { ...type.button, color: colors.signal },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      padding: space.lg,
+      paddingTop: space.xl,
+    },
+    back: { marginBottom: space.md, alignSelf: 'flex-start' },
+    link: { ...type.button, color: colors.signal },
+    title: {
+      ...type.headline,
+      color: colors.textStrong,
+      marginBottom: space.md,
+    },
+    error: { ...type.caption, color: colors.fault, marginBottom: space.sm },
+    empty: { ...type.body, color: colors.textMuted, marginTop: space.md },
+    list: { paddingBottom: space.xl },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.dividerFaint,
+    },
+    avatar: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      backgroundColor: colors.avatarFallback,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    avatarText: { color: colors.white, fontWeight: '700' },
+    meta: { marginLeft: space.md },
+    name: { ...type.body, color: colors.textStrong },
+    handle: { ...type.caption, color: colors.textSubtle },
+    more: { marginTop: space.md, alignItems: 'center' },
+    moreText: { ...type.button, color: colors.signal },
+  });

@@ -17,7 +17,8 @@ import type {
 } from '../domain/notification';
 import type { FeedPage, PostItem } from '../domain/post';
 import type { PublicProfile } from '../domain/profile';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AvatarCircle } from './AvatarCircle';
 import { BottomNav } from './BottomNav';
 import { formatCount, formatRelativeTime } from './feedFormat';
@@ -57,6 +58,8 @@ export function ProfileScreen({
   unlike,
   onOpenComments,
 }: ProfileScreenProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [posts, setPosts] = useState<PostItem[]>([]);
@@ -178,7 +181,11 @@ export function ProfileScreen({
         <View style={styles.nameRow}>
           <Text style={styles.name}>{display.name}</Text>
           {display.isVerified ? (
-            <Ionicons name="checkmark-circle" size={18} color="#2F80ED" />
+            <Ionicons
+              name="checkmark-circle"
+              size={18}
+              color={colors.messengerBlue}
+            />
           ) : null}
         </View>
         {display.handle ? (
@@ -218,7 +225,7 @@ export function ProfileScreen({
           onPress={() => router.push('/edit-profile')}
           accessibilityRole="button"
         >
-          <Ionicons name="pencil" size={15} color="#1E4F8A" />
+          <Ionicons name="pencil" size={15} color={colors.brandNavyText} />
           <Text style={styles.editBtnText}>Edit Profile</Text>
         </Pressable>
         <Pressable
@@ -405,7 +412,7 @@ export function ProfileScreen({
                 <Ionicons
                   name={item.isLikedByMe ? 'thumbs-up' : 'thumbs-up-outline'}
                   size={17}
-                  color={item.isLikedByMe ? '#2F80ED' : colors.slate}
+                  color={item.isLikedByMe ? colors.messengerBlue : colors.slate}
                 />
                 <Text style={styles.actionLabel}>Like</Text>
               </Pressable>
@@ -442,230 +449,235 @@ export function ProfileScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F4F6FA' },
-  list: { paddingBottom: 120 },
-  sharesBlock: {
-    marginTop: space.md,
-    marginHorizontal: space.md,
-    gap: 8,
-  },
-  sharesTitle: {
-    ...type.label,
-    color: colors.ink,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  shareRow: {
-    backgroundColor: colors.white,
-    borderRadius: 14,
-    padding: 12,
-    gap: 4,
-  },
-  shareLabel: {
-    ...type.caption,
-    color: colors.authCyanDeep,
-    fontWeight: '700',
-  },
-  shareBody: { ...type.body, color: colors.ink, fontSize: 14 },
-  shareTime: { ...type.caption, color: colors.muted },
-  shareUnavailable: { ...type.caption, color: colors.muted },
-  coverWrap: { height: 180, backgroundColor: '#CBD5E1' },
-  cover: { width: '100%', height: '100%' },
-  coverEdit: {
-    position: 'absolute',
-    right: 12,
-    bottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(15,23,42,0.55)',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  coverEditText: { color: colors.white, fontSize: 12, fontWeight: '700' },
-  avatarBlock: { alignItems: 'center', marginTop: -54 },
-  avatarRing: {
-    borderWidth: 4,
-    borderColor: colors.white,
-    borderRadius: 60,
-    backgroundColor: colors.white,
-  },
-  avatarCam: {
-    position: 'absolute',
-    right: 4,
-    bottom: 4,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#1E4F8A',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.white,
-  },
-  identity: {
-    alignItems: 'center',
-    paddingHorizontal: space.lg,
-    marginTop: 10,
-  },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  name: { fontSize: 22, fontWeight: '800', color: colors.ink },
-  handle: { marginTop: 2, color: '#2F80ED', fontWeight: '600' },
-  bio: {
-    ...type.body,
-    color: colors.slate,
-    textAlign: 'center',
-    marginTop: 8,
-    lineHeight: 21,
-  },
-  locRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 6,
-  },
-  locText: { ...type.caption, color: colors.slate },
-  stats: {
-    flexDirection: 'row',
-    justifyContent: 'space-evenly',
-    marginTop: space.md,
-    paddingHorizontal: space.lg,
-  },
-  stat: { alignItems: 'center', minWidth: 80 },
-  statNum: { fontSize: 18, fontWeight: '800', color: colors.ink },
-  statLabel: { ...type.caption, color: colors.muted, marginTop: 2 },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: space.md,
-    marginTop: space.md,
-  },
-  storyBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: '#1E4F8A',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  storyBtnText: { color: colors.white, fontWeight: '700' },
-  editBtn: {
-    flex: 1.2,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: '#E5EEF8',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  editBtnText: { color: '#1E4F8A', fontWeight: '700' },
-  moreBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#E5EEF8',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  detailsCard: {
-    marginHorizontal: space.md,
-    marginTop: space.md,
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: space.md,
-    shadowColor: '#0B1F2A',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  detailsHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  detailsTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
-  detailsEdit: { color: '#2F80ED', fontWeight: '700', fontSize: 13 },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    marginBottom: 10,
-  },
-  detailText: { ...type.body, color: colors.slate, flex: 1, fontSize: 14 },
-  detailStrong: { color: colors.ink, fontWeight: '700' },
-  error: {
-    ...type.caption,
-    color: colors.fault,
-    marginHorizontal: space.md,
-    marginTop: space.sm,
-  },
-  empty: {
-    ...type.body,
-    color: colors.muted,
-    textAlign: 'center',
-    marginTop: space.lg,
-    paddingHorizontal: space.lg,
-  },
-  postCard: {
-    marginHorizontal: space.md,
-    marginTop: space.md,
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: space.md,
-  },
-  postHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  postAuthor: { fontWeight: '700', color: colors.ink },
-  postMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  postTime: { ...type.caption, color: colors.muted },
-  postBody: { ...type.body, color: colors.ink, marginTop: 8 },
-  mediaWrap: {
-    marginTop: 10,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: '#E2E8F0',
-  },
-  media: { width: '100%', height: 200 },
-  expandHint: {
-    position: 'absolute',
-    right: 10,
-    bottom: 10,
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    backgroundColor: 'rgba(15,23,42,0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 10,
-    paddingBottom: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E8EDF2',
-  },
-  engCount: { ...type.caption, color: colors.slate, fontWeight: '600' },
-  engSide: { ...type.caption, color: colors.muted },
-  actionBar: { flexDirection: 'row', marginTop: 4 },
-  actionBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-  },
-  actionLabel: { ...type.caption, color: colors.slate, fontWeight: '600' },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.canvas },
+    list: { paddingBottom: 120 },
+    sharesBlock: {
+      marginTop: space.md,
+      marginHorizontal: space.md,
+      gap: 8,
+    },
+    sharesTitle: {
+      ...type.label,
+      color: colors.ink,
+      fontWeight: '800',
+      letterSpacing: 0.6,
+    },
+    shareRow: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      padding: 12,
+      gap: 4,
+    },
+    shareLabel: {
+      ...type.caption,
+      color: colors.authCyanDeep,
+      fontWeight: '700',
+    },
+    shareBody: { ...type.body, color: colors.ink, fontSize: 14 },
+    shareTime: { ...type.caption, color: colors.muted },
+    shareUnavailable: { ...type.caption, color: colors.muted },
+    coverWrap: { height: 180, backgroundColor: colors.placeholderFill },
+    cover: { width: '100%', height: '100%' },
+    coverEdit: {
+      position: 'absolute',
+      right: 12,
+      bottom: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: 'rgba(15,23,42,0.55)',
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+    },
+    coverEditText: { color: colors.white, fontSize: 12, fontWeight: '700' },
+    avatarBlock: { alignItems: 'center', marginTop: -54 },
+    avatarRing: {
+      borderWidth: 4,
+      borderColor: colors.surface,
+      borderRadius: 60,
+      backgroundColor: colors.surface,
+    },
+    avatarCam: {
+      position: 'absolute',
+      right: 4,
+      bottom: 4,
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: colors.brandNavy,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 2,
+      borderColor: colors.surface,
+    },
+    identity: {
+      alignItems: 'center',
+      paddingHorizontal: space.lg,
+      marginTop: 10,
+    },
+    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    name: { fontSize: 22, fontWeight: '800', color: colors.ink },
+    handle: { marginTop: 2, color: colors.messengerBlue, fontWeight: '600' },
+    bio: {
+      ...type.body,
+      color: colors.slate,
+      textAlign: 'center',
+      marginTop: 8,
+      lineHeight: 21,
+    },
+    locRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginTop: 6,
+    },
+    locText: { ...type.caption, color: colors.slate },
+    stats: {
+      flexDirection: 'row',
+      justifyContent: 'space-evenly',
+      marginTop: space.md,
+      paddingHorizontal: space.lg,
+    },
+    stat: { alignItems: 'center', minWidth: 80 },
+    statNum: { fontSize: 18, fontWeight: '800', color: colors.ink },
+    statLabel: { ...type.caption, color: colors.muted, marginTop: 2 },
+    actions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: space.md,
+      marginTop: space.md,
+    },
+    storyBtn: {
+      flex: 1,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: colors.brandNavy,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+    },
+    storyBtnText: { color: colors.white, fontWeight: '700' },
+    editBtn: {
+      flex: 1.2,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: colors.buttonSoft,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    editBtnText: { color: colors.brandNavyText, fontWeight: '700' },
+    moreBtn: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      backgroundColor: colors.buttonSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    detailsCard: {
+      marginHorizontal: space.md,
+      marginTop: space.md,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: space.md,
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.05,
+      shadowRadius: 10,
+      elevation: 2,
+    },
+    detailsHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: 10,
+    },
+    detailsTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
+    detailsEdit: {
+      color: colors.messengerBlue,
+      fontWeight: '700',
+      fontSize: 13,
+    },
+    detailRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+      marginBottom: 10,
+    },
+    detailText: { ...type.body, color: colors.slate, flex: 1, fontSize: 14 },
+    detailStrong: { color: colors.ink, fontWeight: '700' },
+    error: {
+      ...type.caption,
+      color: colors.fault,
+      marginHorizontal: space.md,
+      marginTop: space.sm,
+    },
+    empty: {
+      ...type.body,
+      color: colors.muted,
+      textAlign: 'center',
+      marginTop: space.lg,
+      paddingHorizontal: space.lg,
+    },
+    postCard: {
+      marginHorizontal: space.md,
+      marginTop: space.md,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: space.md,
+    },
+    postHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    postAuthor: { fontWeight: '700', color: colors.ink },
+    postMeta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginTop: 2,
+    },
+    postTime: { ...type.caption, color: colors.muted },
+    postBody: { ...type.body, color: colors.ink, marginTop: 8 },
+    mediaWrap: {
+      marginTop: 10,
+      borderRadius: 12,
+      overflow: 'hidden',
+      backgroundColor: colors.hairline,
+    },
+    media: { width: '100%', height: 200 },
+    expandHint: {
+      position: 'absolute',
+      right: 10,
+      bottom: 10,
+      width: 30,
+      height: 30,
+      borderRadius: 8,
+      backgroundColor: 'rgba(15,23,42,0.45)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    statsRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginTop: 10,
+      paddingBottom: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.divider,
+    },
+    engCount: { ...type.caption, color: colors.slate, fontWeight: '600' },
+    engSide: { ...type.caption, color: colors.muted },
+    actionBar: { flexDirection: 'row', marginTop: 4 },
+    actionBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 10,
+    },
+    actionLabel: { ...type.caption, color: colors.slate, fontWeight: '600' },
+  });

@@ -14,7 +14,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import type { AuthUser } from '../domain/auth';
 import type { PostComment, PostItem } from '../domain/post';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AvatarCircle } from './AvatarCircle';
 import { formatCount, formatRelativeTime } from './feedFormat';
 
@@ -65,6 +66,8 @@ export function CommentsSheet({
   onCommented,
   onSessionRejected,
 }: CommentsSheetProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const [items, setItems] = useState<PostComment[]>([]);
   const [loading, setLoading] = useState(false);
   const [draft, setDraft] = useState('');
@@ -384,6 +387,8 @@ function CommentRow({
   onEdit?: () => void;
   onDelete?: () => void;
 }): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const name = commentName(comment);
   return (
     <View style={[styles.commentRow, nested && styles.commentRowNested]}>
@@ -413,7 +418,7 @@ function CommentRow({
             style={styles.likeBtn}
             accessibilityRole="button"
           >
-            <Ionicons name="thumbs-up" size={14} color="#2F80ED" />
+            <Ionicons name="thumbs-up" size={14} color={colors.messengerBlue} />
             <Text style={styles.likeCount}>{likeCount}</Text>
           </Pressable>
           <Pressable onPress={onReply} accessibilityRole="button">
@@ -435,222 +440,223 @@ function CommentRow({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  dim: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.35)',
-  },
-  sheet: {
-    backgroundColor: colors.white,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: '82%',
-    minHeight: '55%',
-    paddingBottom: Platform.OS === 'ios' ? 18 : 12,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#D0D7E2',
-    marginTop: 8,
-    marginBottom: 4,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.md,
-    paddingVertical: 10,
-  },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: colors.ink,
-  },
-  countPill: {
-    backgroundColor: '#E8EEF8',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  countText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#3B5BDB',
-  },
-  closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#EEF1F8',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  list: {
-    paddingHorizontal: space.md,
-    paddingBottom: 12,
-    gap: 14,
-  },
-  empty: {
-    ...type.body,
-    color: colors.muted,
-    textAlign: 'center',
-    marginTop: 32,
-  },
-  thread: { gap: 10 },
-  commentRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  commentRowNested: {
-    marginLeft: 28,
-  },
-  replyWrap: {
-    marginTop: 2,
-  },
-  commentMain: { flex: 1 },
-  bubble: {
-    backgroundColor: '#EEF1F8',
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  bubbleHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 4,
-  },
-  commentName: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.ink,
-  },
-  commentTime: {
-    fontSize: 12,
-    color: colors.muted,
-  },
-  authorBadge: {
-    backgroundColor: '#2F5B9A',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  authorBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.white,
-  },
-  commentBody: {
-    ...type.body,
-    fontSize: 14,
-    color: '#334155',
-    lineHeight: 20,
-  },
-  commentActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    marginTop: 6,
-    paddingLeft: 4,
-  },
-  likeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  likeCount: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#2F80ED',
-  },
-  replyLink: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.slate,
-  },
-  composer: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E2E8F0',
-    paddingHorizontal: space.md,
-    paddingTop: 10,
-  },
-  replyBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  replyBarText: {
-    ...type.caption,
-    color: colors.slate,
-  },
-  replyCancel: {
-    ...type.caption,
-    color: '#2F80ED',
-    fontWeight: '700',
-  },
-  composerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-  },
-  inputPill: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 22,
-    backgroundColor: '#EEF1F8',
-    paddingLeft: 14,
-    paddingRight: 10,
-    paddingVertical: 8,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-  },
-  input: {
-    flex: 1,
-    ...type.body,
-    fontSize: 14,
-    color: colors.ink,
-    maxHeight: 90,
-    paddingTop: 0,
-    paddingBottom: 0,
-  },
-  inputIcons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingBottom: 2,
-  },
-  gifBox: {
-    borderWidth: 1.5,
-    borderColor: colors.muted,
-    borderRadius: 4,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-  },
-  gifText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: colors.muted,
-  },
-  sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#1E4F8A',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendBtnDisabled: {
-    opacity: 0.45,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      justifyContent: 'flex-end',
+    },
+    dim: {
+      flex: 1,
+      backgroundColor: 'rgba(15, 23, 42, 0.35)',
+    },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      maxHeight: '82%',
+      minHeight: '55%',
+      paddingBottom: Platform.OS === 'ios' ? 18 : 12,
+    },
+    handle: {
+      alignSelf: 'center',
+      width: 40,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.grabber,
+      marginTop: 8,
+      marginBottom: 4,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: space.md,
+      paddingVertical: 10,
+    },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    title: {
+      fontSize: 20,
+      fontWeight: '800',
+      color: colors.ink,
+    },
+    countPill: {
+      backgroundColor: colors.surfaceInputAlt,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+    },
+    countText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.linkIndigo,
+    },
+    closeBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.surfaceInput,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    list: {
+      paddingHorizontal: space.md,
+      paddingBottom: 12,
+      gap: 14,
+    },
+    empty: {
+      ...type.body,
+      color: colors.muted,
+      textAlign: 'center',
+      marginTop: 32,
+    },
+    thread: { gap: 10 },
+    commentRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+    },
+    commentRowNested: {
+      marginLeft: 28,
+    },
+    replyWrap: {
+      marginTop: 2,
+    },
+    commentMain: { flex: 1 },
+    bubble: {
+      backgroundColor: colors.surfaceInput,
+      borderRadius: 16,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+    },
+    bubbleHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 6,
+      marginBottom: 4,
+    },
+    commentName: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.ink,
+    },
+    commentTime: {
+      fontSize: 12,
+      color: colors.muted,
+    },
+    authorBadge: {
+      backgroundColor: colors.brandMuted,
+      borderRadius: 999,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+    },
+    authorBadgeText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.white,
+    },
+    commentBody: {
+      ...type.body,
+      fontSize: 14,
+      color: colors.textSecondary,
+      lineHeight: 20,
+    },
+    commentActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      marginTop: 6,
+      paddingLeft: 4,
+    },
+    likeBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    likeCount: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.messengerBlue,
+    },
+    replyLink: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.slate,
+    },
+    composer: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.hairline,
+      paddingHorizontal: space.md,
+      paddingTop: 10,
+    },
+    replyBar: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: 8,
+    },
+    replyBarText: {
+      ...type.caption,
+      color: colors.slate,
+    },
+    replyCancel: {
+      ...type.caption,
+      color: colors.messengerBlue,
+      fontWeight: '700',
+    },
+    composerRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      gap: 8,
+    },
+    inputPill: {
+      flex: 1,
+      minHeight: 44,
+      borderRadius: 22,
+      backgroundColor: colors.surfaceInput,
+      paddingLeft: 14,
+      paddingRight: 10,
+      paddingVertical: 8,
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      gap: 8,
+    },
+    input: {
+      flex: 1,
+      ...type.body,
+      fontSize: 14,
+      color: colors.ink,
+      maxHeight: 90,
+      paddingTop: 0,
+      paddingBottom: 0,
+    },
+    inputIcons: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingBottom: 2,
+    },
+    gifBox: {
+      borderWidth: 1.5,
+      borderColor: colors.muted,
+      borderRadius: 4,
+      paddingHorizontal: 4,
+      paddingVertical: 1,
+    },
+    gifText: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: colors.muted,
+    },
+    sendBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.brandNavy,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sendBtnDisabled: {
+      opacity: 0.45,
+    },
+  });

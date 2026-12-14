@@ -6,11 +6,14 @@ import {
   Text,
   View,
 } from 'react-native';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AuthAtmosphere } from './AuthAtmosphere';
 import { AuthBrandMark } from './AuthBrandMark';
 
 export function LoadingScreen(): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const [opacity] = useState(() => new Animated.Value(0));
   const [rise] = useState(() => new Animated.Value(10));
 
@@ -46,20 +49,21 @@ export function LoadingScreen(): React.JSX.Element {
   );
 }
 
-const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-    paddingHorizontal: space.lg,
-  },
-  tag: {
-    ...type.caption,
-    color: colors.slate,
-    textAlign: 'center',
-    marginTop: space.sm,
-  },
-  spinner: {
-    marginTop: space.xl,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    center: {
+      flex: 1,
+      alignItems: 'flex-start',
+      justifyContent: 'center',
+      paddingHorizontal: space.lg,
+    },
+    tag: {
+      ...type.caption,
+      color: colors.slate,
+      textAlign: 'center',
+      marginTop: space.sm,
+    },
+    spinner: {
+      marginTop: space.xl,
+    },
+  });

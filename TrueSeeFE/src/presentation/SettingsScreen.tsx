@@ -9,7 +9,8 @@ import {
 import { useRouter } from 'expo-router';
 import type { SignOutOutcome } from '../application/signOut';
 import type { AuthUser } from '../domain/auth';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AuthAtmosphere } from './AuthAtmosphere';
 import { AuthBrandMark } from './AuthBrandMark';
 
@@ -22,6 +23,8 @@ export function SettingsScreen({
   user,
   signOut,
 }: SettingsScreenProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -83,49 +86,50 @@ export function SettingsScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingHorizontal: space.lg,
-    paddingTop: space.xl,
-    paddingBottom: space.xxl,
-  },
-  back: { marginBottom: space.md, alignSelf: 'flex-start' },
-  backText: { ...type.button, color: colors.signal },
-  brandWrap: { alignItems: 'flex-start', marginBottom: space.sm },
-  headline: { ...type.headline, color: colors.ink },
-  support: {
-    ...type.body,
-    color: colors.slate,
-    marginTop: space.sm,
-    marginBottom: space.xl,
-    maxWidth: 320,
-  },
-  block: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-    paddingVertical: space.lg,
-  },
-  label: { ...type.label, color: colors.muted },
-  value: { ...type.body, color: colors.ink, marginTop: space.xs },
-  error: {
-    ...type.caption,
-    color: colors.fault,
-    backgroundColor: colors.faultSoft,
-    marginTop: space.md,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-  },
-  logout: {
-    marginTop: space.xxl,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
-    paddingVertical: 16,
-    alignItems: 'center',
-    minHeight: 52,
-    justifyContent: 'center',
-  },
-  logoutText: { ...type.button, color: colors.ink },
-  disabled: { opacity: 0.45 },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      paddingHorizontal: space.lg,
+      paddingTop: space.xl,
+      paddingBottom: space.xxl,
+    },
+    back: { marginBottom: space.md, alignSelf: 'flex-start' },
+    backText: { ...type.button, color: colors.signal },
+    brandWrap: { alignItems: 'flex-start', marginBottom: space.sm },
+    headline: { ...type.headline, color: colors.ink },
+    support: {
+      ...type.body,
+      color: colors.slate,
+      marginTop: space.sm,
+      marginBottom: space.xl,
+      maxWidth: 320,
+    },
+    block: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.line,
+      paddingVertical: space.lg,
+    },
+    label: { ...type.label, color: colors.muted },
+    value: { ...type.body, color: colors.ink, marginTop: space.xs },
+    error: {
+      ...type.caption,
+      color: colors.fault,
+      backgroundColor: colors.faultSoft,
+      marginTop: space.md,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+    },
+    logout: {
+      marginTop: space.xxl,
+      borderWidth: 1.5,
+      borderColor: colors.ink,
+      paddingVertical: 16,
+      alignItems: 'center',
+      minHeight: 52,
+      justifyContent: 'center',
+    },
+    logoutText: { ...type.button, color: colors.ink },
+    disabled: { opacity: 0.45 },
+  });

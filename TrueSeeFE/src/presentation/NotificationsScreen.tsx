@@ -12,7 +12,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { NotificationItem } from '../domain/notification';
 import type { AuthUser } from '../domain/auth';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AuthBrandMark } from './AuthBrandMark';
 import { AvatarCircle } from './AvatarCircle';
 import { BottomNav } from './BottomNav';
@@ -74,22 +75,37 @@ function actionCopy(item: NotificationItem): string {
   }
 }
 
-function badgeFor(type: NotificationItem['type']): {
+function badgeFor(
+  type: NotificationItem['type'],
+  colors: Palette,
+): {
   name: keyof typeof Ionicons.glyphMap;
   bg: string;
   color: string;
 } {
   switch (type) {
     case 'LIKE':
-      return { name: 'heart', bg: '#E74C3C', color: '#fff' };
+      return { name: 'heart', bg: colors.red, color: colors.white };
     case 'COMMENT':
-      return { name: 'chatbubble', bg: '#2F80ED', color: '#fff' };
+      return {
+        name: 'chatbubble',
+        bg: colors.messengerBlue,
+        color: colors.white,
+      };
     case 'SHARE':
-      return { name: 'share-outline', bg: '#5DADE2', color: '#fff' };
+      return { name: 'share-outline', bg: colors.sky, color: colors.white };
     case 'FOLLOW':
-      return { name: 'person-add', bg: '#2F80ED', color: '#fff' };
+      return {
+        name: 'person-add',
+        bg: colors.messengerBlue,
+        color: colors.white,
+      };
     default:
-      return { name: 'notifications', bg: '#94a3b8', color: '#fff' };
+      return {
+        name: 'notifications',
+        bg: colors.iconInactive,
+        color: colors.white,
+      };
   }
 }
 
@@ -102,7 +118,9 @@ function NotificationCard({
   onPress: () => void;
   onFollow: () => void;
 }): React.JSX.Element {
-  const badge = badgeFor(item.type);
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
+  const badge = badgeFor(item.type, colors);
   const unread = item.readAt == null;
   const showFollow =
     item.type === 'FOLLOW' && item.actor.isFollowedByMe === false;
@@ -143,7 +161,11 @@ function NotificationCard({
           <Text style={styles.followBtnText}>+ Follow</Text>
         </Pressable>
       ) : item.type !== 'FOLLOW' ? (
-        <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+        <Ionicons
+          name="chevron-forward"
+          size={18}
+          color={colors.iconInactive}
+        />
       ) : null}
 
       {unread ? <View style={styles.unreadDot} /> : null}
@@ -158,6 +180,8 @@ export function NotificationsScreen({
   markAllRead,
   followUser,
 }: NotificationsScreenProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const [filter, setFilter] = useState<FilterKey>('all');
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -412,136 +436,144 @@ export function NotificationsScreen({
   );
 }
 
-const FEED_BG = '#F4F6FA';
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: FEED_BG, paddingTop: 48 },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingLeft: space.md,
-    paddingRight: space.md,
-    paddingBottom: 8,
-  },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: space.md,
-    gap: 8,
-    marginBottom: 12,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: colors.ink,
-    letterSpacing: -0.4,
-  },
-  filters: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: space.md,
-    marginBottom: 8,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 18,
-    backgroundColor: '#E8EEF5',
-  },
-  chipActive: { backgroundColor: '#0B2C4A' },
-  chipText: { ...type.caption, fontWeight: '700', color: colors.slate },
-  chipTextActive: { color: colors.white },
-  chipDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: '#2F80ED',
-  },
-  list: { paddingHorizontal: space.md, paddingBottom: 120, gap: 10 },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 8,
-    marginBottom: 2,
-  },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1,
-    color: colors.ink,
-  },
-  sectionSub: { fontSize: 11, fontWeight: '600', color: colors.muted },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 12,
-    shadowColor: '#0B1F2A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 1,
-  },
-  avatarWrap: { width: 48, height: 48 },
-  badge: {
-    position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.white,
-  },
-  cardBody: { flex: 1, gap: 4 },
-  cardText: { ...type.body, color: colors.ink, fontSize: 14, lineHeight: 19 },
-  cardTime: { ...type.caption, color: colors.muted, fontSize: 12 },
-  thumb: { width: 44, height: 44, borderRadius: 8, backgroundColor: '#ddd' },
-  followBtn: {
-    backgroundColor: '#D6E8F8',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  followBtnText: { color: '#1E4F8A', fontWeight: '700', fontSize: 12 },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#2F80ED',
-    marginLeft: 2,
-  },
-  empty: {
-    ...type.body,
-    color: colors.muted,
-    textAlign: 'center',
-    marginTop: 40,
-  },
-  error: {
-    ...type.caption,
-    color: colors.fault,
-    backgroundColor: colors.faultSoft,
-    marginHorizontal: space.md,
-    marginBottom: 8,
-    padding: space.sm,
-    borderRadius: 8,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.canvas, paddingTop: 48 },
+    topBar: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingLeft: space.md,
+      paddingRight: space.md,
+      paddingBottom: 8,
+    },
+    topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    iconBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: space.md,
+      gap: 8,
+      marginBottom: 12,
+    },
+    title: {
+      fontSize: 28,
+      fontWeight: '800',
+      color: colors.ink,
+      letterSpacing: -0.4,
+    },
+    filters: {
+      flexDirection: 'row',
+      gap: 8,
+      paddingHorizontal: space.md,
+      marginBottom: 8,
+    },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 18,
+      backgroundColor: colors.chip,
+    },
+    chipActive: { backgroundColor: colors.chipActive },
+    chipText: { ...type.caption, fontWeight: '700', color: colors.slate },
+    chipTextActive: { color: colors.white },
+    chipDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: colors.messengerBlue,
+    },
+    list: { paddingHorizontal: space.md, paddingBottom: 120, gap: 10 },
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 8,
+      marginBottom: 2,
+    },
+    sectionTitle: {
+      fontSize: 12,
+      fontWeight: '800',
+      letterSpacing: 1,
+      color: colors.ink,
+    },
+    sectionSub: { fontSize: 11, fontWeight: '600', color: colors.muted },
+    card: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 12,
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 8,
+      elevation: 1,
+    },
+    avatarWrap: { width: 48, height: 48 },
+    badge: {
+      position: 'absolute',
+      right: -2,
+      bottom: -2,
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 2,
+      borderColor: colors.surface,
+    },
+    cardBody: { flex: 1, gap: 4 },
+    cardText: { ...type.body, color: colors.ink, fontSize: 14, lineHeight: 19 },
+    cardTime: { ...type.caption, color: colors.muted, fontSize: 12 },
+    thumb: {
+      width: 44,
+      height: 44,
+      borderRadius: 8,
+      backgroundColor: colors.thumbFill,
+    },
+    followBtn: {
+      backgroundColor: colors.buttonSoftAlt,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      borderRadius: 10,
+    },
+    followBtnText: {
+      color: colors.brandNavyText,
+      fontWeight: '700',
+      fontSize: 12,
+    },
+    unreadDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.messengerBlue,
+      marginLeft: 2,
+    },
+    empty: {
+      ...type.body,
+      color: colors.muted,
+      textAlign: 'center',
+      marginTop: 40,
+    },
+    error: {
+      ...type.caption,
+      color: colors.fault,
+      backgroundColor: colors.faultSoft,
+      marginHorizontal: space.md,
+      marginBottom: 8,
+      padding: space.sm,
+      borderRadius: 8,
+    },
+  });

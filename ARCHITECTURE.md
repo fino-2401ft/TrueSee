@@ -130,6 +130,10 @@ only. Relative imports therefore use `.js` extensions, and Jest runs in native E
   while away are pulled from `GET /messages/sync` into SQLite.
 - **DevicePushToken** stores Expo push tokens for Phase 13 real device notifications
   (`EXPO_ACCESS_TOKEN` optional on the server).
+- **Theme**: `src/theme/tokens.ts` holds `lightColors` (the original design) and `darkColors`
+  with the same roles. Screens build styles with `useThemedStyles(createStyles)` and read
+  `useColors()`, so the app follows the system appearance (`userInterfaceStyle: automatic`).
+  Call screens stay dark in both modes.
 - Mobile configuration is public (`EXPO_PUBLIC_*` values are bundled into the app) and must never
   contain secrets (including Cloudinary).
 

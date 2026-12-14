@@ -15,7 +15,8 @@ import type { SignOutOutcome } from '../application/signOut';
 import type { UpdateProfileOutcome } from '../application/updateProfile';
 import type { PickAvatarOutcome } from '../application/pickAndUploadAvatar';
 import type { AuthUser } from '../domain/auth';
-import { colors, space, type } from '../theme/tokens';
+import { space, type, type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AuthAtmosphere } from './AuthAtmosphere';
 import { AuthBrandMark } from './AuthBrandMark';
 import { AvatarPicker } from './AvatarPicker';
@@ -38,6 +39,8 @@ export function ProfileCompleteScreen({
   pickAndUploadAvatar,
   signOut,
 }: ProfileCompleteScreenProps): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const [username, setUsername] = useState(user?.username ?? '');
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
@@ -209,82 +212,83 @@ export function ProfileCompleteScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  scroll: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.xxl,
-    paddingBottom: space.xxl,
-  },
-  brandWrap: {
-    alignItems: 'flex-start',
-    marginBottom: space.md,
-  },
-  headline: {
-    ...type.headline,
-    color: colors.ink,
-  },
-  support: {
-    ...type.body,
-    color: colors.slate,
-    marginTop: space.sm,
-    marginBottom: space.xl,
-    maxWidth: 340,
-  },
-  label: {
-    ...type.label,
-    color: colors.muted,
-  },
-  labelGap: { marginTop: space.md },
-  input: {
-    marginTop: space.xs,
-    borderBottomWidth: 1.5,
-    borderBottomColor: colors.line,
-    paddingVertical: 12,
-    ...type.body,
-    color: colors.ink,
-  },
-  bio: {
-    minHeight: 72,
-    textAlignVertical: 'top',
-  },
-  meta: {
-    ...type.caption,
-    color: colors.muted,
-    marginTop: space.lg,
-  },
-  error: {
-    ...type.caption,
-    color: colors.fault,
-    backgroundColor: colors.faultSoft,
-    marginTop: space.md,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-  },
-  primary: {
-    marginTop: space.xl,
-    backgroundColor: colors.signal,
-    paddingVertical: 16,
-    alignItems: 'center',
-    minHeight: 52,
-    justifyContent: 'center',
-  },
-  primaryText: {
-    ...type.button,
-    color: colors.white,
-  },
-  disabled: { opacity: 0.45 },
-  logout: {
-    marginTop: space.lg,
-    borderWidth: 1.5,
-    borderColor: colors.ink,
-    paddingVertical: 14,
-    alignItems: 'center',
-    minHeight: 48,
-    justifyContent: 'center',
-  },
-  logoutText: {
-    ...type.button,
-    color: colors.ink,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    flex: { flex: 1 },
+    scroll: {
+      paddingHorizontal: space.lg,
+      paddingTop: space.xxl,
+      paddingBottom: space.xxl,
+    },
+    brandWrap: {
+      alignItems: 'flex-start',
+      marginBottom: space.md,
+    },
+    headline: {
+      ...type.headline,
+      color: colors.ink,
+    },
+    support: {
+      ...type.body,
+      color: colors.slate,
+      marginTop: space.sm,
+      marginBottom: space.xl,
+      maxWidth: 340,
+    },
+    label: {
+      ...type.label,
+      color: colors.muted,
+    },
+    labelGap: { marginTop: space.md },
+    input: {
+      marginTop: space.xs,
+      borderBottomWidth: 1.5,
+      borderBottomColor: colors.line,
+      paddingVertical: 12,
+      ...type.body,
+      color: colors.ink,
+    },
+    bio: {
+      minHeight: 72,
+      textAlignVertical: 'top',
+    },
+    meta: {
+      ...type.caption,
+      color: colors.muted,
+      marginTop: space.lg,
+    },
+    error: {
+      ...type.caption,
+      color: colors.fault,
+      backgroundColor: colors.faultSoft,
+      marginTop: space.md,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+    },
+    primary: {
+      marginTop: space.xl,
+      backgroundColor: colors.signal,
+      paddingVertical: 16,
+      alignItems: 'center',
+      minHeight: 52,
+      justifyContent: 'center',
+    },
+    primaryText: {
+      ...type.button,
+      color: colors.white,
+    },
+    disabled: { opacity: 0.45 },
+    logout: {
+      marginTop: space.lg,
+      borderWidth: 1.5,
+      borderColor: colors.ink,
+      paddingVertical: 14,
+      alignItems: 'center',
+      minHeight: 48,
+      justifyContent: 'center',
+    },
+    logoutText: {
+      ...type.button,
+      color: colors.ink,
+    },
+  });

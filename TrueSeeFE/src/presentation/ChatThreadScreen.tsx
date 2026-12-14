@@ -18,7 +18,8 @@ import { formatMessageClock, formatMessageDayPill } from './feedFormat';
 import { AvatarCircle } from './AvatarCircle';
 import { useDeps } from './deps';
 import { useAuthStore } from './useAuthStore';
-import { colors } from '../theme/tokens';
+import { type Palette } from '../theme/tokens';
+import { useColors, useThemedStyles } from '../theme/useTheme';
 
 type ThreadRow =
   | { kind: 'day'; id: string; label: string }
@@ -74,6 +75,8 @@ export function ChatThreadScreen({
 }: {
   conversationId: string;
 }): React.JSX.Element {
+  const colors = useColors();
+  const styles = useThemedStyles(createStyles);
   const deps = useDeps();
   const router = useRouter();
   const myId = useAuthStore(deps.authStore, (s) =>
@@ -519,7 +522,7 @@ export function ChatThreadScreen({
             value={draft}
             onChangeText={setDraft}
             placeholder="Message..."
-            placeholderTextColor="#8B9AAB"
+            placeholderTextColor={colors.textPlaceholder}
             style={styles.input}
             multiline
           />
@@ -553,165 +556,170 @@ export function ChatThreadScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.messengerThreadBg,
-    paddingTop: 44,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingBottom: 10,
-    backgroundColor: colors.white,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E6ECF2',
-  },
-  backBtn: { padding: 4 },
-  headerIdentity: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minWidth: 0,
-  },
-  headerAvatarWrap: { position: 'relative' },
-  headerOnline: {
-    position: 'absolute',
-    right: -1,
-    bottom: -1,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: colors.messengerOnline,
-    borderWidth: 2,
-    borderColor: colors.white,
-  },
-  headerText: { flex: 1, minWidth: 0 },
-  headerTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  headerSub: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.messengerOnline,
-    marginTop: 1,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    paddingRight: 8,
-  },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  list: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 16 },
-  dayWrap: { alignItems: 'center', marginVertical: 12 },
-  dayPill: {
-    backgroundColor: '#E8F1FC',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
-  dayPillText: {
-    color: colors.messengerBlueDeep,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  bubbleRow: {
-    flexDirection: 'row',
-    marginBottom: 8,
-    maxWidth: '100%',
-    gap: 8,
-  },
-  mineRow: { justifyContent: 'flex-end' },
-  theirsRow: { justifyContent: 'flex-start' },
-  sideAvatar: { width: 28, justifyContent: 'flex-end' },
-  bubbleCol: { maxWidth: '78%' },
-  bubble: {
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  mediaBubble: {
-    padding: 4,
-    backgroundColor: colors.white,
-  },
-  mine: {
-    backgroundColor: colors.messengerBubble,
-    borderBottomRightRadius: 6,
-    alignSelf: 'flex-end',
-  },
-  theirs: {
-    backgroundColor: colors.white,
-    borderBottomLeftRadius: 6,
-    alignSelf: 'flex-start',
-    shadowColor: '#0B1F2A',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  mineText: { fontSize: 15, lineHeight: 21, color: colors.white },
-  theirsText: { fontSize: 15, lineHeight: 21, color: '#111827' },
-  timeMine: {
-    alignSelf: 'flex-end',
-    marginTop: 4,
-    fontSize: 11,
-    color: '#9AA8B5',
-  },
-  media: { width: 200, height: 150, borderRadius: 14 },
-  footerStatus: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 4,
-    paddingRight: 4,
-    marginTop: 4,
-  },
-  footerStatusText: { fontSize: 12, color: '#9AA8B5', fontWeight: '500' },
-  composer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: colors.white,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E6ECF2',
-  },
-  inputWrap: {
-    flex: 1,
-    minHeight: 42,
-    maxHeight: 120,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-    backgroundColor: colors.messengerSearch,
-    borderRadius: 22,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    color: colors.ink,
-    padding: 0,
-    maxHeight: 100,
-  },
-  sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.messengerBlue,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendDisabled: { opacity: 0.45 },
-  error: {
-    fontSize: 13,
-    color: colors.fault,
-    textAlign: 'center',
-    padding: 8,
-    backgroundColor: colors.faultSoft,
-  },
-});
+const createStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.messengerThreadBg,
+      paddingTop: 44,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingBottom: 10,
+      backgroundColor: colors.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.dividerAlt,
+    },
+    backBtn: { padding: 4 },
+    headerIdentity: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      minWidth: 0,
+    },
+    headerAvatarWrap: { position: 'relative' },
+    headerOnline: {
+      position: 'absolute',
+      right: -1,
+      bottom: -1,
+      width: 12,
+      height: 12,
+      borderRadius: 6,
+      backgroundColor: colors.messengerOnline,
+      borderWidth: 2,
+      borderColor: colors.surface,
+    },
+    headerText: { flex: 1, minWidth: 0 },
+    headerTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
+    headerSub: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.messengerOnline,
+      marginTop: 1,
+    },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 16,
+      paddingRight: 8,
+    },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    list: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 16 },
+    dayWrap: { alignItems: 'center', marginVertical: 12 },
+    dayPill: {
+      backgroundColor: colors.bubbleSoft,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 14,
+    },
+    dayPillText: {
+      color: colors.messengerBlueDeep,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    bubbleRow: {
+      flexDirection: 'row',
+      marginBottom: 8,
+      maxWidth: '100%',
+      gap: 8,
+    },
+    mineRow: { justifyContent: 'flex-end' },
+    theirsRow: { justifyContent: 'flex-start' },
+    sideAvatar: { width: 28, justifyContent: 'flex-end' },
+    bubbleCol: { maxWidth: '78%' },
+    bubble: {
+      borderRadius: 18,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    mediaBubble: {
+      padding: 4,
+      backgroundColor: colors.surface,
+    },
+    mine: {
+      backgroundColor: colors.messengerBubble,
+      borderBottomRightRadius: 6,
+      alignSelf: 'flex-end',
+    },
+    theirs: {
+      backgroundColor: colors.surface,
+      borderBottomLeftRadius: 6,
+      alignSelf: 'flex-start',
+      shadowColor: colors.shadow,
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.04,
+      shadowRadius: 3,
+      elevation: 1,
+    },
+    mineText: { fontSize: 15, lineHeight: 21, color: colors.white },
+    theirsText: { fontSize: 15, lineHeight: 21, color: colors.textPrimary },
+    timeMine: {
+      alignSelf: 'flex-end',
+      marginTop: 4,
+      fontSize: 11,
+      color: colors.textHint,
+    },
+    media: { width: 200, height: 150, borderRadius: 14 },
+    footerStatus: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: 4,
+      paddingRight: 4,
+      marginTop: 4,
+    },
+    footerStatusText: {
+      fontSize: 12,
+      color: colors.textHint,
+      fontWeight: '500',
+    },
+    composer: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      gap: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      backgroundColor: colors.surface,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.dividerAlt,
+    },
+    inputWrap: {
+      flex: 1,
+      minHeight: 42,
+      maxHeight: 120,
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      gap: 8,
+      backgroundColor: colors.messengerSearch,
+      borderRadius: 22,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    input: {
+      flex: 1,
+      fontSize: 15,
+      color: colors.ink,
+      padding: 0,
+      maxHeight: 100,
+    },
+    sendBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.messengerBlue,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sendDisabled: { opacity: 0.45 },
+    error: {
+      fontSize: 13,
+      color: colors.fault,
+      textAlign: 'center',
+      padding: 8,
+      backgroundColor: colors.faultSoft,
+    },
+  });
