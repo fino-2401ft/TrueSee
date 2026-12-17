@@ -17,7 +17,7 @@ export type CallWithUsers = Call & {
 
 type ConversationWithMembers = Conversation & { members: ConversationMember[] };
 
-const ACTIVE_STATUSES: CallStatus[] = [
+export const ACTIVE_STATUSES: CallStatus[] = [
   CallStatus.RINGING,
   CallStatus.CONNECTING,
   CallStatus.CONNECTED,
@@ -46,21 +46,25 @@ export class CallsRepository {
   }
 
   create(params: {
+    id: string;
     conversationId: string;
     callerId: string;
     calleeId: string;
     mediaType: CallMediaType;
     livekitRoomName: string;
     status?: CallStatus;
+    endedAt?: Date;
   }): Promise<CallWithUsers> {
     return this.prisma.call.create({
       data: {
+        id: params.id,
         conversationId: params.conversationId,
         callerId: params.callerId,
         calleeId: params.calleeId,
         mediaType: params.mediaType,
         livekitRoomName: params.livekitRoomName,
         status: params.status ?? CallStatus.RINGING,
+        endedAt: params.endedAt ?? null,
       },
       include: { caller: true, callee: true },
     });
@@ -73,20 +77,20 @@ export class CallsRepository {
     });
   }
 
-  updateStatus(
+  /**
+   * Moves a call to a new status only if it is still in one of `from`.
+   * Returns null when another request or the ring timer changed it first.
+   */
+  async transition(
     id: string,
-    data: {
-      status: CallStatus;
-      startedAt?: Date | null;
-      endedAt?: Date | null;
-      livekitRoomName?: string;
-    },
-  ): Promise<CallWithUsers> {
-    return this.prisma.call.update({
-      where: { id },
+    from: CallStatus[],
+    data: { status: CallStatus; startedAt?: Date; endedAt?: Date },
+  ): Promise<CallWithUsers | null> {
+    const { count } = await this.prisma.call.updateMany({
+      where: { id, status: { in: from } },
       data,
-      include: { caller: true, callee: true },
     });
+    return count === 0 ? null : this.findById(id);
   }
 
   listForConversation(params: {

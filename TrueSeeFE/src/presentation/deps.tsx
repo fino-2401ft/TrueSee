@@ -22,6 +22,7 @@ import type {
 } from '../application/messengerSync';
 import type { QueuedPostEvent } from '../application/postsSync';
 import type { createCallsUseCases } from '../application/calls';
+import type { createStoriesUseCases } from '../application/stories';
 import type { createDeepfakeDetection } from '../application/deepfakeDetection';
 import type { ChatSocketHandlers } from '../infrastructure/chatSocket';
 import type { ReachabilityState } from '../domain/connectionState';
@@ -46,6 +47,7 @@ export interface AppDeps {
   updatePost: ReturnType<typeof createPostsUseCases>['updatePost'];
   deletePost: ReturnType<typeof createPostsUseCases>['deletePost'];
   loadFeed: ReturnType<typeof createPostsUseCases>['loadFeed'];
+  loadUserPosts: ReturnType<typeof createPostsUseCases>['loadUserPosts'];
   likePost: ReturnType<typeof createPostsUseCases>['like'];
   unlikePost: ReturnType<typeof createPostsUseCases>['unlike'];
   listComments: ReturnType<typeof createPostsUseCases>['listComments'];
@@ -98,7 +100,6 @@ export interface AppDeps {
     | { kind: 'error'; message: string }
   >;
   checkBackendStatus: () => Promise<ReachabilityState>;
-  getAccessToken: () => Promise<string | null>;
   listConversations: ReturnType<typeof createMessengerListUseCases>['list'];
   getConversation: ReturnType<typeof createMessengerListUseCases>['get'];
   markConversationRead: ReturnType<
@@ -135,7 +136,7 @@ export interface AppDeps {
   leaveChatConversation: ReturnType<
     typeof createMessengerThreadUseCases
   >['leave'];
-  setChatSocketHandlers: (handlers: ChatSocketHandlers) => void;
+  subscribeChatSocket: (handlers: ChatSocketHandlers) => () => void;
   pickChatImage: ReturnType<
     typeof createMessengerMediaUseCases
   >['pickAndBuildImageInput'];
@@ -156,6 +157,7 @@ export interface AppDeps {
   endCall: ReturnType<typeof createCallsUseCases>['end'];
   markCallConnected: ReturnType<typeof createCallsUseCases>['markConnected'];
   listCalls: ReturnType<typeof createCallsUseCases>['list'];
+  stories: ReturnType<typeof createStoriesUseCases>;
 }
 
 const DepsContext = createContext<AppDeps | null>(null);

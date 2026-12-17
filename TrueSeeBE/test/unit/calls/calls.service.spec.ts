@@ -75,12 +75,68 @@ function baseCall(overrides: Partial<TestCall> = {}): TestCall {
   };
 }
 
+const directConversation = {
+  id: conversationId,
+  type: ConversationType.DIRECT,
+  members: [
+    { userId: callerId, leftAt: null },
+    { userId: calleeId, leftAt: null },
+  ],
+};
+
+const ACTIVE: CallStatus[] = [
+  CallStatus.RINGING,
+  CallStatus.CONNECTING,
+  CallStatus.CONNECTED,
+];
+
+/** In-memory repository with the same conditional updates as the database. */
+function createFakeRepository(): {
+  rows: Map<string, TestCall>;
+  findConversation: () => Promise<unknown>;
+  findActiveForUser: (userId: string) => Promise<TestCall | null>;
+  findById: (id: string) => Promise<TestCall | null>;
+  create: (params: Partial<TestCall> & { id: string }) => Promise<TestCall>;
+  transition: (
+    id: string,
+    from: CallStatus[],
+    data: Partial<TestCall>,
+  ) => Promise<TestCall | null>;
+} {
+  const rows = new Map<string, TestCall>();
+  return {
+    rows,
+    findConversation: () => Promise.resolve(directConversation),
+    findActiveForUser: (userId) =>
+      Promise.resolve(
+        [...rows.values()].find(
+          (c) =>
+            ACTIVE.includes(c.status) &&
+            (c.callerId === userId || c.calleeId === userId),
+        ) ?? null,
+      ),
+    findById: (id) => Promise.resolve(rows.get(id) ?? null),
+    create: (params) => {
+      const row = baseCall(params);
+      rows.set(row.id, row);
+      return Promise.resolve(row);
+    },
+    transition: (id, from, data) => {
+      const row = rows.get(id);
+      if (!row || !from.includes(row.status)) return Promise.resolve(null);
+      const next = { ...row, ...data, updatedAt: new Date() };
+      rows.set(id, next);
+      return Promise.resolve(next);
+    },
+  };
+}
+
 type RepoMocks = {
   findConversation: ReturnType<typeof jest.fn>;
   findActiveForUser: ReturnType<typeof jest.fn>;
   create: ReturnType<typeof jest.fn>;
   findById: ReturnType<typeof jest.fn>;
-  updateStatus: ReturnType<typeof jest.fn>;
+  transition: ReturnType<typeof jest.fn>;
   listForConversation: ReturnType<typeof jest.fn>;
 };
 
@@ -89,15 +145,21 @@ describe('CallsService', () => {
   let config: { get: (key: string) => string | undefined };
   let service: CallsService;
   let emit: ReturnType<typeof jest.fn>;
+  let rooms: { isEmpty: ReturnType<typeof jest.fn>; close: jest.Mock };
 
   beforeEach(() => {
     jest.useFakeTimers();
+    emit = jest.fn();
+    rooms = {
+      isEmpty: jest.fn(() => Promise.resolve(false)),
+      close: jest.fn(() => Promise.resolve()),
+    };
     repository = {
       findConversation: jest.fn(),
       findActiveForUser: jest.fn(() => Promise.resolve(null)),
       create: jest.fn(),
       findById: jest.fn(),
-      updateStatus: jest.fn(),
+      transition: jest.fn(),
       listForConversation: jest.fn(),
     };
     config = {
@@ -110,8 +172,11 @@ describe('CallsService', () => {
         return map[key];
       },
     };
-    service = new CallsService(repository as never, config as never);
-    emit = jest.fn();
+    service = new CallsService(
+      repository as never,
+      config as never,
+      rooms as never,
+    );
   });
 
   afterEach(() => {
@@ -125,7 +190,11 @@ describe('CallsService', () => {
 
   it('throws CALLS_NOT_CONFIGURED when LiveKit env is missing', async () => {
     config = { get: () => undefined };
-    service = new CallsService(repository as never, config as never);
+    service = new CallsService(
+      repository as never,
+      config as never,
+      rooms as never,
+    );
     await expect(
       service.start(
         callerId,
@@ -155,156 +224,179 @@ describe('CallsService', () => {
     ).rejects.toMatchObject({ code: ErrorCode.CALL_NOT_DIRECT });
   });
 
-  it('fails fast with CALL_PEER_UNAVAILABLE when peer has no socket', async () => {
-    repository.findConversation.mockResolvedValue({
-      id: conversationId,
-      type: ConversationType.DIRECT,
-      members: [
-        { userId: callerId, leftAt: null },
-        { userId: calleeId, leftAt: null },
-      ],
-    });
-    const failed = baseCall({ status: CallStatus.FAILED });
-    repository.create.mockResolvedValue(failed);
-    repository.updateStatus.mockResolvedValue(failed);
+  describe('lifecycle', () => {
+    let repo: ReturnType<typeof createFakeRepository>;
+    const online = (): Promise<boolean> => Promise.resolve(true);
+    const offline = (): Promise<boolean> => Promise.resolve(false);
+    const video = { conversationId, mediaType: 'VIDEO' as const };
 
-    await expect(
-      service.start(
+    beforeEach(() => {
+      repo = createFakeRepository();
+      service = new CallsService(
+        repo as never,
+        config as never,
+        rooms as never,
+      );
+    });
+
+    async function startCall(): Promise<string> {
+      const { call } = await service.start(callerId, video, emit, online);
+      return call.id;
+    }
+
+    it('rings the callee and gives the caller a token', async () => {
+      const result = await service.start(callerId, video, emit, online);
+      expect(result.call.status).toBe(CallStatus.RINGING);
+      expect(result.call.livekitRoomName).toBe(`call_${result.call.id}`);
+      expect(result.token).not.toBe('');
+      expect(emit).toHaveBeenCalledWith(
+        'call:incoming',
+        calleeId,
+        expect.objectContaining({ id: result.call.id }),
+      );
+    });
+
+    it('can still be answered when the caller joins the room first', async () => {
+      const id = await startCall();
+      await expect(service.markConnected(callerId, id)).rejects.toMatchObject({
+        code: ErrorCode.CALL_INVALID_STATE,
+      });
+
+      const accepted = await service.accept(calleeId, id, emit);
+      expect(accepted.call.status).toBe(CallStatus.CONNECTING);
+      for (const userId of [callerId, calleeId]) {
+        expect(emit).toHaveBeenCalledWith(
+          'call:accepted',
+          userId,
+          expect.objectContaining({ id }),
+        );
+      }
+
+      const first = await service.markConnected(callerId, id);
+      expect(first.status).toBe(CallStatus.CONNECTED);
+      const second = await service.markConnected(calleeId, id);
+      expect(second.startedAt).toBe(first.startedAt);
+
+      const ended = await service.end(callerId, id, emit);
+      expect(ended.status).toBe(CallStatus.ENDED);
+      expect(rooms.close).toHaveBeenCalledWith(`call_${id}`);
+    });
+
+    it('marks an unanswered call MISSED after 20 seconds', async () => {
+      const id = await startCall();
+      await jest.advanceTimersByTimeAsync(CALL_RING_TIMEOUT_MS);
+      expect(repo.rows.get(id)?.status).toBe(CallStatus.MISSED);
+      for (const userId of [callerId, calleeId]) {
+        expect(emit).toHaveBeenCalledWith(
+          'call:ended',
+          userId,
+          expect.objectContaining({ id, status: CallStatus.MISSED }),
+        );
+      }
+      await expect(service.accept(calleeId, id, emit)).rejects.toMatchObject({
+        code: ErrorCode.CALL_INVALID_STATE,
+      });
+    });
+
+    it('does not miss a call that was answered in time', async () => {
+      const id = await startCall();
+      await service.accept(calleeId, id, emit);
+      await jest.advanceTimersByTimeAsync(CALL_RING_TIMEOUT_MS);
+      expect(repo.rows.get(id)?.status).toBe(CallStatus.CONNECTING);
+    });
+
+    it('reject sets REJECTED and tells the caller', async () => {
+      const id = await startCall();
+      const dto = await service.reject(calleeId, id, emit);
+      expect(dto.status).toBe(CallStatus.REJECTED);
+      expect(emit).toHaveBeenCalledWith(
+        'call:rejected',
         callerId,
-        { conversationId, mediaType: 'VOICE' },
-        emit,
-        () => Promise.resolve(false),
-      ),
-    ).rejects.toMatchObject({ code: ErrorCode.CALL_PEER_UNAVAILABLE });
-
-    expect(emit).not.toHaveBeenCalledWith(
-      'call:incoming',
-      expect.anything(),
-      expect.anything(),
-    );
-  });
-
-  it('returns CALL_BUSY when caller already has an active call', async () => {
-    repository.findConversation.mockResolvedValue({
-      id: conversationId,
-      type: ConversationType.DIRECT,
-      members: [
-        { userId: callerId, leftAt: null },
-        { userId: calleeId, leftAt: null },
-      ],
-    });
-    repository.findActiveForUser.mockResolvedValueOnce(baseCall());
-
-    await expect(
-      service.start(
-        callerId,
-        { conversationId, mediaType: 'VIDEO' },
-        emit,
-        () => Promise.resolve(true),
-      ),
-    ).rejects.toMatchObject({ code: ErrorCode.CALL_BUSY });
-  });
-
-  it('marks RINGING as MISSED after 20 seconds', async () => {
-    repository.findConversation.mockResolvedValue({
-      id: conversationId,
-      type: ConversationType.DIRECT,
-      members: [
-        { userId: callerId, leftAt: null },
-        { userId: calleeId, leftAt: null },
-      ],
-    });
-    const ringing = baseCall();
-    repository.create.mockResolvedValue(ringing);
-    repository.updateStatus.mockResolvedValue(ringing);
-    repository.findById.mockResolvedValue(ringing);
-
-    jest.spyOn(service, 'createLiveKitToken').mockResolvedValue({
-      token: 'tok',
-      livekitUrl: 'wss://example.livekit.cloud',
+        expect.objectContaining({ id }),
+      );
     });
 
-    await service.start(
-      callerId,
-      { conversationId, mediaType: 'VIDEO' },
-      emit,
-      () => Promise.resolve(true),
-    );
-
-    const missed = baseCall({ status: CallStatus.MISSED, endedAt: new Date() });
-    repository.findById.mockResolvedValue(ringing);
-    repository.updateStatus.mockResolvedValue(missed);
-
-    await jest.advanceTimersByTimeAsync(CALL_RING_TIMEOUT_MS);
-
-    expect(repository.updateStatus).toHaveBeenCalledWith(
-      ringing.id,
-      expect.objectContaining({ status: CallStatus.MISSED }),
-    );
-    expect(emit).toHaveBeenCalledWith(
-      'call:ended',
-      callerId,
-      expect.any(Object),
-    );
-    expect(emit).toHaveBeenCalledWith(
-      'call:ended',
-      calleeId,
-      expect.any(Object),
-    );
-  });
-
-  it('accept → CONNECTING then markConnected → CONNECTED then end → ENDED', async () => {
-    const ringing = baseCall();
-    const connecting = baseCall({ status: CallStatus.CONNECTING });
-    const connected = baseCall({
-      status: CallStatus.CONNECTED,
-      startedAt: new Date(),
-    });
-    const ended = baseCall({
-      status: CallStatus.ENDED,
-      startedAt: connected.startedAt,
-      endedAt: new Date(),
+    it('cancelling while ringing ends as FAILED and is idempotent', async () => {
+      const id = await startCall();
+      const dto = await service.end(callerId, id, emit);
+      expect(dto.status).toBe(CallStatus.FAILED);
+      emit.mockClear();
+      expect((await service.end(calleeId, id, emit)).status).toBe(
+        CallStatus.FAILED,
+      );
+      expect(emit).not.toHaveBeenCalled();
     });
 
-    repository.findById
-      .mockResolvedValueOnce(ringing)
-      .mockResolvedValueOnce(connecting)
-      .mockResolvedValueOnce(connected);
-    repository.updateStatus
-      .mockResolvedValueOnce(connecting)
-      .mockResolvedValueOnce(connected)
-      .mockResolvedValueOnce(ended);
-    jest.spyOn(service, 'createLiveKitToken').mockResolvedValue({
-      token: 'tok',
-      livekitUrl: 'wss://example.livekit.cloud',
+    it('fails at once and keeps history when the peer is offline', async () => {
+      await expect(
+        service.start(callerId, video, emit, offline),
+      ).rejects.toMatchObject({ code: ErrorCode.CALL_PEER_UNAVAILABLE });
+      expect(emit).not.toHaveBeenCalled();
+      const [row] = [...repo.rows.values()];
+      expect(row?.status).toBe(CallStatus.FAILED);
+      expect(row?.endedAt).toBeInstanceOf(Date);
     });
 
-    const accepted = await service.accept(calleeId, ringing.id, emit);
-    expect(accepted.call.status).toBe(CallStatus.CONNECTING);
-
-    const connectedDto = await service.markConnected(calleeId, ringing.id);
-    expect(connectedDto.status).toBe(CallStatus.CONNECTED);
-
-    const endedDto = await service.end(callerId, ringing.id, emit);
-    expect(endedDto.status).toBe(CallStatus.ENDED);
-  });
-
-  it('reject sets REJECTED', async () => {
-    const ringing = baseCall({ mediaType: CallMediaType.VOICE });
-    const rejected = baseCall({
-      mediaType: CallMediaType.VOICE,
-      status: CallStatus.REJECTED,
-      endedAt: new Date(),
+    it('blocks a second call from a busy caller without a history row', async () => {
+      await startCall();
+      await expect(
+        service.start(callerId, video, emit, online),
+      ).rejects.toMatchObject({ code: ErrorCode.CALL_BUSY });
+      expect(repo.rows.size).toBe(1);
     });
-    repository.findById.mockResolvedValue(ringing);
-    repository.updateStatus.mockResolvedValue(rejected);
-    const dto = await service.reject(calleeId, ringing.id, emit);
-    expect(dto.status).toBe(CallStatus.REJECTED);
-    expect(emit).toHaveBeenCalledWith(
-      'call:rejected',
-      callerId,
-      expect.any(Object),
-    );
+
+    it('records FAILED for a call to a busy peer and keeps their call', async () => {
+      const other = '55555555-5555-4555-a555-555555555555';
+      const busyId = '66666666-6666-4666-a666-666666666666';
+      await repo.create({
+        id: busyId,
+        callerId: other,
+        calleeId,
+        status: CallStatus.CONNECTED,
+      });
+      await expect(
+        service.start(callerId, video, emit, online),
+      ).rejects.toMatchObject({ code: ErrorCode.CALL_BUSY });
+      expect(repo.rows.get(busyId)?.status).toBe(CallStatus.CONNECTED);
+      const mine = [...repo.rows.values()].find((c) => c.callerId === callerId);
+      expect(mine?.status).toBe(CallStatus.FAILED);
+    });
+
+    const stale = '77777777-7777-4777-a777-777777777777';
+    const longAgo = new Date(Date.now() - 3_600_000);
+
+    it.each([
+      [CallStatus.RINGING, CallStatus.MISSED],
+      [CallStatus.CONNECTING, CallStatus.FAILED],
+      [CallStatus.CONNECTED, CallStatus.ENDED],
+    ])('closes a leftover %s call as %s', async (status, closedAs) => {
+      rooms.isEmpty.mockReturnValue(Promise.resolve(true));
+      await repo.create({ id: stale, status, updatedAt: longAgo });
+      await startCall();
+      expect(repo.rows.get(stale)?.status).toBe(closedAs);
+    });
+
+    it('keeps a long call whose room still has people in it', async () => {
+      await repo.create({
+        id: stale,
+        status: CallStatus.CONNECTED,
+        updatedAt: longAgo,
+      });
+      await expect(startCall()).rejects.toMatchObject({
+        code: ErrorCode.CALL_BUSY,
+      });
+      expect(repo.rows.get(stale)?.status).toBe(CallStatus.CONNECTED);
+    });
+
+    it('gives the callee no token before they answer', async () => {
+      const id = await startCall();
+      await expect(service.getToken(calleeId, id)).rejects.toMatchObject({
+        code: ErrorCode.CALL_INVALID_STATE,
+      });
+      await expect(service.getToken(callerId, id)).resolves.toBeDefined();
+      await service.accept(calleeId, id, emit);
+      await expect(service.getToken(calleeId, id)).resolves.toBeDefined();
+    });
   });
 
   it('list requires membership and scopes by conversationId', async () => {

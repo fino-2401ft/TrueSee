@@ -3,7 +3,8 @@ export type SyncOpType =
   | 'MESSAGE_RETRY'
   | 'POST_CREATE'
   | 'POST_UPDATE'
-  | 'POST_DELETE';
+  | 'POST_DELETE'
+  | 'STORY_CREATE';
 
 export type SyncQueueStatus = 'pending' | 'in_flight' | 'failed';
 

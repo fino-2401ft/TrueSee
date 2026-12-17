@@ -26,7 +26,7 @@ async function parseError(
   return { kind: 'api', status: response.status, code };
 }
 
-async function requestJson<T>(
+export async function requestJson<T>(
   fetchImpl: FetchLike,
   url: string,
   init: RequestInit,
@@ -90,6 +90,11 @@ export interface PostsApi {
     cursor?: string,
     limit?: number,
   ): Promise<AuthApiResult<FeedPage>>;
+  userPosts(
+    accessToken: string,
+    userId: string,
+    cursor?: string,
+  ): Promise<AuthApiResult<FeedPage>>;
   like(accessToken: string, postId: string): Promise<AuthApiResult<void>>;
   unlike(accessToken: string, postId: string): Promise<AuthApiResult<void>>;
   listComments(
@@ -152,6 +157,17 @@ export function createPostsApi(
         method: 'GET',
         headers: { Authorization: `Bearer ${accessToken}` },
       });
+    },
+    userPosts(accessToken, userId, cursor) {
+      const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+      return requestJson<FeedPage>(
+        fetchImpl,
+        `${apiBaseUrl}/users/${userId}/posts${query}`,
+        {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
+      );
     },
     like(accessToken, postId) {
       return requestJson<void>(

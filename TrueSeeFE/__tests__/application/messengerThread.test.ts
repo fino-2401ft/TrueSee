@@ -28,7 +28,7 @@ function setup(online = true) {
   const thread = createMessengerThreadUseCases(
     authorizedFetch,
     { send } as unknown as MessagesApi,
-    { setHandlers: () => undefined } as unknown as ChatSocketClient,
+    { subscribe: () => () => undefined } as unknown as ChatSocketClient,
     fake.store as unknown as SqliteMessengerStore,
     () => USER_ID,
     net.connectivity,

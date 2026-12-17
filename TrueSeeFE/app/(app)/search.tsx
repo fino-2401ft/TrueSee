@@ -22,32 +22,62 @@ export default function SearchUsersScreen(): React.JSX.Element {
   const deps = useDeps();
   const router = useRouter();
   const [q, setQ] = useState('');
-  const [items, setItems] = useState<UserSearchHit[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [found, setFound] = useState<{
+    query: string;
+    items: UserSearchHit[];
+    nextCursor: string | null;
+    error: boolean;
+  } | null>(null);
 
-  const trimmedQuery = q.trim();
-  // An empty query shows no results; derive it instead of resetting state.
-  const visibleItems = trimmedQuery ? items : [];
+  const query = q.trim();
+  const results = found?.query === query ? found : null;
+  const loading = query !== '' && !results;
 
   useEffect(() => {
-    const trimmed = q.trim();
-    if (!trimmed) return;
+    if (!query) return;
+    let active = true;
     const handle = setTimeout(() => {
-      void (async () => {
-        setLoading(true);
-        const out = await deps.searchUsers(trimmed);
-        setLoading(false);
-        if (out.kind === 'ok') setItems(out.data.items);
-        else if (out.kind === 'rejected') router.replace('/login');
-      })();
+      void deps.searchUsers(query).then((out) => {
+        // A newer search has started: its results are the ones to show.
+        if (!active) return;
+        if (out.kind === 'rejected') router.replace('/login');
+        else if (out.kind === 'ok') {
+          setFound({ query, ...out.data, error: false });
+        } else setFound({ query, items: [], nextCursor: null, error: true });
+      });
     }, 300);
-    return () => clearTimeout(handle);
-  }, [q, deps, router]);
+    return () => {
+      active = false;
+      clearTimeout(handle);
+    };
+  }, [query, deps, router]);
+
+  async function loadMore(): Promise<void> {
+    const cursor = results?.nextCursor;
+    if (!cursor) return;
+    setFound({ ...results, nextCursor: null });
+    const out = await deps.searchUsers(query, cursor);
+    if (out.kind !== 'ok') return;
+    setFound((prev) =>
+      prev?.query === query
+        ? {
+            ...prev,
+            items: [...prev.items, ...out.data.items],
+            nextCursor: out.data.nextCursor,
+          }
+        : prev,
+    );
+  }
 
   return (
     <View style={styles.screen}>
       <View style={styles.bar}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button">
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
           <Ionicons name="chevron-back" size={22} color={colors.ink} />
         </Pressable>
         <TextInput
@@ -56,6 +86,7 @@ export default function SearchUsersScreen(): React.JSX.Element {
           placeholderTextColor={colors.muted}
           value={q}
           onChangeText={setQ}
+          autoFocus
           autoCapitalize="none"
           autoCorrect={false}
         />
@@ -67,14 +98,21 @@ export default function SearchUsersScreen(): React.JSX.Element {
         />
       ) : null}
       <FlatList
-        data={visibleItems}
+        data={results?.items ?? []}
+        keyboardShouldPersistTaps="handled"
+        onEndReachedThreshold={0.3}
+        onEndReached={() => void loadMore()}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ padding: space.md }}
         ListEmptyComponent={
-          !loading && trimmedQuery ? (
-            <Text style={styles.empty}>No users found.</Text>
-          ) : (
-            <Text style={styles.empty}>Type a username or display name.</Text>
+          loading ? undefined : (
+            <Text style={styles.empty}>
+              {results?.error
+                ? 'Could not search. Check your connection and try again.'
+                : results
+                  ? 'No users found.'
+                  : 'Type a username or display name.'}
+            </Text>
           )
         }
         renderItem={({ item }) => {
@@ -113,7 +151,7 @@ const createStyles = (colors: Palette) =>
       alignItems: 'center',
       gap: space.sm,
       paddingHorizontal: space.md,
-      paddingTop: space.lg,
+      paddingTop: 48,
       paddingBottom: space.sm,
     },
     input: {

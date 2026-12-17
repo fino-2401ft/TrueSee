@@ -158,7 +158,7 @@ export function MessengerListScreen(): React.JSX.Element {
       >
         <Pressable
           style={styles.storyItem}
-          onPress={() => router.push('/messenger/new')}
+          onPress={() => router.push('/stories/new')}
         >
           <View style={styles.storyAvatarWrap}>
             <AvatarCircle

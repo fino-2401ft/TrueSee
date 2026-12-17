@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -27,7 +26,8 @@ import { AvatarCircle } from './AvatarCircle';
 import { BottomNav } from './BottomNav';
 import { CommentsSheet } from './CommentsSheet';
 import { CreatePostDialog } from './CreatePostDialog';
-import { formatCount, formatRelativeTime, storyLabel } from './feedFormat';
+import { StoryRow } from './StoryRow';
+import { formatCount, formatRelativeTime } from './feedFormat';
 
 type Outcome<T> =
   | { kind: 'ok'; data: T }
@@ -72,21 +72,15 @@ interface PostsScreenProps {
   ) => () => void;
 }
 
-interface StoryCard {
-  key: string;
-  kind: 'add' | 'story';
-  name: string;
-  avatarUrl: string | null;
-  coverUrl: string | null;
-}
-
 function FeedPostCard({
   item,
+  onOpenAuthor,
   onLikeToggle,
   onComment,
   onShare,
 }: {
   item: PostItem;
+  onOpenAuthor: () => void;
   onLikeToggle: () => void;
   onComment: () => void;
   onShare: () => void;
@@ -100,37 +94,44 @@ function FeedPostCard({
   return (
     <View style={styles.postCard}>
       <View style={styles.postHeader}>
-        <AvatarCircle
-          url={item.author.avatarUrl}
-          label={authorLabel}
-          size={40}
-        />
-        <View style={styles.postHeaderMeta}>
-          <View style={styles.nameRow}>
-            <Text style={styles.authorName}>{authorLabel}</Text>
-            {item.author.isVerified === true ? (
+        <Pressable
+          style={styles.postAuthor}
+          onPress={onOpenAuthor}
+          accessibilityRole="button"
+          accessibilityLabel={`Open profile: ${authorLabel}`}
+        >
+          <AvatarCircle
+            url={item.author.avatarUrl}
+            label={authorLabel}
+            size={40}
+          />
+          <View style={styles.postHeaderMeta}>
+            <View style={styles.nameRow}>
+              <Text style={styles.authorName}>{authorLabel}</Text>
+              {item.author.isVerified === true ? (
+                <Ionicons
+                  name="checkmark-circle"
+                  size={15}
+                  color={colors.messengerBlue}
+                />
+              ) : null}
+            </View>
+            <View style={styles.timeRow}>
+              <Text style={styles.timeText}>
+                {formatRelativeTime(item.createdAt)}
+              </Text>
               <Ionicons
-                name="checkmark-circle"
-                size={15}
-                color={colors.messengerBlue}
+                name={
+                  item.visibility === 'PUBLIC'
+                    ? 'globe-outline'
+                    : 'people-outline'
+                }
+                size={12}
+                color={colors.muted}
               />
-            ) : null}
+            </View>
           </View>
-          <View style={styles.timeRow}>
-            <Text style={styles.timeText}>
-              {formatRelativeTime(item.createdAt)}
-            </Text>
-            <Ionicons
-              name={
-                item.visibility === 'PUBLIC'
-                  ? 'globe-outline'
-                  : 'people-outline'
-              }
-              size={12}
-              color={colors.muted}
-            />
-          </View>
-        </View>
+        </Pressable>
         <Ionicons name="ellipsis-horizontal" size={18} color={colors.muted} />
       </View>
 
@@ -257,32 +258,6 @@ export function PostsScreen({
   const myAvatarUrl = user?.avatarUrl ?? null;
   const myLabel = user?.displayName ?? user?.username ?? 'You';
 
-  const stories = useMemo((): StoryCard[] => {
-    const add: StoryCard = {
-      key: 'add',
-      kind: 'add',
-      name: 'Add Story',
-      avatarUrl: myAvatarUrl,
-      coverUrl: myAvatarUrl,
-    };
-    const seen = new Set<string>();
-    const fromFeed: StoryCard[] = [];
-    for (const post of items) {
-      if (seen.has(post.author.id)) continue;
-      if (!post.media[0]?.url) continue;
-      seen.add(post.author.id);
-      fromFeed.push({
-        key: post.author.id,
-        kind: 'story',
-        name: storyLabel(post.author.displayName, post.author.username),
-        avatarUrl: post.author.avatarUrl,
-        coverUrl: post.media[0].url,
-      });
-      if (fromFeed.length >= 8) break;
-    }
-    return [add, ...fromFeed];
-  }, [items, myAvatarUrl]);
-
   const refresh = useCallback(async (): Promise<void> => {
     const out = await loadFeed();
     setLoading(false);
@@ -384,61 +359,7 @@ export function PostsScreen({
         </View>
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.stories}
-      >
-        {stories.map((story) =>
-          story.kind === 'add' ? (
-            <Pressable
-              key={story.key}
-              style={styles.storyCard}
-              accessibilityRole="button"
-            >
-              {story.coverUrl ? (
-                <Image
-                  source={{ uri: story.coverUrl }}
-                  style={styles.storyCover}
-                />
-              ) : (
-                <View style={[styles.storyCover, styles.storyCoverEmpty]} />
-              )}
-              <View style={styles.storyScrim} />
-              <View style={styles.addBadge}>
-                <Ionicons name="add" size={18} color={colors.white} />
-              </View>
-              <Text style={styles.storyName}>Add Story</Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              key={story.key}
-              style={styles.storyCard}
-              accessibilityRole="button"
-            >
-              {story.coverUrl ? (
-                <Image
-                  source={{ uri: story.coverUrl }}
-                  style={styles.storyCover}
-                />
-              ) : (
-                <View style={[styles.storyCover, styles.storyCoverEmpty]} />
-              )}
-              <View style={styles.storyScrim} />
-              <View style={styles.storyAvatarRing}>
-                <AvatarCircle
-                  url={story.avatarUrl}
-                  label={story.name}
-                  size={28}
-                />
-              </View>
-              <Text style={styles.storyName} numberOfLines={1}>
-                {story.name}
-              </Text>
-            </Pressable>
-          ),
-        )}
-      </ScrollView>
+      <StoryRow user={user} />
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {loading ? (
@@ -491,6 +412,7 @@ export function PostsScreen({
         renderItem={({ item }) => (
           <FeedPostCard
             item={item}
+            onOpenAuthor={() => router.push(`/users/${item.author.id}`)}
             onLikeToggle={() => {
               void (item.isLikedByMe ? unlike(item.id) : like(item.id)).then(
                 (res) => {
@@ -652,68 +574,6 @@ const createStyles = (colors: Palette) =>
       color: colors.slate,
       fontWeight: '600',
     },
-    stories: { paddingBottom: space.md, gap: 10 },
-    storyCard: {
-      width: 110,
-      height: 168,
-      borderRadius: 16,
-      overflow: 'hidden',
-      backgroundColor: colors.placeholderFill,
-      marginRight: 2,
-    },
-    storyCover: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      width: '100%',
-      height: '100%',
-    },
-    storyCoverEmpty: { backgroundColor: colors.placeholderFillStrong },
-    storyScrim: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundColor: 'rgba(0,0,0,0.18)',
-    },
-    addBadge: {
-      position: 'absolute',
-      bottom: 36,
-      alignSelf: 'center',
-      left: '50%',
-      marginLeft: -14,
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      backgroundColor: colors.brandDeep,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 2,
-      borderColor: colors.surface,
-    },
-    storyAvatarRing: {
-      position: 'absolute',
-      top: 10,
-      left: 10,
-      borderRadius: 16,
-      borderWidth: 2,
-      borderColor: colors.surface,
-    },
-    storyName: {
-      position: 'absolute',
-      left: 8,
-      right: 8,
-      bottom: 10,
-      color: colors.white,
-      fontWeight: '700',
-      fontSize: 12,
-      textShadowColor: 'rgba(0,0,0,0.45)',
-      textShadowOffset: { width: 0, height: 1 },
-      textShadowRadius: 3,
-    },
     postCard: {
       backgroundColor: colors.surface,
       borderRadius: 18,
@@ -726,6 +586,12 @@ const createStyles = (colors: Palette) =>
       elevation: 2,
     },
     postHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    postAuthor: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
     postHeaderMeta: { flex: 1 },
     nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     authorName: { ...type.button, color: colors.ink, fontSize: 15 },

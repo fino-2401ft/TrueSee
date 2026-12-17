@@ -87,6 +87,15 @@ function setup() {
         data: { items: [serverPost()], nextCursor: 'next' },
       }),
     ),
+    userPosts: jest.fn<
+      Promise<AuthApiResult<FeedPage>>,
+      Parameters<PostsApi['userPosts']>
+    >(() =>
+      Promise.resolve({
+        ok: true,
+        data: { items: [serverPost()], nextCursor: 'next' },
+      }),
+    ),
   };
   const uploadsApi = {
     createPostMediaSignature: jest.fn(() => Promise.resolve(SIGNATURE)),
@@ -220,6 +229,29 @@ describe('createPostsUseCases', () => {
     expect(next.kind === 'ok' && next.data.items.map((p) => p.id)).toEqual([
       'server-1',
     ]);
+  });
+
+  it('lists queued posts on my own profile, not on other profiles', async () => {
+    const t = setup();
+    t.postsApi.createPost.mockResolvedValueOnce(NETWORK_DOWN);
+    const queued = await t.posts.createPost('offline', 'PUBLIC', []);
+    const queuedId = queued.kind === 'ok' ? queued.data.id : '';
+
+    const mine = await t.posts.loadUserPosts(USER_ID);
+    const other = await t.posts.loadUserPosts('someone');
+
+    expect(mine.kind === 'ok' && mine.data.items.map((p) => p.id)).toEqual([
+      queuedId,
+      'server-1',
+    ]);
+    expect(other.kind === 'ok' && other.data.items.map((p) => p.id)).toEqual([
+      'server-1',
+    ]);
+    expect(t.postsApi.userPosts).toHaveBeenLastCalledWith(
+      'token',
+      'someone',
+      undefined,
+    );
   });
 
   it('does not list a queued post twice once the server has it', async () => {

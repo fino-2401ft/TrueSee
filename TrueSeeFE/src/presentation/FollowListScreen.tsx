@@ -11,6 +11,7 @@ import { useRouter } from 'expo-router';
 import type { FollowListItem } from '../domain/follow';
 import { space, type, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
+import { AvatarCircle } from './AvatarCircle';
 
 type LoadOutcome =
   | { kind: 'ok'; page: { items: FollowListItem[]; nextCursor: string | null } }
@@ -93,13 +94,11 @@ export function FollowListScreen({
             style={styles.row}
             onPress={() => router.push(`/users/${item.id}`)}
           >
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>
-                {(item.displayName ?? item.username ?? '?')
-                  .slice(0, 1)
-                  .toUpperCase()}
-              </Text>
-            </View>
+            <AvatarCircle
+              url={item.avatarUrl}
+              label={item.displayName ?? item.username ?? '?'}
+              size={42}
+            />
             <View style={styles.meta}>
               <Text style={styles.name}>{item.displayName ?? 'Unnamed'}</Text>
               <Text style={styles.handle}>
@@ -132,7 +131,7 @@ const createStyles = (colors: Palette) =>
       flex: 1,
       backgroundColor: colors.surface,
       padding: space.lg,
-      paddingTop: space.xl,
+      paddingTop: 48,
     },
     back: { marginBottom: space.md, alignSelf: 'flex-start' },
     link: { ...type.button, color: colors.signal },
@@ -151,15 +150,6 @@ const createStyles = (colors: Palette) =>
       borderBottomWidth: 1,
       borderBottomColor: colors.dividerFaint,
     },
-    avatar: {
-      width: 42,
-      height: 42,
-      borderRadius: 21,
-      backgroundColor: colors.avatarFallback,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    avatarText: { color: colors.white, fontWeight: '700' },
     meta: { marginLeft: space.md },
     name: { ...type.body, color: colors.textStrong },
     handle: { ...type.caption, color: colors.textSubtle },

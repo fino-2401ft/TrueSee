@@ -99,9 +99,11 @@ export class PostsRepository {
     viewerId: string,
     limit: number,
     cursor?: string,
+    authorId?: string,
   ): Promise<PostFeedRow[]> {
     const rows = await this.prisma.post.findMany({
       where: {
+        ...(authorId ? { authorId } : {}),
         OR: [
           { authorId: viewerId },
           { visibility: PostVisibility.PUBLIC },

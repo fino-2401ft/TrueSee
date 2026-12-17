@@ -1,16 +1,32 @@
 import { randomUUID } from 'node:crypto';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AccessToken } from 'livekit-server-sdk';
-import { CallStatus, ConversationType } from '../generated/prisma/client.js';
+import {
+  CallStatus,
+  ConversationType,
+  type Call,
+  type CallMediaType,
+} from '../generated/prisma/client.js';
 import { AppError } from '../common/app-error.js';
 import { ErrorCode } from '../common/error-codes.js';
 import { AppConfigService } from '../config/config.module.js';
 import type { CallDto, CallPageDto, CallTokenDto } from './calls.dto.js';
-import { CallsRepository, type CallWithUsers } from './calls.repository.js';
+import { CallRooms } from './call-rooms.js';
+import {
+  ACTIVE_STATUSES,
+  CallsRepository,
+  type CallWithUsers,
+} from './calls.repository.js';
 import type { CallListQueryInput, StartCallInput } from './calls.schemas.js';
 
 /** Clarified ring timeout (FR-003). */
 export const CALL_RING_TIMEOUT_MS = 20_000;
+
+/** A RINGING row older than this lost its timer (e.g. the server restarted). */
+const RINGING_STALE_MS = CALL_RING_TIMEOUT_MS + 5_000;
+
+/** Time both sides get to join the room before an empty one counts as stale. */
+const EMPTY_ROOM_STALE_MS = 30_000;
 
 /** Short-lived LiveKit JWT TTL (research Decision 4). */
 export const LIVEKIT_TOKEN_TTL = '15m';
@@ -36,11 +52,13 @@ function toPublicUser(user: {
 
 @Injectable()
 export class CallsService {
+  private readonly logger = new Logger(CallsService.name);
   private readonly ringTimeouts = new Map<string, NodeJS.Timeout>();
 
   constructor(
     private readonly repository: CallsRepository,
     private readonly config: AppConfigService,
+    private readonly rooms: CallRooms,
   ) {}
 
   private requireLiveKit(): { url: string; apiKey: string; apiSecret: string } {
@@ -111,17 +129,68 @@ export class CallsService {
   ): void {
     this.clearRingTimeout(callId);
     const timeout = setTimeout(() => {
-      void (async () => {
-        const call = await this.repository.findById(callId);
-        if (!call || call.status !== CallStatus.RINGING) return;
-        const updated = await this.repository.updateStatus(callId, {
+      this.ringTimeouts.delete(callId);
+      void this.repository
+        .transition(callId, [CallStatus.RINGING], {
           status: CallStatus.MISSED,
           endedAt: new Date(),
+        })
+        .then((missed) => {
+          if (!missed) return;
+          onMissed(missed);
+          void this.rooms.close(missed.livekitRoomName);
+        })
+        .catch((err: unknown) => {
+          this.logger.error({ err, callId }, 'Could not mark call as missed');
         });
-        onMissed(updated);
-      })();
     }, CALL_RING_TIMEOUT_MS);
     this.ringTimeouts.set(callId, timeout);
+  }
+
+  /**
+   * The user's active call, if it is really still going on. Rows left active
+   * by a server restart or a killed app are closed here; otherwise both users
+   * would stay busy forever.
+   */
+  private async findLiveCall(userId: string): Promise<Call | null> {
+    const call = await this.repository.findActiveForUser(userId);
+    if (!call) return null;
+    const ageMs = Date.now() - call.updatedAt.getTime();
+    if (call.status === CallStatus.RINGING) {
+      if (ageMs < RINGING_STALE_MS) return call;
+    } else if (
+      ageMs < EMPTY_ROOM_STALE_MS ||
+      !(await this.rooms.isEmpty(call.livekitRoomName))
+    ) {
+      return call;
+    }
+    await this.repository.transition(call.id, [call.status], {
+      status:
+        call.status === CallStatus.RINGING
+          ? CallStatus.MISSED
+          : call.status === CallStatus.CONNECTING
+            ? CallStatus.FAILED
+            : CallStatus.ENDED,
+      endedAt: new Date(),
+    });
+    return this.findLiveCall(userId);
+  }
+
+  /** Keeps a call that never rang in the history of both users. */
+  private async recordFailed(params: {
+    conversationId: string;
+    callerId: string;
+    calleeId: string;
+    mediaType: CallMediaType;
+  }): Promise<void> {
+    const id = randomUUID();
+    await this.repository.create({
+      ...params,
+      id,
+      livekitRoomName: `call_${id}`,
+      status: CallStatus.FAILED,
+      endedAt: new Date(),
+    });
   }
 
   async start(
@@ -166,39 +235,29 @@ export class CallsService {
       );
     }
 
-    const callerBusy = await this.repository.findActiveForUser(callerId);
-    if (callerBusy) {
+    if (await this.findLiveCall(callerId)) {
       throw new AppError(
         ErrorCode.CALL_BUSY,
         HttpStatus.CONFLICT,
         'You already have an active call',
       );
     }
-    const calleeBusy = await this.repository.findActiveForUser(peer.userId);
-    if (calleeBusy) {
+    const details = {
+      conversationId: conversation.id,
+      callerId,
+      calleeId: peer.userId,
+      mediaType: input.mediaType,
+    };
+    if (await this.findLiveCall(peer.userId)) {
+      await this.recordFailed(details);
       throw new AppError(
         ErrorCode.CALL_BUSY,
         HttpStatus.CONFLICT,
         'Peer is busy on another call',
       );
     }
-
-    const peerOnline = await isPeerConnected(peer.userId);
-    if (!peerOnline) {
-      const failedRoom = `call_fail_${randomUUID()}`;
-      const failed = await this.repository.create({
-        conversationId: conversation.id,
-        callerId,
-        calleeId: peer.userId,
-        mediaType: input.mediaType,
-        livekitRoomName: failedRoom,
-        status: CallStatus.FAILED,
-      });
-      await this.repository.updateStatus(failed.id, {
-        status: CallStatus.FAILED,
-        endedAt: new Date(),
-        livekitRoomName: `call_${failed.id}`,
-      });
+    if (!(await isPeerConnected(peer.userId))) {
+      await this.recordFailed(details);
       throw new AppError(
         ErrorCode.CALL_PEER_UNAVAILABLE,
         HttpStatus.UNPROCESSABLE_ENTITY,
@@ -206,27 +265,21 @@ export class CallsService {
       );
     }
 
-    const pendingRoom = `pending_${randomUUID()}`;
+    const id = randomUUID();
     const call = await this.repository.create({
-      conversationId: conversation.id,
-      callerId,
-      calleeId: peer.userId,
-      mediaType: input.mediaType,
-      livekitRoomName: pendingRoom,
-    });
-    const withRoom = await this.repository.updateStatus(call.id, {
-      status: CallStatus.RINGING,
-      livekitRoomName: `call_${call.id}`,
+      ...details,
+      id,
+      livekitRoomName: `call_${id}`,
     });
 
-    const dto = this.toDto(withRoom);
+    const dto = this.toDto(call);
     emit('call:incoming', peer.userId, dto);
-    this.scheduleMissed(withRoom.id, (missed) => {
+    this.scheduleMissed(call.id, (missed) => {
       emit('call:ended', missed.callerId, this.toDto(missed));
       emit('call:ended', missed.calleeId, this.toDto(missed));
     });
 
-    const tokens = await this.createLiveKitToken(withRoom, callerId);
+    const tokens = await this.createLiveKitToken(call, callerId);
     return { call: dto, token: tokens.token, livekitUrl: tokens.livekitUrl };
   }
 
@@ -251,7 +304,12 @@ export class CallsService {
         'Only callee can accept',
       );
     }
-    if (call.status !== CallStatus.RINGING) {
+    const updated = await this.repository.transition(
+      callId,
+      [CallStatus.RINGING],
+      { status: CallStatus.CONNECTING },
+    );
+    if (!updated) {
       throw new AppError(
         ErrorCode.CALL_INVALID_STATE,
         HttpStatus.BAD_REQUEST,
@@ -259,9 +317,6 @@ export class CallsService {
       );
     }
     this.clearRingTimeout(callId);
-    const updated = await this.repository.updateStatus(callId, {
-      status: CallStatus.CONNECTING,
-    });
     const dto = this.toDto(updated);
     emit('call:accepted', call.callerId, dto);
     emit('call:accepted', call.calleeId, dto);
@@ -289,7 +344,12 @@ export class CallsService {
         'Only callee can reject',
       );
     }
-    if (call.status !== CallStatus.RINGING) {
+    const updated = await this.repository.transition(
+      callId,
+      [CallStatus.RINGING],
+      { status: CallStatus.REJECTED, endedAt: new Date() },
+    );
+    if (!updated) {
       throw new AppError(
         ErrorCode.CALL_INVALID_STATE,
         HttpStatus.BAD_REQUEST,
@@ -297,13 +357,10 @@ export class CallsService {
       );
     }
     this.clearRingTimeout(callId);
-    const updated = await this.repository.updateStatus(callId, {
-      status: CallStatus.REJECTED,
-      endedAt: new Date(),
-    });
     const dto = this.toDto(updated);
     emit('call:rejected', call.callerId, dto);
     emit('call:rejected', call.calleeId, dto);
+    void this.rooms.close(updated.livekitRoomName);
     return dto;
   }
 
@@ -327,26 +384,26 @@ export class CallsService {
         'Not a call participant',
       );
     }
-    if (
-      call.status === CallStatus.ENDED ||
-      call.status === CallStatus.REJECTED ||
-      call.status === CallStatus.MISSED ||
-      call.status === CallStatus.FAILED
-    ) {
-      return this.toDto(call);
+    const endedAt = new Date();
+    // Two conditional updates, so an accept that lands in between is not lost.
+    const updated =
+      (await this.repository.transition(callId, [CallStatus.RINGING], {
+        status: CallStatus.FAILED,
+        endedAt,
+      })) ??
+      (await this.repository.transition(
+        callId,
+        [CallStatus.CONNECTING, CallStatus.CONNECTED],
+        { status: CallStatus.ENDED, endedAt },
+      ));
+    if (!updated) {
+      return this.toDto((await this.repository.findById(callId)) ?? call);
     }
     this.clearRingTimeout(callId);
-    const wasConnected =
-      call.status === CallStatus.CONNECTED ||
-      call.status === CallStatus.CONNECTING;
-    const updated = await this.repository.updateStatus(callId, {
-      status: wasConnected ? CallStatus.ENDED : CallStatus.FAILED,
-      endedAt: new Date(),
-      startedAt: call.startedAt,
-    });
     const dto = this.toDto(updated);
     emit('call:ended', call.callerId, dto);
     emit('call:ended', call.calleeId, dto);
+    void this.rooms.close(updated.livekitRoomName);
     return dto;
   }
 
@@ -366,22 +423,20 @@ export class CallsService {
         'Not a call participant',
       );
     }
-    if (call.status === CallStatus.CONNECTED) return this.toDto(call);
-    if (
-      call.status !== CallStatus.CONNECTING &&
-      call.status !== CallStatus.RINGING
-    ) {
-      throw new AppError(
-        ErrorCode.CALL_INVALID_STATE,
-        HttpStatus.BAD_REQUEST,
-        'Call cannot connect from this state',
-      );
-    }
-    const updated = await this.repository.updateStatus(callId, {
-      status: CallStatus.CONNECTED,
-      startedAt: call.startedAt ?? new Date(),
-    });
-    return this.toDto(updated);
+    // Not from RINGING: the caller waits in the room before the callee answers.
+    const updated = await this.repository.transition(
+      callId,
+      [CallStatus.CONNECTING],
+      { status: CallStatus.CONNECTED, startedAt: new Date() },
+    );
+    if (updated) return this.toDto(updated);
+    const current = await this.repository.findById(callId);
+    if (current?.status === CallStatus.CONNECTED) return this.toDto(current);
+    throw new AppError(
+      ErrorCode.CALL_INVALID_STATE,
+      HttpStatus.BAD_REQUEST,
+      'Call cannot connect from this state',
+    );
   }
 
   async getToken(userId: string, callId: string): Promise<CallTokenDto> {
@@ -398,6 +453,16 @@ export class CallsService {
         ErrorCode.CALL_FORBIDDEN,
         HttpStatus.FORBIDDEN,
         'Not a call participant',
+      );
+    }
+    // Before answering, the callee must not be able to listen to the caller.
+    const unanswered =
+      call.status === CallStatus.RINGING && call.calleeId === userId;
+    if (!ACTIVE_STATUSES.includes(call.status) || unanswered) {
+      throw new AppError(
+        ErrorCode.CALL_INVALID_STATE,
+        HttpStatus.BAD_REQUEST,
+        'Call is not active',
       );
     }
     const tokens = await this.createLiveKitToken(call, userId);

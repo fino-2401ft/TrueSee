@@ -40,7 +40,8 @@ export class UsersRepository {
     limitPlusOne: number;
     cursor?: string;
   }): Promise<User[]> {
-    const q = input.q.trim();
+    // People often type a username the way it is shown: "@maya".
+    const q = input.q.trim().replace(/^@/, '');
     if (q.length === 0) return Promise.resolve([]);
     return this.prisma.user.findMany({
       where: {

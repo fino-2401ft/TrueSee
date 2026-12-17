@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useKeepAwake } from 'expo-keep-awake';
 import { Ionicons } from '@expo/vector-icons';
 import {
   AudioSession,
@@ -15,45 +15,61 @@ import {
   VideoTrack,
   isTrackReference,
   useLocalParticipant,
+  useRemoteParticipants,
   useTracks,
 } from '@livekit/react-native';
 import { Track } from 'livekit-client';
+import {
+  JOIN_GIVE_UP_MS,
+  PEER_LOST_MS,
+  RING_GIVE_UP_MS,
+  callEndedLabel,
+} from '../domain/call';
 import { useDeps } from './deps';
 import { lightColors as colors, space, type } from '../theme/tokens';
 
-function participantLabel(params: {
-  peerName?: string;
-  status: string;
-}): string {
-  if (params.status === 'ringing') return 'Ringing…';
-  if (params.status === 'connecting') return 'Connecting…';
-  return params.peerName || 'On call';
+type Phase = 'ringing' | 'connecting' | 'live' | 'ended' | 'error';
+
+const ENDED_NOTICE_MS = 1_500;
+
+function statusText(phase: Phase, peerName: string): string {
+  if (phase === 'ringing') return 'Ringing…';
+  if (phase === 'connecting') return 'Connecting…';
+  return peerName;
 }
 
 function CallRoomBody({
   isVideo,
   peerName,
   onEnd,
+  onPeerPresence,
 }: {
   isVideo: boolean;
   peerName: string;
   onEnd: () => void;
+  onPeerPresence: (present: boolean) => void;
 }): React.JSX.Element {
   const { height } = useWindowDimensions();
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled } =
     useLocalParticipant();
+  const peerPresent = useRemoteParticipants().length > 0;
+  useEffect(() => {
+    onPeerPresence(peerPresent);
+  }, [onPeerPresence, peerPresent]);
   const tracks = useTracks([Track.Source.Camera, Track.Source.Microphone]);
   const remoteCameras = tracks.filter(
     (t) =>
       isTrackReference(t) &&
       t.participant.identity !== localParticipant?.identity &&
-      t.source === Track.Source.Camera,
+      t.source === Track.Source.Camera &&
+      !t.publication.isMuted,
   );
   const localCamera = tracks.find(
     (t) =>
       isTrackReference(t) &&
       t.participant.identity === localParticipant?.identity &&
-      t.source === Track.Source.Camera,
+      t.source === Track.Source.Camera &&
+      !t.publication.isMuted,
   );
 
   return (
@@ -64,6 +80,7 @@ function CallRoomBody({
             <VideoTrack
               trackRef={remoteCameras[0]}
               style={styles.remoteVideo}
+              zOrder={0}
             />
           ) : (
             <View style={styles.placeholder}>
@@ -73,7 +90,13 @@ function CallRoomBody({
           )}
           {localCamera && isTrackReference(localCamera) ? (
             <View style={styles.localPip}>
-              <VideoTrack trackRef={localCamera} style={styles.localVideo} />
+              {/* Android draws video surfaces in zOrder, not in view order. */}
+              <VideoTrack
+                trackRef={localCamera}
+                style={styles.localVideo}
+                zOrder={1}
+                mirror
+              />
             </View>
           ) : null}
         </View>
@@ -91,7 +114,9 @@ function CallRoomBody({
         <Pressable
           style={styles.controlBtn}
           onPress={() => {
-            void localParticipant?.setMicrophoneEnabled(!isMicrophoneEnabled);
+            localParticipant
+              ?.setMicrophoneEnabled(!isMicrophoneEnabled)
+              .catch(() => undefined);
           }}
           accessibilityLabel={isMicrophoneEnabled ? 'Mute' : 'Unmute'}
         >
@@ -105,7 +130,9 @@ function CallRoomBody({
           <Pressable
             style={styles.controlBtn}
             onPress={() => {
-              void localParticipant?.setCameraEnabled(!isCameraEnabled);
+              localParticipant
+                ?.setCameraEnabled(!isCameraEnabled)
+                .catch(() => undefined);
             }}
             accessibilityLabel={isCameraEnabled ? 'Camera off' : 'Camera on'}
           >
@@ -144,43 +171,120 @@ export function CallScreen(): React.JSX.Element {
   const peerName = params.peer
     ? decodeURIComponent(String(params.peer))
     : 'Peer';
+  const role = params.role === 'caller' ? 'caller' : 'callee';
   const [token] = useState(params.token ? String(params.token) : '');
   const [livekitUrl] = useState(params.url ? String(params.url) : '');
-  const [phase, setPhase] = useState<'loading' | 'ringing' | 'live' | 'error'>(
-    params.token && params.url ? 'live' : 'loading',
+  const [phase, setPhase] = useState<Phase>(() => {
+    if (!token || !livekitUrl) return 'error';
+    return role === 'caller' ? 'ringing' : 'connecting';
+  });
+  const [notice, setNotice] = useState('');
+  const [peerPresent, setPeerPresent] = useState(false);
+  const focused = useIsFocused();
+  const overRef = useRef(false);
+  useKeepAwake();
+
+  /** Shows why the call is over; leaving the room stops camera and mic. */
+  const showOver = useCallback((next: 'ended' | 'error', label: string) => {
+    if (overRef.current) return;
+    overRef.current = true;
+    setNotice(label);
+    setPhase(next);
+  }, []);
+
+  /** Ends the call from this side: hang up, time-out or lost connection. */
+  const endCall = useCallback(
+    (label = 'Call ended', next: 'ended' | 'error' = 'ended') => {
+      if (overRef.current) return;
+      showOver(next, label);
+      void deps.endCall(callId);
+    },
+    [callId, deps, showOver],
   );
-  const [error, setError] = useState<string | null>(null);
-  const [ending, setEnding] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      await AudioSession.startAudioSession();
-      if (!token || !livekitUrl) {
-        setPhase('error');
-        setError('Missing LiveKit credentials for this call.');
-      } else if (!cancelled) {
-        setPhase(params.role === 'caller' ? 'ringing' : 'live');
-      }
-    })();
+    void AudioSession.startAudioSession();
     return () => {
-      cancelled = true;
       void AudioSession.stopAudioSession();
     };
-  }, [token, livekitUrl, params.role]);
+  }, []);
 
-  const endCall = useCallback(async () => {
-    if (ending) return;
-    setEnding(true);
-    await deps.endCall(callId);
-    if (router.canGoBack()) router.back();
-    else router.replace('/messenger');
-  }, [callId, deps, ending, router]);
+  useEffect(() => {
+    return deps.subscribeChatSocket({
+      onCallAccepted: (call) => {
+        if (call.id !== callId) return;
+        setPhase((cur) => (cur === 'ringing' ? 'connecting' : cur));
+      },
+      onCallRejected: (call) => {
+        if (call.id === callId) {
+          showOver('ended', callEndedLabel(call.status, role));
+        }
+      },
+      onCallEnded: (call) => {
+        if (call.id === callId) {
+          showOver('ended', callEndedLabel(call.status, role));
+        }
+      },
+    });
+  }, [callId, deps, role, showOver]);
 
-  const onConnected = useCallback(() => {
-    setPhase('live');
-    void deps.markCallConnected(callId);
-  }, [callId, deps]);
+  const onPeerPresence = useCallback(
+    (present: boolean) => {
+      setPeerPresent(present);
+      if (!present || overRef.current) return;
+      setPhase('live');
+      void deps.markCallConnected(callId);
+    },
+    [callId, deps],
+  );
+
+  // Covers lost socket events and a peer whose app was closed mid-call.
+  useEffect(() => {
+    const limit =
+      phase === 'ringing'
+        ? { ms: RING_GIVE_UP_MS, label: 'No answer' }
+        : phase === 'connecting'
+          ? { ms: JOIN_GIVE_UP_MS, label: 'Could not connect the call' }
+          : phase === 'live' && !peerPresent
+            ? { ms: PEER_LOST_MS, label: 'Call ended' }
+            : null;
+    if (!limit) return;
+    const timer = setTimeout(() => endCall(limit.label), limit.ms);
+    return () => clearTimeout(timer);
+  }, [endCall, peerPresent, phase]);
+
+  // Leaving with the back button also hangs up.
+  const endOnLeave = useRef(endCall);
+  useEffect(() => {
+    endOnLeave.current = endCall;
+  }, [endCall]);
+  useEffect(() => () => endOnLeave.current(), []);
+
+  // Only the visible screen may navigate: a new call can open on top of it.
+  useEffect(() => {
+    if (phase !== 'ended' || !focused) return;
+    const timer = setTimeout(() => {
+      if (router.canGoBack()) router.back();
+      else router.replace('/messenger');
+    }, ENDED_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [focused, phase, router]);
+
+  const onDisconnected = useCallback(() => endCall(), [endCall]);
+  const onError = useCallback(
+    (err: Error) => {
+      const denied = /permission|denied|not ?allowed|not authorized/i.test(
+        `${err.name} ${err.message}`,
+      );
+      endCall(
+        denied
+          ? 'Camera or microphone permission was denied. Enable it in Settings and try again.'
+          : 'Could not connect the call. Check your connection and try again.',
+        'error',
+      );
+    },
+    [endCall],
+  );
 
   const roomOptions = useMemo(
     () => ({
@@ -189,18 +293,19 @@ export function CallScreen(): React.JSX.Element {
     [],
   );
 
-  if (phase === 'loading') {
+  if (phase === 'ended') {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.messengerBlue} />
+        <Text style={styles.peerName}>{peerName}</Text>
+        <Text style={styles.voiceHint}>{notice}</Text>
       </View>
     );
   }
 
-  if (phase === 'error' || !token || !livekitUrl) {
+  if (phase === 'error') {
     return (
       <View style={styles.center}>
-        <Text style={styles.errorText}>{error ?? 'Call unavailable'}</Text>
+        <Text style={styles.errorText}>{notice || 'Call unavailable'}</Text>
         <Pressable onPress={() => router.back()} style={styles.backLink}>
           <Text style={styles.backLinkText}>Go back</Text>
         </Pressable>
@@ -211,12 +316,7 @@ export function CallScreen(): React.JSX.Element {
   return (
     <View style={styles.screen}>
       <View style={styles.topBar}>
-        <Text style={styles.statusLabel}>
-          {participantLabel({
-            peerName,
-            status: phase === 'ringing' ? 'ringing' : 'live',
-          })}
-        </Text>
+        <Text style={styles.statusLabel}>{statusText(phase, peerName)}</Text>
       </View>
       <LiveKitRoom
         serverUrl={livekitUrl}
@@ -225,25 +325,14 @@ export function CallScreen(): React.JSX.Element {
         audio
         video={isVideo}
         options={roomOptions}
-        onConnected={onConnected}
-        onDisconnected={() => {
-          void endCall();
-        }}
-        onError={(err) => {
-          const msg = err.message || 'Call media error';
-          const permissionish = /permission|denied|not authorized/i.test(msg);
-          setError(
-            permissionish
-              ? 'Camera or microphone permission was denied. Enable it in Settings and try again.'
-              : msg,
-          );
-          setPhase('error');
-        }}
+        onDisconnected={onDisconnected}
+        onError={onError}
       >
         <CallRoomBody
           isVideo={isVideo}
           peerName={peerName}
-          onEnd={() => void endCall()}
+          onEnd={() => endCall()}
+          onPeerPresence={onPeerPresence}
         />
       </LiveKitRoom>
     </View>

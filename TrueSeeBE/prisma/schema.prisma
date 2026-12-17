@@ -52,6 +52,9 @@ model User {
   callsStarted          Call[]         @relation("callCaller")
   callsReceived         Call[]         @relation("callCallee")
   devicePushTokens      DevicePushToken[]
+  stories               Story[]
+  storyViews            StoryView[]
+  storyReactions        StoryReaction[]
 }
 
 enum PostVisibility {
@@ -364,4 +367,45 @@ model MessageReadReceipt {
 
   @@id([messageId, userId])
   @@index([userId, readAt])
+}
+
+/// A photo or video shown to followers for 24 hours.
+model Story {
+  id              String          @id @default(uuid()) @db.Uuid
+  authorId        String          @db.Uuid
+  clientStoryId   String          @db.Uuid
+  mediaType       PostMediaType
+  mediaUrl        String
+  durationSeconds Float?
+  caption         String?
+  location        String?
+  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
+  expiresAt       DateTime        @db.Timestamptz(6)
+  author          User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  views           StoryView[]
+  reactions       StoryReaction[]
+
+  @@unique([authorId, clientStoryId])
+  @@index([authorId, expiresAt])
+}
+
+model StoryView {
+  storyId   String   @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  story     Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([storyId, userId])
+}
+
+model StoryReaction {
+  storyId   String   @db.Uuid
+  userId    String   @db.Uuid
+  emoji     String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  story     Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([storyId, userId])
 }

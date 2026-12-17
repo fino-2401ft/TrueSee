@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -9,35 +9,20 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import type { AuthUser } from '../domain/auth';
-import type {
-  ProfileShareItem,
-  ProfileSharePage,
-} from '../domain/notification';
-import type { FeedPage, PostItem } from '../domain/post';
+import type { ProfileShareItem } from '../domain/notification';
+import type { PostItem } from '../domain/post';
 import type { PublicProfile } from '../domain/profile';
 import { space, type, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AvatarCircle } from './AvatarCircle';
 import { BottomNav } from './BottomNav';
+import { CommentsSheet } from './CommentsSheet';
+import { useDeps } from './deps';
 import { formatCount, formatRelativeTime } from './feedFormat';
-
-type Outcome<T> =
-  | { kind: 'ok'; data: T }
-  | { kind: 'rejected' }
-  | { kind: 'offline' }
-  | { kind: 'error'; message: string };
-
-interface ProfileScreenProps {
-  user: AuthUser | null;
-  loadFeed: (cursor?: string) => Promise<Outcome<FeedPage>>;
-  loadProfileById?: (id: string) => Promise<Outcome<PublicProfile>>;
-  listShares?: (userId: string) => Promise<Outcome<ProfileSharePage>>;
-  like: (postId: string) => Promise<Outcome<void>>;
-  unlike: (postId: string) => Promise<Outcome<void>>;
-  onOpenComments?: (post: PostItem) => void;
-}
+import { useAuthStore } from './useAuthStore';
 
 const COVER_FALLBACK =
   'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200&h=600&fit=crop';
@@ -49,115 +34,196 @@ function formatJoined(iso?: string): string {
   return `Joined ${d.toLocaleString('en-US', { month: 'long', year: 'numeric' })}`;
 }
 
+function fromAuthUser(user: AuthUser): PublicProfile {
+  return {
+    ...user,
+    username: user.username ?? null,
+    displayName: user.displayName ?? null,
+    avatarUrl: user.avatarUrl ?? null,
+    bio: user.bio ?? null,
+    createdAt: user.createdAt ?? '',
+  };
+}
+
+/** The signed-in user's own profile, or anyone else's. */
 export function ProfileScreen({
-  user,
-  loadFeed,
-  loadProfileById,
-  listShares,
-  like,
-  unlike,
-  onOpenComments,
-}: ProfileScreenProps): React.JSX.Element {
+  userId,
+}: {
+  userId: string;
+}): React.JSX.Element {
   const colors = useColors();
   const styles = useThemedStyles(createStyles);
+  const insets = useSafeAreaInsets();
   const router = useRouter();
-  const [profile, setProfile] = useState<PublicProfile | null>(null);
+  const deps = useDeps();
+  const user = useAuthStore(deps.authStore, (s) => s.user);
+  const isMe = user?.id === userId;
+  const me = isMe ? user : null;
+
+  const [loaded, setLoaded] = useState<PublicProfile | null>(null);
   const [posts, setPosts] = useState<PostItem[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
   const [shares, setShares] = useState<ProfileShareItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [commentsPost, setCommentsPost] = useState<PostItem | null>(null);
 
-  const refresh = useCallback(async (): Promise<void> => {
-    if (!user?.id) return;
-    setLoading(true);
-    setError(null);
-
-    const profileOut = loadProfileById ? await loadProfileById(user.id) : null;
-    if (profileOut?.kind === 'rejected') {
-      router.replace('/login');
-      return;
-    }
-    if (profileOut?.kind === 'ok') {
-      setProfile(profileOut.data);
-    } else {
-      setProfile({
-        id: user.id,
-        username: user.username ?? null,
-        displayName: user.displayName ?? null,
-        avatarUrl: user.avatarUrl ?? null,
-        coverUrl: user.coverUrl ?? null,
-        bio: user.bio ?? null,
-        category: user.category ?? null,
-        location: user.location ?? null,
-        website: user.website ?? null,
-        work: user.work ?? null,
-        isVerified: user.isVerified,
-        createdAt: user.createdAt ?? new Date().toISOString(),
-        postsCount: user.postsCount,
-        followerCount: user.followerCount,
-        followingCount: user.followingCount,
-      });
-    }
-
-    const feedOut = await loadFeed();
-    if (feedOut.kind === 'rejected') {
-      setLoading(false);
-      router.replace('/login');
-      return;
-    }
-    if (feedOut.kind === 'ok') {
-      setPosts(feedOut.data.items.filter((p) => p.author.id === user.id));
-    } else {
-      setError('Could not load profile posts.');
-    }
-
-    if (listShares) {
-      const sharesOut = await listShares(user.id);
-      if (sharesOut.kind === 'ok') {
-        setShares(sharesOut.data.items);
-      }
-    }
-    setLoading(false);
-  }, [listShares, loadFeed, loadProfileById, router, user]);
-
+  // `me` changes after editing the profile, which loads it again.
   useEffect(() => {
-    const t = setTimeout(() => {
-      void refresh();
-    }, 0);
-    return () => clearTimeout(t);
-  }, [refresh]);
-
-  const display = useMemo(() => {
-    const name = profile?.displayName ?? user?.displayName ?? 'You';
-    const handle = profile?.username ?? user?.username;
-    return {
-      name,
-      handle: handle ? `@${handle}` : null,
-      bio: profile?.bio ?? user?.bio ?? null,
-      location: profile?.location ?? user?.location ?? null,
-      work: profile?.work ?? user?.work ?? null,
-      coverUrl: profile?.coverUrl ?? user?.coverUrl ?? COVER_FALLBACK,
-      avatarUrl: profile?.avatarUrl ?? user?.avatarUrl ?? null,
-      postsCount: profile?.postsCount ?? user?.postsCount ?? posts.length,
-      followers: profile?.followerCount ?? user?.followerCount ?? 0,
-      following: profile?.followingCount ?? user?.followingCount ?? 0,
-      createdAt: profile?.createdAt ?? user?.createdAt,
-      isVerified: profile?.isVerified ?? user?.isVerified,
+    let active = true;
+    const load = async (): Promise<void> => {
+      const [profileOut, postsOut, sharesOut] = await Promise.all([
+        deps.loadUserProfileById(userId),
+        deps.loadUserPosts(userId),
+        deps.listUserShares(userId),
+      ]);
+      if (!active) return;
+      setLoading(false);
+      if (profileOut.kind === 'rejected' || postsOut.kind === 'rejected') {
+        router.replace('/login');
+        return;
+      }
+      if (profileOut.kind === 'ok') setLoaded(profileOut.profile);
+      if (postsOut.kind === 'ok') {
+        setPosts(postsOut.data.items);
+        setCursor(postsOut.data.nextCursor);
+      }
+      if (sharesOut.kind === 'ok') setShares(sharesOut.data.items);
+      setError(
+        profileOut.kind === 'offline' || postsOut.kind === 'offline'
+          ? 'Cannot reach the server.'
+          : postsOut.kind === 'ok'
+            ? null
+            : 'Could not load profile posts.',
+      );
     };
-  }, [profile, user, posts.length]);
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [deps, me, router, userId]);
+
+  const profile = loaded ?? (me ? fromAuthUser(me) : null);
+
+  function patchPost(id: string, change: (post: PostItem) => PostItem): void {
+    setPosts((prev) => prev.map((p) => (p.id === id ? change(p) : p)));
+  }
+
+  async function loadMore(): Promise<void> {
+    if (!cursor) return;
+    setCursor(null);
+    const next = await deps.loadUserPosts(userId, cursor);
+    if (next.kind === 'ok') {
+      setPosts((prev) => [...prev, ...next.data.items]);
+      setCursor(next.data.nextCursor);
+    } else setCursor(cursor);
+  }
+
+  async function toggleFollow(): Promise<void> {
+    if (!profile || busy) return;
+    const following = profile.isFollowedByMe === true;
+    setBusy(true);
+    setError(null);
+    const result = following
+      ? await deps.unfollowUser(userId)
+      : await deps.followUser(userId);
+    if (result.kind === 'ok') {
+      setLoaded({
+        ...profile,
+        isFollowedByMe: !following,
+        followerCount: Math.max(
+          0,
+          (profile.followerCount ?? 0) + (following ? -1 : 1),
+        ),
+      });
+      // Posts for followers only appear or disappear with this change.
+      const postsOut = await deps.loadUserPosts(userId);
+      if (postsOut.kind === 'ok') {
+        setPosts(postsOut.data.items);
+        setCursor(postsOut.data.nextCursor);
+      }
+    } else if (result.kind === 'rejected') router.replace('/login');
+    else {
+      setError(
+        result.kind === 'offline'
+          ? 'Cannot reach the server.'
+          : 'Could not update follow state.',
+      );
+    }
+    setBusy(false);
+  }
+
+  async function openChat(): Promise<void> {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const chat = await deps.createDirectChat(userId);
+    setBusy(false);
+    if (chat.kind === 'ok') router.push(`/messenger/${chat.data.id}`);
+    else if (chat.kind === 'rejected') router.replace('/login');
+    else setError('Could not open the chat.');
+  }
+
+  const backButton = isMe ? null : (
+    <Pressable
+      style={[styles.back, { top: insets.top + 8 }]}
+      onPress={() => {
+        if (router.canGoBack()) router.back();
+        else router.replace('/home');
+      }}
+      accessibilityRole="button"
+      accessibilityLabel="Back"
+    >
+      <Ionicons name="chevron-back" size={22} color="#fff" />
+    </Pressable>
+  );
+
+  if (!profile) {
+    return (
+      <View style={[styles.screen, styles.center]}>
+        {loading ? (
+          <ActivityIndicator color={colors.signal} />
+        ) : (
+          <Text style={styles.empty}>
+            {error ?? 'This profile is not available.'}
+          </Text>
+        )}
+        {backButton}
+      </View>
+    );
+  }
+
+  const following = profile.isFollowedByMe === true;
+  const display = {
+    name: profile.displayName ?? profile.username ?? (isMe ? 'You' : 'User'),
+    handle: profile.username ? `@${profile.username}` : null,
+    bio: profile.bio,
+    location: profile.location ?? null,
+    work: profile.work ?? null,
+    coverUrl: profile.coverUrl ?? COVER_FALLBACK,
+    avatarUrl: profile.avatarUrl,
+    postsCount: profile.postsCount ?? posts.length,
+    followers: profile.followerCount ?? 0,
+    following: profile.followingCount ?? 0,
+    createdAt: profile.createdAt,
+    isVerified: profile.isVerified,
+  };
 
   const header = (
     <View>
       <View style={styles.coverWrap}>
         <Image source={{ uri: display.coverUrl }} style={styles.cover} />
-        <Pressable
-          style={styles.coverEdit}
-          onPress={() => router.push('/edit-profile')}
-          accessibilityRole="button"
-        >
-          <Ionicons name="camera" size={14} color={colors.white} />
-          <Text style={styles.coverEditText}>Edit</Text>
-        </Pressable>
+        {isMe ? (
+          <Pressable
+            style={styles.coverEdit}
+            onPress={() => router.push('/edit-profile')}
+            accessibilityRole="button"
+          >
+            <Ionicons name="camera" size={14} color={colors.white} />
+            <Text style={styles.coverEditText}>Edit</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <View style={styles.avatarBlock}>
@@ -167,13 +233,15 @@ export function ProfileScreen({
             label={display.name}
             size={108}
           />
-          <Pressable
-            style={styles.avatarCam}
-            onPress={() => router.push('/edit-profile')}
-            accessibilityRole="button"
-          >
-            <Ionicons name="camera" size={14} color={colors.white} />
-          </Pressable>
+          {isMe ? (
+            <Pressable
+              style={styles.avatarCam}
+              onPress={() => router.push('/edit-profile')}
+              accessibilityRole="button"
+            >
+              <Ionicons name="camera" size={14} color={colors.white} />
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
@@ -205,45 +273,96 @@ export function ProfileScreen({
           <Text style={styles.statNum}>{formatCount(display.postsCount)}</Text>
           <Text style={styles.statLabel}>Posts</Text>
         </View>
-        <View style={styles.stat}>
+        <Pressable
+          style={styles.stat}
+          onPress={() => router.push(`/users/${userId}/followers`)}
+          accessibilityRole="button"
+        >
           <Text style={styles.statNum}>{formatCount(display.followers)}</Text>
           <Text style={styles.statLabel}>Followers</Text>
-        </View>
-        <View style={styles.stat}>
+        </Pressable>
+        <Pressable
+          style={styles.stat}
+          onPress={() => router.push(`/users/${userId}/following`)}
+          accessibilityRole="button"
+        >
           <Text style={styles.statNum}>{formatCount(display.following)}</Text>
           <Text style={styles.statLabel}>Following</Text>
-        </View>
+        </Pressable>
       </View>
 
-      <View style={styles.actions}>
-        <Pressable style={styles.storyBtn} accessibilityRole="button">
-          <Ionicons name="add" size={18} color={colors.white} />
-          <Text style={styles.storyBtnText}>Story</Text>
-        </Pressable>
-        <Pressable
-          style={styles.editBtn}
-          onPress={() => router.push('/edit-profile')}
-          accessibilityRole="button"
-        >
-          <Ionicons name="pencil" size={15} color={colors.brandNavyText} />
-          <Text style={styles.editBtnText}>Edit Profile</Text>
-        </Pressable>
-        <Pressable
-          style={styles.moreBtn}
-          onPress={() => router.push('/settings')}
-          accessibilityRole="button"
-          accessibilityLabel="Settings"
-        >
-          <Ionicons name="ellipsis-horizontal" size={18} color={colors.slate} />
-        </Pressable>
-      </View>
+      {isMe ? (
+        <View style={styles.actions}>
+          <Pressable
+            style={styles.storyBtn}
+            accessibilityRole="button"
+            onPress={() => router.push('/stories/new')}
+          >
+            <Ionicons name="add" size={18} color={colors.white} />
+            <Text style={styles.storyBtnText}>Story</Text>
+          </Pressable>
+          <Pressable
+            style={styles.editBtn}
+            onPress={() => router.push('/edit-profile')}
+            accessibilityRole="button"
+          >
+            <Ionicons name="pencil" size={15} color={colors.brandNavyText} />
+            <Text style={styles.editBtnText}>Edit Profile</Text>
+          </Pressable>
+          <Pressable
+            style={styles.moreBtn}
+            onPress={() => router.push('/settings')}
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+          >
+            <Ionicons
+              name="ellipsis-horizontal"
+              size={18}
+              color={colors.slate}
+            />
+          </Pressable>
+        </View>
+      ) : (
+        <View style={styles.actions}>
+          <Pressable
+            style={following ? styles.editBtn : styles.storyBtn}
+            onPress={() => void toggleFollow()}
+            disabled={busy}
+            accessibilityRole="button"
+          >
+            <Ionicons
+              name={following ? 'checkmark' : 'person-add'}
+              size={16}
+              color={following ? colors.brandNavyText : colors.white}
+            />
+            <Text style={following ? styles.editBtnText : styles.storyBtnText}>
+              {following ? 'Following' : 'Follow'}
+            </Text>
+          </Pressable>
+          <Pressable
+            style={styles.editBtn}
+            onPress={() => void openChat()}
+            disabled={busy}
+            accessibilityRole="button"
+          >
+            <Ionicons
+              name="chatbubble-ellipses"
+              size={16}
+              color={colors.brandNavyText}
+            />
+            <Text style={styles.editBtnText}>Message</Text>
+          </Pressable>
+        </View>
+      )}
 
       <View style={styles.detailsCard}>
         <View style={styles.detailsHeader}>
           <Text style={styles.detailsTitle}>Details</Text>
-          <Pressable onPress={() => router.push('/edit-profile')}>
-            <Text style={styles.detailsEdit}>Edit details</Text>
-          </Pressable>
+          {isMe ? (
+            <Pressable onPress={() => router.push('/edit-profile')}>
+              <Text style={styles.detailsEdit}>Edit details</Text>
+            </Pressable>
+          ) : null}
         </View>
         {display.work ? (
           <View style={styles.detailRow}>
@@ -332,6 +451,8 @@ export function ProfileScreen({
         keyExtractor={(item) => item.id}
         ListHeaderComponent={header}
         contentContainerStyle={styles.list}
+        onEndReachedThreshold={0.3}
+        onEndReached={() => void loadMore()}
         renderItem={({ item }) => (
           <View style={styles.postCard}>
             <View style={styles.postHeader}>
@@ -391,21 +512,16 @@ export function ProfileScreen({
                 style={styles.actionBtn}
                 onPress={() => {
                   void (
-                    item.isLikedByMe ? unlike(item.id) : like(item.id)
+                    item.isLikedByMe
+                      ? deps.unlikePost(item.id)
+                      : deps.likePost(item.id)
                   ).then((res) => {
                     if (res.kind !== 'ok') return;
-                    setPosts((prev) =>
-                      prev.map((p) =>
-                        p.id === item.id
-                          ? {
-                              ...p,
-                              isLikedByMe: !p.isLikedByMe,
-                              likesCount:
-                                p.likesCount + (p.isLikedByMe ? -1 : 1),
-                            }
-                          : p,
-                      ),
-                    );
+                    patchPost(item.id, (p) => ({
+                      ...p,
+                      isLikedByMe: !p.isLikedByMe,
+                      likesCount: p.likesCount + (p.isLikedByMe ? -1 : 1),
+                    }));
                   });
                 }}
               >
@@ -418,7 +534,7 @@ export function ProfileScreen({
               </Pressable>
               <Pressable
                 style={styles.actionBtn}
-                onPress={() => onOpenComments?.(item)}
+                onPress={() => setCommentsPost(item)}
               >
                 <Ionicons
                   name="chatbubble-outline"
@@ -427,7 +543,18 @@ export function ProfileScreen({
                 />
                 <Text style={styles.actionLabel}>Comment</Text>
               </Pressable>
-              <Pressable style={styles.actionBtn}>
+              <Pressable
+                style={styles.actionBtn}
+                onPress={() => {
+                  void deps.sharePost(item.id).then((res) => {
+                    if (res.kind !== 'ok') return;
+                    patchPost(item.id, (p) => ({
+                      ...p,
+                      sharesCount: p.sharesCount + 1,
+                    }));
+                  });
+                }}
+              >
                 <Feather name="share" size={16} color={colors.slate} />
                 <Text style={styles.actionLabel}>Share</Text>
               </Pressable>
@@ -437,14 +564,37 @@ export function ProfileScreen({
         ListEmptyComponent={
           !loading ? (
             <Text style={styles.empty}>
-              No posts yet. Share something authentic.
+              {isMe
+                ? 'No posts yet. Share something authentic.'
+                : 'No posts yet.'}
             </Text>
           ) : (
             <View />
           )
         }
       />
-      <BottomNav active="profile" />
+      {backButton}
+      {isMe ? <BottomNav active="profile" /> : null}
+      <CommentsSheet
+        key={commentsPost?.id ?? 'comments-closed'}
+        visible={commentsPost != null}
+        post={commentsPost}
+        user={user}
+        listComments={deps.listComments}
+        comment={deps.commentPost}
+        updateComment={deps.updateComment}
+        deleteComment={deps.deleteComment}
+        onClose={() => setCommentsPost(null)}
+        onCommented={(postId) => {
+          const addOne = (p: PostItem): PostItem => ({
+            ...p,
+            commentsCount: p.commentsCount + 1,
+          });
+          patchPost(postId, addOne);
+          setCommentsPost((p) => (p?.id === postId ? addOne(p) : p));
+        }}
+        onSessionRejected={() => router.replace('/login')}
+      />
     </View>
   );
 }
@@ -452,6 +602,17 @@ export function ProfileScreen({
 const createStyles = (colors: Palette) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.canvas },
+    center: { alignItems: 'center', justifyContent: 'center' },
+    back: {
+      position: 'absolute',
+      left: 12,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: 'rgba(15,23,42,0.55)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     list: { paddingBottom: 120 },
     sharesBlock: {
       marginTop: space.md,

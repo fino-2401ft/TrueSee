@@ -139,52 +139,48 @@ export function ChatThreadScreen({
       } else if (hist.kind === 'error') {
         setError(hist.message);
       }
-      const token = await deps.getAccessToken();
-      if (token) {
-        deps.connectChatSocket(token);
-        deps.setChatSocketHandlers({
-          onMessageNew: (message) => {
-            if (message.conversationId !== conversationId) return;
-            mergeMessage({
-              ...message,
-              localStatus:
-                message.senderId === myId
-                  ? (message.localStatus ?? 'sent')
-                  : undefined,
-            });
-            if (message.senderId !== myId) {
-              void deps.ackMessageDelivered(message.id);
-              void deps.markConversationRead(conversationId);
-            }
-          },
-          onMessageSent: (message) => {
-            if (message.conversationId === conversationId) {
-              mergeMessage({ ...message, localStatus: 'sent' });
-            }
-          },
-          onReceipt: (payload) => {
-            if (payload.conversationId !== conversationId) return;
-            setMessages((prev) =>
-              prev.map((m) => {
-                if (m.id !== payload.messageId) return m;
-                if (payload.type === 'delivered') {
-                  return {
-                    ...m,
-                    localStatus:
-                      m.localStatus === 'read' ? 'read' : 'delivered',
-                  };
-                }
-                return { ...m, localStatus: 'read' };
-              }),
-            );
-          },
-        });
-        deps.joinChatConversation(conversationId);
-      }
+      deps.joinChatConversation(conversationId);
       setLoading(false);
     })();
+    const unsubscribe = deps.subscribeChatSocket({
+      onMessageNew: (message) => {
+        if (message.conversationId !== conversationId) return;
+        mergeMessage({
+          ...message,
+          localStatus:
+            message.senderId === myId
+              ? (message.localStatus ?? 'sent')
+              : undefined,
+        });
+        if (message.senderId !== myId) {
+          void deps.ackMessageDelivered(message.id);
+          void deps.markConversationRead(conversationId);
+        }
+      },
+      onMessageSent: (message) => {
+        if (message.conversationId === conversationId) {
+          mergeMessage({ ...message, localStatus: 'sent' });
+        }
+      },
+      onReceipt: (payload) => {
+        if (payload.conversationId !== conversationId) return;
+        setMessages((prev) =>
+          prev.map((m) => {
+            if (m.id !== payload.messageId) return m;
+            if (payload.type === 'delivered') {
+              return {
+                ...m,
+                localStatus: m.localStatus === 'read' ? 'read' : 'delivered',
+              };
+            }
+            return { ...m, localStatus: 'read' };
+          }),
+        );
+      },
+    });
     return () => {
       cancelled = true;
+      unsubscribe();
       deps.leaveChatConversation(conversationId);
     };
   }, [conversationId, deps, mergeMessage, myId]);

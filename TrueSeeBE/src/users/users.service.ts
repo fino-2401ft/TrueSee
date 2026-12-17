@@ -8,6 +8,8 @@ import {
   PostsService,
   type ProfileSharePageDto,
 } from '../posts/posts.service.js';
+import type { FeedPageDto } from '../posts/posts.dto.js';
+import type { FeedQueryInput } from '../posts/posts.schemas.js';
 import { assertAllowedAvatarUrl } from './avatar-url.js';
 import { isValidBio, normalizeBio } from './bio.js';
 import { isValidDisplayName, normalizeDisplayName } from './display-name.js';
@@ -80,12 +82,8 @@ export class UsersService {
     private readonly posts: PostsService,
   ) {}
 
-  async listShares(
-    userId: string,
-    viewerId: string,
-    query: FollowListQueryInput,
-  ): Promise<ProfileSharePageDto> {
-    const user = await this.repository.findById(userId);
+  private async findOrThrow(id: string): Promise<User> {
+    const user = await this.repository.findById(id);
     if (!user) {
       throw new AppError(
         ErrorCode.NOT_FOUND,
@@ -93,6 +91,24 @@ export class UsersService {
         'User not found',
       );
     }
+    return user;
+  }
+
+  async listPosts(
+    userId: string,
+    viewerId: string,
+    query: FeedQueryInput,
+  ): Promise<FeedPageDto> {
+    await this.findOrThrow(userId);
+    return this.posts.getFeed(viewerId, query, userId);
+  }
+
+  async listShares(
+    userId: string,
+    viewerId: string,
+    query: FollowListQueryInput,
+  ): Promise<ProfileSharePageDto> {
+    await this.findOrThrow(userId);
     return this.posts.listSharesForUser(userId, viewerId, query);
   }
 
@@ -122,14 +138,7 @@ export class UsersService {
   }
 
   async getById(id: string, viewerId: string): Promise<PublicProfileDto> {
-    const user = await this.repository.findById(id);
-    if (!user) {
-      throw new AppError(
-        ErrorCode.NOT_FOUND,
-        HttpStatus.NOT_FOUND,
-        'User not found',
-      );
-    }
+    const user = await this.findOrThrow(id);
     if (id === viewerId) {
       return this.withCounts(user);
     }

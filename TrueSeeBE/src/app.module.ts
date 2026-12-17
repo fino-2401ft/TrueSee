@@ -10,6 +10,7 @@ import { UploadsModule } from './uploads/uploads.module.js';
 import { UsersModule } from './users/users.module.js';
 import { FollowsModule } from './follows/follows.module.js';
 import { PostsModule } from './posts/posts.module.js';
+import { StoriesModule } from './stories/stories.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { ConversationsModule } from './conversations/conversations.module.js';
 import { MessagesModule } from './messages/messages.module.js';
@@ -27,6 +28,7 @@ import { DevicesModule } from './devices/devices.module.js';
     UsersModule,
     FollowsModule,
     PostsModule,
+    StoriesModule,
     NotificationsModule,
     DevicesModule,
     UploadsModule,

@@ -132,8 +132,8 @@ export function createMessengerThreadUseCases(
   }
 
   return {
-    connectSocket(accessToken: string) {
-      chatSocket.connect(accessToken);
+    connectSocket() {
+      chatSocket.connect();
     },
     disconnectSocket() {
       chatSocket.disconnect();
@@ -144,7 +144,7 @@ export function createMessengerThreadUseCases(
     leave(conversationId: string) {
       chatSocket.leaveConversation(conversationId);
     },
-    setSocketHandlers: chatSocket.setHandlers.bind(chatSocket),
+    subscribeSocket: chatSocket.subscribe.bind(chatSocket),
 
     async loadHistory(
       conversationId: string,
