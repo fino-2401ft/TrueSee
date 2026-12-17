@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { PushBridge } from '../application/pushPorts';
 import type { AuthStore } from '../application/authStore';
 import type { createRegister } from '../application/register';
 import type { createSignIn } from '../application/signIn';
@@ -79,8 +80,8 @@ export interface AppDeps {
   onQueuedPostSettled: (
     listener: (event: QueuedPostEvent) => void,
   ) => () => void;
-  registerPush: () => Promise<void>;
-  revokePush: () => Promise<void>;
+  registerPush: () => Promise<boolean>;
+  push: PushBridge;
   listNotifications: ReturnType<
     typeof import('../application/notifications').createNotificationsUseCases
   >['list'];

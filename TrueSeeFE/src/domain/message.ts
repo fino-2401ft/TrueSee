@@ -1,5 +1,8 @@
 import type { ChatUserPublic } from './conversation';
 
+/** Messages fetched at once; a full page means older ones exist. */
+export const THREAD_PAGE_SIZE = 40;
+
 export type MessageKind = 'TEXT' | 'IMAGE' | 'VIDEO';
 export type LocalMessageStatus =
   'sending' | 'sent' | 'delivered' | 'read' | 'failed';

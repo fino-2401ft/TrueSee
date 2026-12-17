@@ -206,8 +206,10 @@ export function CallScreen(): React.JSX.Element {
     void AudioSession.startAudioSession();
     return () => {
       void AudioSession.stopAudioSession();
+      // Answered on a locked phone: lock the rest of the app again.
+      deps.push.showOverLockScreen(false);
     };
-  }, []);
+  }, [deps]);
 
   useEffect(() => {
     return deps.subscribeChatSocket({

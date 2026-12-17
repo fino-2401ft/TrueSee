@@ -3,37 +3,41 @@ import type { createDevicesApi } from '../infrastructure/devicesApi';
 import {
   currentPushPlatform,
   ensurePushPermissions,
-  getExpoPushToken,
+  getPushToken,
 } from '../infrastructure/pushNotifications';
 
 type AuthFetch = ReturnType<typeof createAuthorizedFetch>;
 type DevicesApi = ReturnType<typeof createDevicesApi>;
 
-let lastTokenId: string | null = null;
-
+/**
+ * Tells the server where to reach this device. The server forgets the device
+ * when its session ends, so signing out needs no call from here.
+ */
 export function createPushRegistration(
   authorizedFetch: AuthFetch,
   devicesApi: DevicesApi,
 ) {
-  async function register(): Promise<void> {
-    const ok = await ensurePushPermissions();
-    if (!ok) return;
-    const token = await getExpoPushToken();
-    if (!token) return;
+  let running: Promise<boolean> | null = null;
+
+  async function attempt(): Promise<boolean> {
+    if (!(await ensurePushPermissions())) return false;
+    const token = await getPushToken();
+    if (!token) return false;
     const result = await authorizedFetch((access) =>
       devicesApi.register(access, token, currentPushPlatform()),
     );
-    if (result.kind === 'ok') {
-      lastTokenId = result.data.id;
-    }
+    return result.kind === 'ok';
   }
 
-  async function revoke(): Promise<void> {
-    if (!lastTokenId) return;
-    const id = lastTokenId;
-    lastTokenId = null;
-    await authorizedFetch((access) => devicesApi.revoke(access, id));
+  /** True once the server knows this device; try again later otherwise. */
+  function register(): Promise<boolean> {
+    running ??= attempt()
+      .catch(() => false)
+      .finally(() => {
+        running = null;
+      });
+    return running;
   }
 
-  return { register, revoke };
+  return { register };
 }
