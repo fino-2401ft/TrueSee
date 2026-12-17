@@ -1,7 +1,8 @@
 # TrueSee Architecture
 
-This document describes the structure as of **Roadmap Phase 14 — Voice and video calls**
-(Phases 1–14 implemented; Phase 15 not started) and the rules later phases must follow.
+This document describes the structure as of **Roadmap Phase 15 — Deepfake check**
+(Phases 1–14 implemented; Phase 15 on-device check implemented, server model not yet) and the
+rules later phases must follow.
 Sections below that name an earlier phase describe when that part was introduced. The governing document is the
 [Constitution](./.specify/memory/constitution.md); where they differ, the Constitution wins.
 
@@ -94,19 +95,38 @@ global exception filter. Features: `AuthModule` (Phase 2), `UsersModule` and ava
   (`CLOUDINARY_*`). Post media remains Phase 6+.
 
 Later phases added Follows, Posts (with media), Conversations/Messages, Realtime,
-Notifications/Devices and Calls modules (see the layout above). **Planned**: the deepfake module
-(Phase 15 only).
+Notifications/Devices and Calls modules (see the layout above). **Planned**: a backend deepfake
+module for the Large model (Phase 15); the on-device check below needs no backend.
 
-### Deepfake (Roadmap Phase 15 only — deferred)
+### Deepfake check (Phase 15, on-device)
 
-Do **not** add Deepfake modules, inference services, model assets, detection APIs, detection
-routes, or fabricated authenticity UI before Phase 15. When Phase 15 starts, follow
-[`docs/deepfake-model-strategy.md`](./docs/deepfake-model-strategy.md): **dual pretrained
-models** — Small = **EfficientNet-B0** on-device (offline) + Large on server — with an explicit
-user model picker; threshold calibration per model; no training from scratch; fine-tune only
-after a measured domain gap. Clips max 10 s; default Small; Large only when online + user
-selects it + consent. Local research download + desktop inference lives under
-[`models/`](./models/README.md) and is not the Phase 15 app module.
+The centre button of the bottom bar opens `/deepfake`. The user imports a clip of at most 10 s
+and the phone checks it offline; nothing is uploaded. Strategy and model choice:
+[`docs/deepfake-model-strategy.md`](./docs/deepfake-model-strategy.md); training, evaluation
+and export: [`models/`](./models/README.md). The server (Large) model is not in the app yet.
+
+| Layer | File | Role |
+| --- | --- | --- |
+| domain | `src/domain/deepfake.ts` | Thresholds (Real < 0.09, Fake > 0.61), length check, frame times, face box padding |
+| application | `src/application/deepfakeDetection.ts` | Ports `VideoFrameSource`, `FaceCropper`, `FakeScorer`; the use case averages per-face scores |
+| infrastructure | `expoVideoFrames.ts` | 16 frames with `expo-video-thumbnails` |
+| | `mlKitFaceCropper.ts` | Largest face (ML Kit), padded 20 %, cropped to 224 px (`expo-image-manipulator`), decoded with `jpeg-js` |
+| | `onnxFakeScorer.ts` | `assets/models/truesee_b0.onnx` (EfficientNet-B0 "B0-mix", FP32, 16 MB) on `onnxruntime-react-native` |
+| presentation | `DeepfakeScreen.tsx` | Import, progress, verdict with score meter |
+
+A verdict needs a face in at least 3 of the 16 frames. Scores between the two thresholds are
+shown as **Uncertain**, not as a guess.
+
+Native setup that a fresh clone needs (all applied by `npm ci`):
+
+- `patches/onnxruntime-react-native+1.24.3.patch` (patch-package, `postinstall`): Gradle 9
+  removed `VersionNumber`, and in bridgeless mode the module must take the JS call invoker from
+  the React context, otherwise inference never resolves.
+- `react-native.config.js` links `OnnxruntimePackage` by hand: the package ships a
+  `unimodule.json`, so Expo autolinking treats it as an (empty) Expo module and skips it.
+- `metro.config.js` adds the `.onnx` asset extension.
+- The runtime is `require`d on first use, not with `import()`: Metro turns `import()` into a
+  separate bundle that never loaded in the dev client.
 
 The backend is an ES module project (`"type": "module"`), because NestJS 12 is published as ESM
 only. Relative imports therefore use `.js` extensions, and Jest runs in native ESM mode.

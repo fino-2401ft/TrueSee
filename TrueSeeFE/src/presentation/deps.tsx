@@ -22,6 +22,7 @@ import type {
 } from '../application/messengerSync';
 import type { QueuedPostEvent } from '../application/postsSync';
 import type { createCallsUseCases } from '../application/calls';
+import type { createDeepfakeDetection } from '../application/deepfakeDetection';
 import type { ChatSocketHandlers } from '../infrastructure/chatSocket';
 import type { ReachabilityState } from '../domain/connectionState';
 import type { SendMessageInput } from '../domain/message';
@@ -142,6 +143,10 @@ export interface AppDeps {
     typeof createMessengerMediaUseCases
   >['pickAndBuildVideoInput'];
   startMessengerSync: ReturnType<typeof createMessengerSync>['start'];
+  pickDeepfakeVideo: ReturnType<typeof createDeepfakeDetection>['pickVideo'];
+  analyzeDeepfakeVideo: ReturnType<
+    typeof createDeepfakeDetection
+  >['analyzeVideo'];
   startCall: (
     conversationId: string,
     mediaType: CallMediaType,

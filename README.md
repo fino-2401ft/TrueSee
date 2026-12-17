@@ -117,6 +117,13 @@ npx expo run:android -PreactNativeArchitectures=arm64-v8a
 
 After changing `.env`, restart the bundler (`npm start`) so the new values are inlined.
 
+**Deepfake check (Phase 15)** adds native modules (ONNX Runtime, ML Kit face detection, video
+thumbnails, image manipulator), so an older dev client must be rebuilt. `npm ci` applies the
+ONNX Runtime patch in `TrueSeeFE/patches/` automatically; `.npmrc` sets `legacy-peer-deps`
+because the lockfile was written that way. To try it, copy a few short face clips to the
+phone (for example DFDC sample videos, see [`models/README.md`](./models/README.md)) and tap
+the centre button of the bottom bar.
+
 ## 4b. Register your first user
 
 With the backend running (`TrueSeeBE/` → `npm run start:dev`):

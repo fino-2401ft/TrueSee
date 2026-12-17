@@ -15,6 +15,8 @@ export default tseslint.config(
       'eslint.config.mjs',
       'jest.config.js',
       'babel.config.js',
+      'metro.config.js',
+      'react-native.config.js',
     ],
   },
   eslint.configs.recommended,
