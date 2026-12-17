@@ -12,7 +12,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import type { ReachabilityState } from '../domain/connectionState';
-import { isProfileComplete } from '../domain/profile';
 import type { AuthUser } from '../domain/auth';
 import { radius, space, type, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
@@ -57,11 +56,7 @@ export function LoginScreen({
     const result = await signIn(email, password);
     setPending(false);
     if (result.kind === 'ok') {
-      router.replace(
-        result.user && isProfileComplete(result.user)
-          ? '/home'
-          : '/profile-complete',
-      );
+      router.replace('/home');
       return;
     }
     setError(result.message);

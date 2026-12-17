@@ -32,15 +32,6 @@ export interface PublicProfile {
   isFollowedByMe?: boolean;
 }
 
-export interface ProfileFields {
-  username?: string | null;
-  displayName?: string | null;
-}
-
-export function isProfileComplete(user: ProfileFields): boolean {
-  return Boolean(user.username && user.displayName);
-}
-
 const USERNAME_RE = /^[a-z0-9_]{3,30}$/;
 
 export function normalizeUsername(raw: string): string {

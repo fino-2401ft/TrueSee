@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { space, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
 
-type NavKey = 'home' | 'messenger' | 'create' | 'notifications' | 'profile';
+type NavKey = 'home' | 'messenger' | 'deepfake' | 'notifications' | 'profile';
 
 interface BottomNavProps {
   active: NavKey;
@@ -47,13 +47,14 @@ export function BottomNav({ active }: BottomNavProps): React.JSX.Element {
       </Pressable>
 
       <Pressable
-        onPress={() => router.push('/home')}
+        onPress={() => router.push('/deepfake')}
         style={styles.centerWrap}
         accessibilityRole="button"
-        accessibilityLabel="Create post"
+        accessibilityLabel="Deepfake check"
+        accessibilityState={{ selected: active === 'deepfake' }}
       >
         <View style={styles.centerBtn}>
-          <Ionicons name="add" size={28} color={colors.white} />
+          <Ionicons name="scan" size={26} color={colors.white} />
         </View>
       </Pressable>
 

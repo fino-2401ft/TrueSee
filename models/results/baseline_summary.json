@@ -1,0 +1,46 @@
+[
+  {
+    "model": "small",
+    "n": 154,
+    "auc": 0.914488109293304,
+    "acc@0.5": 0.7597402597402597,
+    "uncertain_rate": 0.12337662337662336,
+    "acc_when_decided": 0.7777777777777778,
+    "best_threshold": 0.17,
+    "acc@best": 0.8766233766233766,
+    "set": "dfdc_video"
+  },
+  {
+    "model": "large",
+    "n": 154,
+    "auc": 0.7810760667903525,
+    "acc@0.5": 0.6818181818181818,
+    "uncertain_rate": 0.22077922077922074,
+    "acc_when_decided": 0.7166666666666667,
+    "best_threshold": 0.33,
+    "acc@best": 0.7337662337662337,
+    "set": "dfdc_video"
+  },
+  {
+    "model": "small",
+    "n": 2000,
+    "auc": 0.48166299999999995,
+    "acc@0.5": 0.4755,
+    "uncertain_rate": 0.11150000000000004,
+    "acc_when_decided": 0.46933033202025887,
+    "best_threshold": 0.05,
+    "acc@best": 0.5155,
+    "set": "faces140k_image"
+  },
+  {
+    "model": "large",
+    "n": 2000,
+    "auc": 0.465074,
+    "acc@0.5": 0.4815,
+    "uncertain_rate": 0.12250000000000005,
+    "acc_when_decided": 0.4740740740740741,
+    "best_threshold": 0.01,
+    "acc@best": 0.497,
+    "set": "faces140k_image"
+  }
+]

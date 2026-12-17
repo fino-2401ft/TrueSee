@@ -12,14 +12,13 @@ The code covers **Roadmap Phases 1–14**: auth, profiles, follows, posts with p
 visibility (text, image, video ≤ 30 s), likes, comments, shares, user search, 1-1 and group
 chat, push notifications, and 1-1 voice/video calls. Messages and posts written offline are
 queued in SQLite and sent on reconnect, including post photos and videos (uploaded by the sync). Many phases still
-need on-device validation; see each `specs/*/tasks.md` and completion report. Phase 15
-(deepfake) has not started. Product requirements are in [`prd.md`](./prd.md), governance in
+need on-device validation; see each `specs/*/tasks.md` and completion report. Phase 15 has an
+on-device deepfake check for short videos; the model is still being improved. Product requirements are in [`prd.md`](./prd.md), governance in
 [`.specify/memory/constitution.md`](./.specify/memory/constitution.md), and the structure in
-[`ARCHITECTURE.md`](./ARCHITECTURE.md). Deepfake detection is Roadmap Phase 15 only; model
-approach is recorded in [`docs/deepfake-model-strategy.md`](./docs/deepfake-model-strategy.md)
+[`ARCHITECTURE.md`](./ARCHITECTURE.md). The deepfake model approach is recorded in [`docs/deepfake-model-strategy.md`](./docs/deepfake-model-strategy.md)
 (Small on-device + Large server, user chooses; pretrained + calibrate; do not train from scratch).
-Local checkpoint download and desktop inference (not the app feature) are in
-[`models/README.md`](./models/README.md).
+Model training and desktop inference are in [`models/README.md`](./models/README.md); they are not
+needed to run the app, because the exported model is in `TrueSeeFE/assets/models/`.
 
 ## Prerequisites
 
@@ -67,15 +66,19 @@ and `TEST_DATABASE_URL=…:5434/truesee_test`), then run `docker compose up -d` 
 ```powershell
 cd TrueSeeBE
 npm ci
-npm run prisma:migrate   # applies the baseline migration; safe to run repeatedly
+npm run prisma:migrate   # applies the migrations; safe to run repeatedly
+npm run prisma:seed      # optional: demo users, posts and chats (password Demo1234)
 npm run start:dev
 ```
 
 Check it: `curl.exe -i http://localhost:3000/api/v1/health` → `200 {"status":"ok","database":"up"}`.
 API docs (development only): <http://localhost:3000/api/docs>.
 
-After register/login, complete username + display name on the profile gate (required before
-Home). Optional avatar upload needs all three `CLOUDINARY_*` variables in `TrueSeeBE/.env`
+Demo accounts after seeding: `maya@truesee.demo`, `kenji@truesee.demo`, `elena@truesee.demo` and
+others in `TrueSeeBE/prisma/seed.ts`. An account has one active session: signing in on a second
+device signs out the first.
+
+Optional avatar upload needs all three `CLOUDINARY_*` variables in `TrueSeeBE/.env`
 (see `.env.example`). Leave them unset to run text-only profile edits; signature then returns
 `UPLOAD_CONFIG_MISSING`.
 
@@ -83,10 +86,13 @@ The backend refuses to start if configuration is invalid (`CONFIG_INVALID`, nami
 or if the database is unreachable for `DB_CONNECT_TIMEOUT_MS` (`DATABASE_UNREACHABLE`).
 Rebuild the Expo dev client after adding `expo-image-picker` before testing gallery avatars.
 
-**Voice/video calls (Phase 14):** set all three `LIVEKIT_*` variables in `TrueSeeBE/.env` (see
-`.env.example`), or leave all unset to get `CALLS_NOT_CONFIGURED`. Rebuild the Expo **dev client**
-after LiveKit / WebRTC config plugins — Expo Go is not supported. Walkthrough:
-`specs/007-voice-video-calls/quickstart.md`.
+**Voice/video calls (Phase 14)** need a LiveKit server. Create a project on
+[LiveKit Cloud](https://cloud.livekit.io), copy its URL, API key and API secret into the three
+`LIVEKIT_*` variables in `TrueSeeBE/.env`, and restart the backend. Without them everything else
+works, but starting a call returns `CALLS_NOT_CONFIGURED`. To test a call you need two devices
+signed in with two different accounts that share a direct chat. Expo Go is not supported.
+Walkthrough: `specs/007-voice-video-calls/quickstart.md`; code overview: "Calls" in
+[`ARCHITECTURE.md`](./ARCHITECTURE.md).
 
 ## 4. Run the mobile app (Android)
 
@@ -116,6 +122,13 @@ npx expo run:android -PreactNativeArchitectures=arm64-v8a
 ```
 
 After changing `.env`, restart the bundler (`npm start`) so the new values are inlined.
+
+**Deepfake check (Phase 15)** adds native modules (ONNX Runtime, ML Kit face detection, video
+thumbnails, image manipulator), so an older dev client must be rebuilt. `npm ci` applies the
+patches in `TrueSeeFE/patches/` automatically; `.npmrc` sets `legacy-peer-deps`
+because the lockfile was written that way. To try it, copy a few short face clips to the
+phone (for example DFDC sample videos, see [`models/README.md`](./models/README.md)) and tap
+the centre button of the bottom bar.
 
 ## 4b. Register your first user
 

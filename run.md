@@ -153,7 +153,15 @@ adb uninstall com.truesee.app
 
 ## Create a demo account
 
-There is **no seeded user**. With the backend running, register once:
+Seed demo users, posts and chats (password `Demo1234`), then sign in as `maya@truesee.demo` or
+`kenji@truesee.demo`:
+
+```powershell
+cd C:\Projects\TrueSee\TrueSeeBE
+npm run prisma:seed
+```
+
+Or, with the backend running, register your own account:
 
 - **App:** Register screen (password ≥ 8 chars, at least one letter and one digit)
 - **Swagger:** `POST /api/v1/auth/register` with body:

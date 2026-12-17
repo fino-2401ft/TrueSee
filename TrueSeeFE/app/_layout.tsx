@@ -37,6 +37,11 @@ import { createSqliteMessengerStore } from '../src/infrastructure/sqliteMessenge
 import { createNetInfoConnectivity } from '../src/infrastructure/netInfoConnectivity';
 import { createExpoMediaPicker } from '../src/infrastructure/expoMediaPicker';
 import { createCloudinaryUploader } from '../src/infrastructure/cloudinaryUpload';
+import { createDeepfakeDetection } from '../src/application/deepfakeDetection';
+import { createExpoTempFiles } from '../src/infrastructure/expoTempFiles';
+import { createExpoVideoFrames } from '../src/infrastructure/expoVideoFrames';
+import { createMlKitFaceCropper } from '../src/infrastructure/mlKitFaceCropper';
+import { createOnnxFakeScorer } from '../src/infrastructure/onnxFakeScorer';
 import { createPostMediaUpload } from '../src/application/postMediaUpload';
 import { createMessengerListUseCases } from '../src/application/messengerList';
 import { createMessengerThreadUseCases } from '../src/application/messengerThread';
@@ -93,6 +98,14 @@ function buildDeps(): AppDeps | { misconfigured: string } {
   const connectivity = createNetInfoConnectivity();
   const mediaPicker = createExpoMediaPicker();
   const mediaUploader = createCloudinaryUploader();
+  const tempFiles = createExpoTempFiles();
+  const deepfake = createDeepfakeDetection({
+    picker: mediaPicker,
+    frames: createExpoVideoFrames(),
+    faces: createMlKitFaceCropper(tempFiles),
+    scorer: createOnnxFakeScorer(),
+    tempFiles,
+  });
   const postsUseCases = createPostsUseCases({
     authorizedFetch,
     postsApi,
@@ -263,6 +276,8 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     pickChatImage: () => messengerMedia.pickAndBuildImageInput(),
     pickChatVideo: () => messengerMedia.pickAndBuildVideoInput(),
     startMessengerSync: () => messengerSync.start(),
+    pickDeepfakeVideo: deepfake.pickVideo,
+    analyzeDeepfakeVideo: deepfake.analyzeVideo,
     startCall: (conversationId, mediaType) =>
       calls.start(conversationId, mediaType),
     acceptCall: (callId) => calls.accept(callId),
@@ -300,6 +315,7 @@ function RootNavigator({ deps }: { deps: AppDeps }): React.JSX.Element {
 
   useEffect(() => {
     if (status !== 'signedIn') return;
+    void deps.loadCurrentUser();
     const stopMsg = deps.startMessengerSync();
     const stopPosts = deps.startPostsSync();
     void deps.registerPush();
