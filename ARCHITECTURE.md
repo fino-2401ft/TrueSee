@@ -107,10 +107,11 @@ and export: [`models/`](./models/README.md). The server (Large) model is not in 
 
 | Layer | File | Role |
 | --- | --- | --- |
-| domain | `src/domain/deepfake.ts` | Thresholds (Real < 0.09, Fake > 0.61), length check, frame times, face box padding |
+| domain | `src/domain/deepfake.ts` | Thresholds (Real < 0.09, Fake > 0.61), length check, frame times, square crop around the face |
 | application | `src/application/deepfakeDetection.ts` | Ports `VideoFrameSource`, `FaceCropper`, `FakeScorer`; the use case averages per-face scores |
 | infrastructure | `expoVideoFrames.ts` | 16 frames with `expo-video-thumbnails` |
-| | `mlKitFaceCropper.ts` | Largest face (ML Kit), padded 20 %, cropped to 224 px (`expo-image-manipulator`), decoded with `jpeg-js` |
+| | `mlKitFaceCropper.ts` | Largest face (ML Kit), square crop saved at 448 px (`expo-image-manipulator`), decoded with `jpeg-js` and averaged to 224 px |
+| | `expoTempFiles.ts` | Deletes frames, crops and the picker's video copy from the app cache |
 | | `onnxFakeScorer.ts` | `assets/models/truesee_b0.onnx` (EfficientNet-B0 "B0-mix", FP32, 16 MB) on `onnxruntime-react-native` |
 | presentation | `DeepfakeScreen.tsx` | Import, progress, verdict with score meter |
 
@@ -122,6 +123,10 @@ Native setup that a fresh clone needs (all applied by `npm ci`):
 - `patches/onnxruntime-react-native+1.24.3.patch` (patch-package, `postinstall`): Gradle 9
   removed `VersionNumber`, and the module now takes the JS call invoker from the React context
   instead of the old-architecture `CatalystInstance`, because the app runs in bridgeless mode.
+- `patches/expo-video-thumbnails+*.patch`: on Android the library returns the nearest keyframe,
+  so 16 samples of a 10 s clip could be only 2 different pictures. The patch returns the frame
+  at the requested time. The library ships prebuilt, so `expo.autolinking.android.buildFromSource`
+  in `package.json` must list it, otherwise the patch has no effect.
 - `react-native.config.js` links `OnnxruntimePackage` by hand: the package ships a
   `unimodule.json`, so Expo autolinking treats it as an (empty) Expo module and skips it.
 - `metro.config.js` adds the `.onnx` asset extension.

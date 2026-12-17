@@ -56,15 +56,17 @@ function setup(options: {
     ),
   );
   const scorer: FakeScorer = { score };
+  const discarded: string[] = [];
   let clock = 1000;
   const detection = createDeepfakeDetection({
     picker,
     frames,
     faces,
     scorer,
+    tempFiles: { discard: (uri) => discarded.push(uri) },
     now: () => (clock += 250),
   });
-  return { detection, frameAt, score, frameCalls };
+  return { detection, frameAt, score, frameCalls, discarded };
 }
 
 const clip = (durationSeconds: number | null): PickedMedia => ({
@@ -160,6 +162,23 @@ describe('deepfake detection', () => {
       kind: 'error',
       message: 'decoder crashed',
     });
+  });
+
+  it('deletes its working files but keeps the preview until the next check', async () => {
+    const { detection, discarded } = setup({});
+    await detection.analyzeVideo(clip(8));
+    expect(discarded).toHaveLength(16); // 15 frames and the copied video
+    expect(discarded).toContain('file:///clip.mp4');
+    expect(discarded).not.toContain('file:///frame-0.jpg');
+
+    await detection.analyzeVideo(clip(14)); // refused, but a new check
+    expect(discarded).toContain('file:///frame-0.jpg');
+  });
+
+  it('deletes the copied video when a check fails', async () => {
+    const { detection, discarded } = setup({ frameError: new Error('x') });
+    await detection.analyzeVideo(clip(6));
+    expect(discarded).toEqual(['file:///clip.mp4']);
   });
 
   it('reports progress through frames and scoring', async () => {

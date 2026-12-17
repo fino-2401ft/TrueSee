@@ -27,6 +27,12 @@ export interface FaceCropper {
   cropLargestFace(frame: VideoFrame): Promise<Float32Array | null>;
 }
 
+/** Removes working copies (frames, crops, the picker's copy of the video). */
+export interface TempFiles {
+  /** Never throws, and ignores files that are not the app's own copies. */
+  discard(uri: string): void;
+}
+
 /** On-device model: one fake score (0..1) per face crop. */
 export interface FakeScorer {
   score(faces: readonly Float32Array[]): Promise<number[]>;
@@ -66,6 +72,7 @@ export interface DeepfakeDetectionDeps {
   frames: VideoFrameSource;
   faces: FaceCropper;
   scorer: FakeScorer;
+  tempFiles: TempFiles;
   thresholds?: DeepfakeThresholds;
   now?: () => number;
 }
@@ -79,6 +86,8 @@ function messageOf(err: unknown): string {
 export function createDeepfakeDetection(deps: DeepfakeDetectionDeps) {
   const thresholds = deps.thresholds ?? DEEPFAKE_THRESHOLDS;
   const now = deps.now ?? (() => Date.now());
+  // The last result still shows its preview, so it is kept until the next check.
+  let lastPreviewUri: string | null = null;
 
   function pickVideo(): Promise<MediaPickResult> {
     return deps.picker.pickVideo({
@@ -90,6 +99,19 @@ export function createDeepfakeDetection(deps: DeepfakeDetectionDeps) {
     media: PickedMedia,
     onProgress?: (progress: DeepfakeProgress) => void,
   ): Promise<DeepfakeOutcome> {
+    try {
+      return await analyze(media, onProgress);
+    } finally {
+      deps.tempFiles.discard(media.uri);
+    }
+  }
+
+  async function analyze(
+    media: PickedMedia,
+    onProgress?: (progress: DeepfakeProgress) => void,
+  ): Promise<DeepfakeOutcome> {
+    if (lastPreviewUri) deps.tempFiles.discard(lastPreviewUri);
+    lastPreviewUri = null;
     const length = checkVideoLength(media.durationSeconds);
     if (length.kind === 'unknown') return { kind: 'unknownLength' };
     if (length.kind === 'tooLong') {
@@ -104,13 +126,16 @@ export function createDeepfakeDetection(deps: DeepfakeDetectionDeps) {
     try {
       const times = sampleTimesMs(length.durationSeconds);
       const crops: Float32Array[] = [];
-      let previewUri: string | null = null;
       for (const [index, timeMs] of times.entries()) {
         onProgress?.({ stage: 'frames', done: index, total: times.length });
         const frame = await deps.frames.frameAt(media.uri, timeMs);
-        previewUri ??= frame.uri;
-        const crop = await deps.faces.cropLargestFace(frame);
-        if (crop) crops.push(crop);
+        lastPreviewUri ??= frame.uri;
+        try {
+          const crop = await deps.faces.cropLargestFace(frame);
+          if (crop) crops.push(crop);
+        } finally {
+          if (frame.uri !== lastPreviewUri) deps.tempFiles.discard(frame.uri);
+        }
       }
       onProgress?.({
         stage: 'frames',
@@ -148,7 +173,7 @@ export function createDeepfakeDetection(deps: DeepfakeDetectionDeps) {
           durationSeconds: length.durationSeconds,
           elapsedMs: now() - started,
           thresholds,
-          previewUri,
+          previewUri: lastPreviewUri,
         },
       };
     } catch (err) {

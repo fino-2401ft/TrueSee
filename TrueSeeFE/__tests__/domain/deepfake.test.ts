@@ -1,9 +1,9 @@
 import {
   checkVideoLength,
+  faceCropBox,
   DEEPFAKE_THRESHOLDS,
   largestFace,
   meanScore,
-  padFaceBox,
   sampleTimesMs,
   verdictFromScore,
 } from '../../src/domain/deepfake';
@@ -53,13 +53,22 @@ describe('deepfake rules', () => {
     expect(meanScore([])).toBeNaN();
   });
 
-  it('pads a face box by 20% of its longer side and clamps it to the image', () => {
+  it('cuts a square around a tall face box, so the face is not stretched', () => {
+    const box = faceCropBox(
+      { left: 300, top: 200, width: 150, height: 200 },
+      1920,
+      1080,
+    );
+    expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
+    expect(box.width).toBeGreaterThan(200); // margin around the whole face
+    expect(box.left + box.width / 2).toBeCloseTo(375, 0); // centred sideways
+    expect(box.top).toBeLessThan(200);
+  });
+
+  it('clamps the crop to the image', () => {
     expect(
-      padFaceBox({ left: 100, top: 100, width: 100, height: 80 }, 640, 480),
-    ).toEqual({ left: 80, top: 80, width: 140, height: 120 });
-    expect(
-      padFaceBox({ left: 5, top: 10, width: 100, height: 100 }, 110, 100),
-    ).toEqual({ left: 0, top: 0, width: 110, height: 100 });
+      faceCropBox({ left: 0, top: 0, width: 90, height: 120 }, 100, 110),
+    ).toEqual({ left: 0, top: 0, width: 100, height: 110 });
   });
 
   it('picks the largest face', () => {

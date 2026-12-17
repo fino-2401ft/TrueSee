@@ -46,6 +46,22 @@ describe('image pixels', () => {
     expect(Math.abs(pixels[2]! - 120)).toBeLessThan(12);
   });
 
+  it('averages an oversampled JPEG down to the requested size', () => {
+    const rgba = new Uint8Array(16 * 16 * 4).fill(255);
+    for (let y = 0; y < 16; y += 1) {
+      for (let x = 0; x < 16; x += 1) {
+        // Left half mid grey; right half black and white columns.
+        const v = x < 8 ? 100 : x % 2 === 0 ? 0 : 255;
+        rgba.set([v, v, v], (y * 16 + x) * 4);
+      }
+    }
+    const jpeg = encode({ data: rgba, width: 16, height: 16 }, 100).data;
+    const pixels = jpegToRgbFloat(Uint8Array.from(jpeg), 8, 8, 2);
+    expect(pixels).toHaveLength(8 * 8 * 3);
+    expect(Math.abs(pixels[0]! - 100)).toBeLessThan(4);
+    expect(Math.abs(pixels[7 * 3]! - 127.5)).toBeLessThan(4);
+  });
+
   it('refuses a crop of the wrong size', () => {
     const rgba = new Uint8Array(2 * 2 * 4).fill(128);
     const jpeg = encode({ data: rgba, width: 2, height: 2 }, 90).data;

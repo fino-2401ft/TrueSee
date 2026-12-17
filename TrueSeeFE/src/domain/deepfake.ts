@@ -95,20 +95,29 @@ export interface PixelRect {
 }
 
 /**
- * Pads a detected face box by 20% of its longer side on every edge and clamps
- * it to the image, matching the crop the model was evaluated with.
+ * The model was evaluated on square crops from another detector (OpenCV Haar,
+ * models/infer.py). ML Kit's box is taller than wide, so using it directly
+ * would stretch the face. These ratios, relative to the ML Kit box height,
+ * give the matching square; measured on the same faces with both detectors.
  */
-export function padFaceBox(
+const CROP_SIDE = 0.94;
+const CROP_SHIFT_UP = 0.055;
+/** Margin on every edge, as in infer.py. */
+const CROP_MARGIN = 0.2;
+
+/** Square around a detected face, clamped to the image. */
+export function faceCropBox(
   face: PixelRect,
   imageWidth: number,
   imageHeight: number,
-  padRatio = 0.2,
 ): PixelRect {
-  const pad = Math.floor(padRatio * Math.max(face.width, face.height));
-  const left = Math.max(0, Math.floor(face.left - pad));
-  const top = Math.max(0, Math.floor(face.top - pad));
-  const right = Math.min(imageWidth, Math.ceil(face.left + face.width + pad));
-  const bottom = Math.min(imageHeight, Math.ceil(face.top + face.height + pad));
+  const half = CROP_SIDE * face.height * (0.5 + CROP_MARGIN);
+  const centreX = face.left + face.width / 2;
+  const centreY = face.top + face.height * (0.5 - CROP_SHIFT_UP);
+  const left = Math.max(0, Math.round(centreX - half));
+  const top = Math.max(0, Math.round(centreY - half));
+  const right = Math.min(imageWidth, Math.round(centreX + half));
+  const bottom = Math.min(imageHeight, Math.round(centreY + half));
   return {
     left,
     top,

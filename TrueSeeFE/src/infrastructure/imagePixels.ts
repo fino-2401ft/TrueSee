@@ -29,18 +29,35 @@ export function base64ToBytes(base64: string): Uint8Array {
 
 /**
  * Decodes a JPEG to RGB values 0..255 as floats, row-major HWC: the layout
- * the ONNX model takes ("faces": float32 [N, H, W, 3]).
+ * the ONNX model takes ("faces": float32 [N, H, W, 3]). With `oversample` the
+ * JPEG is that many times larger and each block of pixels is averaged.
  */
 export function jpegToRgbFloat(
   jpeg: Uint8Array,
-  expectedWidth: number,
-  expectedHeight: number,
+  width: number,
+  height: number,
+  oversample = 1,
 ): Float32Array {
+  const expectedWidth = width * oversample;
+  const expectedHeight = height * oversample;
   const image = decode(jpeg, { useTArray: true, formatAsRGBA: false });
   if (image.width !== expectedWidth || image.height !== expectedHeight) {
     throw new Error(
       `Face crop is ${image.width}x${image.height}, expected ${expectedWidth}x${expectedHeight}.`,
     );
   }
-  return Float32Array.from(image.data);
+  if (oversample === 1) return Float32Array.from(image.data);
+
+  const out = new Float32Array(width * height * 3);
+  const blockArea = oversample * oversample;
+  for (let y = 0, from = 0; y < expectedHeight; y += 1) {
+    const row = Math.floor(y / oversample) * width;
+    for (let x = 0; x < expectedWidth; x += 1, from += 3) {
+      const to = (row + Math.floor(x / oversample)) * 3;
+      out[to]! += image.data[from]! / blockArea;
+      out[to + 1]! += image.data[from + 1]! / blockArea;
+      out[to + 2]! += image.data[from + 2]! / blockArea;
+    }
+  }
+  return out;
 }
