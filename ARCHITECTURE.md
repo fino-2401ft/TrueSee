@@ -120,8 +120,8 @@ shown as **Uncertain**, not as a guess.
 Native setup that a fresh clone needs (all applied by `npm ci`):
 
 - `patches/onnxruntime-react-native+1.24.3.patch` (patch-package, `postinstall`): Gradle 9
-  removed `VersionNumber`, and in bridgeless mode the module must take the JS call invoker from
-  the React context, otherwise inference never resolves.
+  removed `VersionNumber`, and the module now takes the JS call invoker from the React context
+  instead of the old-architecture `CatalystInstance`, because the app runs in bridgeless mode.
 - `react-native.config.js` links `OnnxruntimePackage` by hand: the package ships a
   `unimodule.json`, so Expo autolinking treats it as an (empty) Expo module and skips it.
 - `metro.config.js` adds the `.onnx` asset extension.
