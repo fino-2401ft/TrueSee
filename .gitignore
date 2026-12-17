@@ -3,6 +3,12 @@
 .env.*
 !.env.example
 
+# Firebase: the service account key can send pushes as the project. Never commit it.
+*service-account*.json
+*firebase-adminsdk*.json
+google-services.json
+GoogleService-Info.plist
+
 # Dependencies and build output
 node_modules/
 dist/

@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type {
   ChatUserPublic,
@@ -114,12 +114,21 @@ export function MessengerListScreen(): React.JSX.Element {
     setLoading(false);
   }, [deps, query]);
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      void load();
-    }, 0);
-    return () => clearTimeout(t);
-  }, [load]);
+  // Also when coming back from a chat, and for messages that arrive here.
+  useFocusEffect(
+    useCallback(() => {
+      const t = setTimeout(() => {
+        void load();
+      }, 0);
+      const unsubscribe = deps.subscribeChatSocket({
+        onMessageNew: () => void load(),
+      });
+      return () => {
+        clearTimeout(t);
+        unsubscribe();
+      };
+    }, [deps, load]),
+  );
 
   useEffect(() => {
     return deps.startMessengerSync();

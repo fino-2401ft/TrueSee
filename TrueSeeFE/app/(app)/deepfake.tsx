@@ -11,6 +11,8 @@ export default function DeepfakeRoute(): React.JSX.Element {
       user={user}
       pickVideo={deps.pickDeepfakeVideo}
       analyzeVideo={deps.analyzeDeepfakeVideo}
+      listHistory={deps.listDeepfakeHistory}
+      addHistory={deps.addDeepfakeHistory}
     />
   );
 }

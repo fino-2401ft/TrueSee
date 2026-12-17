@@ -41,6 +41,10 @@ import { createNetInfoConnectivity } from '../src/infrastructure/netInfoConnecti
 import { createExpoMediaPicker } from '../src/infrastructure/expoMediaPicker';
 import { createCloudinaryUploader } from '../src/infrastructure/cloudinaryUpload';
 import { createDeepfakeDetection } from '../src/application/deepfakeDetection';
+import { createDeepfakeHistory } from '../src/application/deepfakeHistory';
+import { createPostDeepfakeChecks } from '../src/application/postDeepfakeChecks';
+import { createExpoKeptFiles } from '../src/infrastructure/expoKeptFiles';
+import { createExpoPostMediaFiles } from '../src/infrastructure/expoPostMediaFiles';
 import { createExpoTempFiles } from '../src/infrastructure/expoTempFiles';
 import { createExpoVideoFrames } from '../src/infrastructure/expoVideoFrames';
 import { createMlKitFaceCropper } from '../src/infrastructure/mlKitFaceCropper';
@@ -56,6 +60,7 @@ import { createExpoStoryFiles } from '../src/infrastructure/expoStoryFiles';
 import { createStoriesApi } from '../src/infrastructure/storiesApi';
 import { createCallsApi } from '../src/infrastructure/callsApi';
 import { createCallsUseCases } from '../src/application/calls';
+import { createNativePushBridge } from '../src/infrastructure/nativePushBridge';
 import { createPushRegistration } from '../src/application/pushRegistration';
 import { readConfig } from '../src/infrastructure/config';
 import { DepsProvider, type AppDeps } from '../src/presentation/deps';
@@ -63,7 +68,7 @@ import { IncomingCallHost } from '../src/presentation/IncomingCallHost';
 import type { ProfileSharePage } from '../src/domain/notification';
 import { LoadingScreen } from '../src/presentation/LoadingScreen';
 import { useAuthStore } from '../src/presentation/useAuthStore';
-import { Text, View, StyleSheet } from 'react-native';
+import { AppState, Text, View, StyleSheet } from 'react-native';
 import { space, type, type Palette } from '../src/theme/tokens';
 import {
   useColors,
@@ -115,6 +120,12 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     faces: createMlKitFaceCropper(tempFiles),
     scorer: createOnnxFakeScorer(),
     tempFiles,
+    postFiles: createExpoPostMediaFiles(),
+  });
+  const deepfakeHistory = createDeepfakeHistory({
+    store: sqliteMessenger,
+    files: createExpoKeptFiles('deepfake-history'),
+    getUserId,
   });
   const getAuthor = () => {
     const s = authStore.getState();
@@ -266,7 +277,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     getPost: postsUseCases.getPost,
     pickPostImage: postsUseCases.pickPostImage,
     pickAndUploadPostImage: postsUseCases.pickAndUploadPostImage,
-    pickAndUploadPostVideo: postsUseCases.pickAndUploadPostVideo,
+    pickPostVideo: postsUseCases.pickPostVideo,
     searchUsers: async (q, cursor) => {
       const result = await authorizedFetch((token) =>
         usersSearchApi.search(token, q, cursor),
@@ -279,7 +290,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     startPostsSync: () => postsSync.start(),
     onQueuedPostSettled: (listener) => postsSync.subscribe(listener),
     registerPush: () => pushReg.register(),
-    revokePush: () => pushReg.revoke(),
+    push: createNativePushBridge(config.config.apiBaseUrl),
     listNotifications: (opts) => notificationsUseCases.list(opts),
     markNotificationRead: (id) => notificationsUseCases.markRead(id),
     markAllNotificationsRead: () => notificationsUseCases.markAllRead(),
@@ -309,6 +320,9 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     startMessengerSync: () => messengerSync.start(),
     pickDeepfakeVideo: deepfake.pickVideo,
     analyzeDeepfakeVideo: deepfake.analyzeVideo,
+    listDeepfakeHistory: deepfakeHistory.list,
+    addDeepfakeHistory: deepfakeHistory.add,
+    postDeepfakeChecks: createPostDeepfakeChecks(deepfake.analyzePostMedia),
     startCall: (conversationId, mediaType) =>
       calls.start(conversationId, mediaType),
     acceptCall: (callId) => calls.accept(callId),
@@ -351,13 +365,31 @@ function RootNavigator({ deps }: { deps: AppDeps }): React.JSX.Element {
     const stopMsg = deps.startMessengerSync();
     const stopPosts = deps.startPostsSync();
     const stopStories = deps.stories.startSync();
-    void deps.registerPush();
     return () => {
       stopMsg();
       stopPosts();
       stopStories();
     };
   }, [deps, status]);
+
+  const userId = useAuthStore(deps.authStore, (s) => s.user?.id ?? null);
+  useEffect(() => {
+    // "restoring" says nothing yet about who is signed in.
+    if (status === 'signedOut') deps.push.setAccount(null);
+    if (status !== 'signedIn' || !userId) return;
+    deps.push.setAccount(userId);
+
+    let registered = false;
+    const register = async (): Promise<void> => {
+      if (!registered) registered = await deps.registerPush();
+    };
+    void register();
+    // Offline at start, or the permission was given later in Settings.
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void register();
+    });
+    return () => sub.remove();
+  }, [deps, status, userId]);
 
   if (status === 'restoring') {
     return <LoadingScreen />;

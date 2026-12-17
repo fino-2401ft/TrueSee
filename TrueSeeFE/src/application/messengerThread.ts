@@ -4,6 +4,7 @@ import type { ChatSocketClient } from '../infrastructure/chatSocket';
 import type { SqliteMessengerStore } from '../infrastructure/sqliteMessengerStore';
 import {
   deriveLocalStatus,
+  THREAD_PAGE_SIZE,
   type ChatMessage,
   type SendMessageInput,
 } from '../domain/message';
@@ -156,7 +157,7 @@ export function createMessengerThreadUseCases(
     > {
       const userId = getUserId();
       const result = await authorizedFetch((token) =>
-        messagesApi.list(token, conversationId, { limit: 40 }),
+        messagesApi.list(token, conversationId, { limit: THREAD_PAGE_SIZE }),
       );
       if (result.kind === 'ok') {
         const items = [...result.data.items].reverse().map((m) => ({

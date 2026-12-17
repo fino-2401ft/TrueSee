@@ -71,6 +71,14 @@ export interface NewPostMedia {
   durationSeconds?: number;
 }
 
+/** Same limit as the server. */
+export const POST_MAX_VIDEO_SECONDS = 30;
+
+export type PickedPostVideo =
+  | { kind: 'ok'; data: { url: string; durationSeconds: number } }
+  | { kind: 'cancelled' }
+  | { kind: 'error'; message: string };
+
 export function createPostsUseCases(deps: PostsUseCaseDeps) {
   const { authorizedFetch, postsApi, uploadsApi, picker, uploader, store } =
     deps;
@@ -149,34 +157,26 @@ export function createPostsUseCases(deps: PostsUseCaseDeps) {
     return mapOutcome(uploaded);
   }
 
-  async function pickAndUploadPostVideo(): Promise<
-    PostOutcome<{ url: string; durationSeconds: number }>
-  > {
-    const picked = await picker.pickVideo({ maxDurationSeconds: 30 });
+  /** Picks a video for the composer without uploading it (works offline). */
+  async function pickPostVideo(): Promise<PickedPostVideo> {
+    const picked = await picker.pickVideo({
+      maxDurationSeconds: POST_MAX_VIDEO_SECONDS,
+    });
+    if (picked.kind === 'cancelled') return { kind: 'cancelled' };
     if (picked.kind === 'denied') {
       return { kind: 'error', message: 'Photo library permission denied.' };
     }
-    if (picked.kind === 'cancelled') {
-      return { kind: 'error', message: 'No video selected.' };
-    }
-    const durationSeconds = picked.media.durationSeconds;
+    const { durationSeconds, uri } = picked.media;
     if (durationSeconds == null) {
-      return { kind: 'error', message: 'VIDEO_DURATION_MISSING' };
+      return { kind: 'error', message: 'This video cannot be read.' };
     }
-    if (durationSeconds > 30) {
-      return { kind: 'error', message: 'VIDEO_DURATION_EXCEEDED' };
+    if (durationSeconds > POST_MAX_VIDEO_SECONDS) {
+      return {
+        kind: 'error',
+        message: `Videos can be up to ${POST_MAX_VIDEO_SECONDS} seconds long.`,
+      };
     }
-    const uploaded = await uploadPostMedia({
-      mediaType: 'VIDEO',
-      uri: picked.media.uri,
-    });
-    if (uploaded.kind === 'ok') {
-      return { kind: 'ok', data: { url: uploaded.data, durationSeconds } };
-    }
-    if (uploaded.kind === 'failed' && uploaded.code === 'UPLOAD_REJECTED') {
-      return { kind: 'error', message: 'Upload failed.' };
-    }
-    return mapOutcome(uploaded);
+    return { kind: 'ok', data: { url: uri, durationSeconds } };
   }
 
   /** Saves the post and its files locally and queues it for the sync. */
@@ -451,7 +451,7 @@ export function createPostsUseCases(deps: PostsUseCaseDeps) {
   return {
     pickPostImage,
     pickAndUploadPostImage,
-    pickAndUploadPostVideo,
+    pickPostVideo,
     createPost,
     updatePost,
     deletePost,

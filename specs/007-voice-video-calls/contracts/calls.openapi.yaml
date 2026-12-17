@@ -5,7 +5,7 @@ info:
   description: |
     1-1 voice/video call signaling and LiveKit token issuance (Roadmap Phase 14).
     Aligns with specs/007-voice-video-calls clarifications (2026-12-06):
-    20s miss, peer-unavailable fail-fast, per-user busy, per-conversation history.
+    40s miss, peer-unavailable fail-fast, per-user busy, per-conversation history.
 servers:
   - url: /api/v1
 paths:
@@ -15,7 +15,7 @@ paths:
       summary: Start a 1-1 call
       description: |
         Creates a call in a DIRECT conversation. Requires LiveKit env.
-        If callee has no Socket.IO session → FAILED / CALL_PEER_UNAVAILABLE (no prolonged ring).
+        If callee has no Socket.IO session and no reachable push device → FAILED / CALL_PEER_UNAVAILABLE (no prolonged ring).
         If caller or callee already has an active call → CALL_BUSY.
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -110,6 +110,28 @@ paths:
           description: CALL_FORBIDDEN
         '404':
           description: CALL_NOT_FOUND
+  /calls/{id}/decline:
+    post:
+      tags: [Calls]
+      summary: Decline from the call notification (callee)
+      description: No session needed; the one-time token was pushed to the callee only.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CallId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '204':
+          description: Declined
+        '404':
+          description: CALL_NOT_FOUND (unknown call, or wrong or used token)
   /calls/{id}/end:
     post:
       tags: [Calls]

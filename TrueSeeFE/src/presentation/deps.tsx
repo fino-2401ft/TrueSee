@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { PushBridge } from '../application/pushPorts';
 import type { AuthStore } from '../application/authStore';
 import type { createRegister } from '../application/register';
 import type { createSignIn } from '../application/signIn';
@@ -24,6 +25,8 @@ import type { QueuedPostEvent } from '../application/postsSync';
 import type { createCallsUseCases } from '../application/calls';
 import type { createStoriesUseCases } from '../application/stories';
 import type { createDeepfakeDetection } from '../application/deepfakeDetection';
+import type { createDeepfakeHistory } from '../application/deepfakeHistory';
+import type { createPostDeepfakeChecks } from '../application/postDeepfakeChecks';
 import type { ChatSocketHandlers } from '../infrastructure/chatSocket';
 import type { ReachabilityState } from '../domain/connectionState';
 import type { SendMessageInput } from '../domain/message';
@@ -60,9 +63,7 @@ export interface AppDeps {
   pickAndUploadPostImage: ReturnType<
     typeof createPostsUseCases
   >['pickAndUploadPostImage'];
-  pickAndUploadPostVideo: ReturnType<
-    typeof createPostsUseCases
-  >['pickAndUploadPostVideo'];
+  pickPostVideo: ReturnType<typeof createPostsUseCases>['pickPostVideo'];
   searchUsers: (
     q: string,
     cursor?: string,
@@ -79,8 +80,8 @@ export interface AppDeps {
   onQueuedPostSettled: (
     listener: (event: QueuedPostEvent) => void,
   ) => () => void;
-  registerPush: () => Promise<void>;
-  revokePush: () => Promise<void>;
+  registerPush: () => Promise<boolean>;
+  push: PushBridge;
   listNotifications: ReturnType<
     typeof import('../application/notifications').createNotificationsUseCases
   >['list'];
@@ -148,6 +149,9 @@ export interface AppDeps {
   analyzeDeepfakeVideo: ReturnType<
     typeof createDeepfakeDetection
   >['analyzeVideo'];
+  listDeepfakeHistory: ReturnType<typeof createDeepfakeHistory>['list'];
+  addDeepfakeHistory: ReturnType<typeof createDeepfakeHistory>['add'];
+  postDeepfakeChecks: ReturnType<typeof createPostDeepfakeChecks>;
   startCall: (
     conversationId: string,
     mediaType: CallMediaType,

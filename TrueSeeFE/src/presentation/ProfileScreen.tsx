@@ -22,6 +22,8 @@ import { BottomNav } from './BottomNav';
 import { CommentsSheet } from './CommentsSheet';
 import { useDeps } from './deps';
 import { formatCount, formatRelativeTime } from './feedFormat';
+import { PostDeepfakeCheck } from './PostDeepfakeCheck';
+import { PostMediaView } from './PostMediaView';
 import { useAuthStore } from './useAuthStore';
 
 const COVER_FALLBACK =
@@ -485,17 +487,17 @@ export function ProfileScreen({
             <Text style={styles.postBody}>{item.text}</Text>
             {item.media[0]?.url ? (
               <View style={styles.mediaWrap}>
-                <Image
-                  source={{ uri: item.media[0].url }}
-                  style={styles.media}
-                />
-                <View style={styles.expandHint}>
-                  <Ionicons
-                    name="expand-outline"
-                    size={16}
-                    color={colors.white}
-                  />
-                </View>
+                <PostMediaView media={item.media[0]} style={styles.media} />
+                {item.media[0].mediaType === 'IMAGE' ? (
+                  <View style={styles.expandHint}>
+                    <Ionicons
+                      name="expand-outline"
+                      size={16}
+                      color={colors.white}
+                    />
+                  </View>
+                ) : null}
+                <PostDeepfakeCheck media={item.media[0]} />
               </View>
             ) : null}
             <View style={styles.statsRow}>

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AccessToken } from 'livekit-server-sdk';
 import {
@@ -10,6 +10,7 @@ import {
 import { AppError } from '../common/app-error.js';
 import { ErrorCode } from '../common/error-codes.js';
 import { AppConfigService } from '../config/config.module.js';
+import { PushService } from '../notifications/push.service.js';
 import type { CallDto, CallPageDto, CallTokenDto } from './calls.dto.js';
 import { CallRooms } from './call-rooms.js';
 import {
@@ -19,8 +20,11 @@ import {
 } from './calls.repository.js';
 import type { CallListQueryInput, StartCallInput } from './calls.schemas.js';
 
-/** Clarified ring timeout (FR-003). */
-export const CALL_RING_TIMEOUT_MS = 20_000;
+/**
+ * Ring timeout (FR-003). Long enough for a push to wake a phone whose app is
+ * closed, and for the app to start before the call is answered.
+ */
+export const CALL_RING_TIMEOUT_MS = 40_000;
 
 /** A RINGING row older than this lost its timer (e.g. the server restarted). */
 const RINGING_STALE_MS = CALL_RING_TIMEOUT_MS + 5_000;
@@ -54,11 +58,14 @@ function toPublicUser(user: {
 export class CallsService {
   private readonly logger = new Logger(CallsService.name);
   private readonly ringTimeouts = new Map<string, NodeJS.Timeout>();
+  /** One-time tokens for the Decline button, only while the call rings. */
+  private readonly declineTokens = new Map<string, string>();
 
   constructor(
     private readonly repository: CallsRepository,
     private readonly config: AppConfigService,
     private readonly rooms: CallRooms,
+    private readonly push: PushService,
   ) {}
 
   private requireLiveKit(): { url: string; apiKey: string; apiSecret: string } {
@@ -116,6 +123,7 @@ export class CallsService {
   }
 
   private clearRingTimeout(callId: string): void {
+    this.declineTokens.delete(callId);
     const t = this.ringTimeouts.get(callId);
     if (t) {
       clearTimeout(t);
@@ -127,9 +135,8 @@ export class CallsService {
     callId: string,
     onMissed: (call: CallWithUsers) => void,
   ): void {
-    this.clearRingTimeout(callId);
     const timeout = setTimeout(() => {
-      this.ringTimeouts.delete(callId);
+      this.clearRingTimeout(callId);
       void this.repository
         .transition(callId, [CallStatus.RINGING], {
           status: CallStatus.MISSED,
@@ -182,15 +189,39 @@ export class CallsService {
     callerId: string;
     calleeId: string;
     mediaType: CallMediaType;
-  }): Promise<void> {
+  }): Promise<CallWithUsers> {
     const id = randomUUID();
-    await this.repository.create({
+    return this.repository.create({
       ...params,
       id,
       livekitRoomName: `call_${id}`,
       status: CallStatus.FAILED,
       endedAt: new Date(),
     });
+  }
+
+  private pushDetails(call: CallWithUsers): {
+    recipientId: string;
+    actorId: string;
+    callId: string;
+    conversationId: string;
+    mediaType: CallMediaType;
+    callerName: string;
+  } {
+    return {
+      recipientId: call.calleeId,
+      actorId: call.callerId,
+      callId: call.id,
+      conversationId: call.conversationId,
+      mediaType: call.mediaType,
+      callerName:
+        call.caller.displayName?.trim() || call.caller.username || 'Someone',
+    };
+  }
+
+  /** Stops the ringing on the callee's phone and leaves a missed call there. */
+  private pushMissed(call: CallWithUsers): void {
+    void this.push.notify({ kind: 'CALL_MISSED', ...this.pushDetails(call) });
   }
 
   async start(
@@ -249,22 +280,16 @@ export class CallsService {
       mediaType: input.mediaType,
     };
     if (await this.findLiveCall(peer.userId)) {
-      await this.recordFailed(details);
+      const failed = await this.recordFailed(details);
+      emit('call:ended', callerId, this.toDto(failed));
+      emit('call:ended', peer.userId, this.toDto(failed));
+      this.pushMissed(failed);
       throw new AppError(
         ErrorCode.CALL_BUSY,
         HttpStatus.CONFLICT,
         'Peer is busy on another call',
       );
     }
-    if (!(await isPeerConnected(peer.userId))) {
-      await this.recordFailed(details);
-      throw new AppError(
-        ErrorCode.CALL_PEER_UNAVAILABLE,
-        HttpStatus.UNPROCESSABLE_ENTITY,
-        'Peer is unavailable',
-      );
-    }
-
     const id = randomUUID();
     const call = await this.repository.create({
       ...details,
@@ -273,11 +298,36 @@ export class CallsService {
     });
 
     const dto = this.toDto(call);
-    emit('call:incoming', peer.userId, dto);
+    const declineToken = randomBytes(24).toString('base64url');
+    this.declineTokens.set(call.id, declineToken);
     this.scheduleMissed(call.id, (missed) => {
       emit('call:ended', missed.callerId, this.toDto(missed));
       emit('call:ended', missed.calleeId, this.toDto(missed));
+      this.pushMissed(missed);
     });
+
+    // Always pushed: a socket can stay open while the app is in the background.
+    const pushed = this.push.notify({
+      kind: 'CALL',
+      ...this.pushDetails(call),
+      declineToken,
+    });
+    if (await isPeerConnected(peer.userId)) {
+      emit('call:incoming', peer.userId, dto);
+    } else if ((await pushed) === 0) {
+      this.clearRingTimeout(call.id);
+      const failed = await this.repository.transition(
+        call.id,
+        [CallStatus.RINGING],
+        { status: CallStatus.FAILED, endedAt: new Date() },
+      );
+      if (failed) emit('call:ended', callerId, this.toDto(failed));
+      throw new AppError(
+        ErrorCode.CALL_PEER_UNAVAILABLE,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'Peer is unavailable',
+      );
+    }
 
     const tokens = await this.createLiveKitToken(call, callerId);
     return { call: dto, token: tokens.token, livekitUrl: tokens.livekitUrl };
@@ -364,6 +414,30 @@ export class CallsService {
     return dto;
   }
 
+  /** Decline button of the notification, which has no session at hand. */
+  async declineWithToken(
+    callId: string,
+    token: string,
+    emit: (event: string, userId: string, payload: unknown) => void,
+  ): Promise<void> {
+    const expected = this.declineTokens.get(callId);
+    const call = expected ? await this.repository.findById(callId) : null;
+    const given = Buffer.from(token);
+    const wanted = Buffer.from(expected ?? '');
+    if (
+      !call ||
+      given.length !== wanted.length ||
+      !timingSafeEqual(given, wanted)
+    ) {
+      throw new AppError(
+        ErrorCode.CALL_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'Call not found',
+      );
+    }
+    await this.reject(call.calleeId, callId, emit);
+  }
+
   async end(
     userId: string,
     callId: string,
@@ -403,6 +477,7 @@ export class CallsService {
     const dto = this.toDto(updated);
     emit('call:ended', call.callerId, dto);
     emit('call:ended', call.calleeId, dto);
+    if (updated.status === CallStatus.FAILED) this.pushMissed(updated);
     void this.rooms.close(updated.livekitRoomName);
     return dto;
   }

@@ -13,7 +13,7 @@ visibility (text, image, video ≤ 30 s), likes, comments, shares, user search, 
 chat, push notifications, and 1-1 voice/video calls. Messages and posts written offline are
 queued in SQLite and sent on reconnect, including post photos and videos (uploaded by the sync). Many phases still
 need on-device validation; see each `specs/*/tasks.md` and completion report. Phase 15 has an
-on-device deepfake check for short videos; the model is still being improved. Product requirements are in [`prd.md`](./prd.md), governance in
+on-device deepfake check for short videos and for the photos and videos in posts; the model is still being improved. Product requirements are in [`prd.md`](./prd.md), governance in
 [`.specify/memory/constitution.md`](./.specify/memory/constitution.md), and the structure in
 [`ARCHITECTURE.md`](./ARCHITECTURE.md). The deepfake model approach is recorded in [`docs/deepfake-model-strategy.md`](./docs/deepfake-model-strategy.md)
 (Small on-device + Large server, user chooses; pretrained + calibrate; do not train from scratch).
@@ -99,6 +99,21 @@ works, but starting a call returns `CALLS_NOT_CONFIGURED`. To test a call you ne
 signed in with two different accounts that share a direct chat. Expo Go is not supported.
 Walkthrough: `specs/007-voice-video-calls/quickstart.md`; code overview: "Calls" in
 [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+
+**Push notifications (Android)** use Firebase Cloud Messaging. Without this setup the app works, but
+nothing arrives while it is closed, and calling someone whose app is closed returns
+`CALL_PEER_UNAVAILABLE`.
+
+1. In the [Firebase console](https://console.firebase.google.com) create a project and add an
+   Android app with the package name `com.truesee.app`.
+2. Download `google-services.json` into `TrueSeeFE/`, run `npx expo prebuild --platform android`
+   there, and build the app again.
+3. In Project settings → Service accounts, generate a private key. Put the JSON, or its base64 form,
+   in `FIREBASE_SERVICE_ACCOUNT` (`TrueSeeBE/.env`, or the environment of the host) and restart the
+   backend.
+
+Both files are git-ignored. The private key is a secret: never commit or share it. Notifications
+name the sender but never contain the message text. iOS is not supported (it needs APNs).
 
 ## 4. Run the mobile app (Android)
 

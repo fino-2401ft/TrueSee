@@ -43,7 +43,7 @@ Apply Prisma migration that adds `Call` / `CallMediaType` / `CallStatus` (e.g. `
 ### C. Reject and miss (SC-003)
 
 1. A calls B; B **rejects** → both see `REJECTED` in that DM’s history.
-2. A calls B again; B does not answer → after **20 seconds** status `MISSED` (not earlier).
+2. A calls B again; B does not answer → after **40 seconds** status `MISSED` (not earlier).
 
 ### D. LiveKit unset (SC-004)
 
@@ -53,7 +53,7 @@ Apply Prisma migration that adds `Call` / `CallMediaType` / `CallStatus` (e.g. `
 ### E. Peer unavailable (SC-005)
 
 1. B force-stops app / disconnects socket (no `/chat` session).
-2. A starts call → immediate peer-unavailable / `FAILED` path; **no** 20s ring wait; not recorded as `MISSED`.
+2. A starts call → immediate peer-unavailable / `FAILED` path; **no** 40s ring wait; not recorded as `MISSED`.
 
 ### F. Busy (SC-006)
 
@@ -67,7 +67,7 @@ Apply Prisma migration that adds `Call` / `CallMediaType` / `CallStatus` (e.g. `
 
 ## Automated checks (implement phase)
 
-- Integration: DIRECT authz, busy, peer-unavailable, 20s miss timer (fake timers), history requires `conversationId`, token issuance when configured.
+- Integration: DIRECT authz, busy, peer-unavailable, 40s miss timer (fake timers), history requires `conversationId`, token issuance when configured.
 - Client: error-code branching for config / busy / unavailable.
 
 ## Expected outcomes
@@ -76,7 +76,7 @@ Apply Prisma migration that adds `Call` / `CallMediaType` / `CallStatus` (e.g. `
 | --- | --- |
 | SC-001 | Connected video → end with history |
 | SC-002 | Voice without camera upgrade |
-| SC-003 | REJECTED + MISSED@20s |
+| SC-003 | REJECTED + MISSED@40s |
 | SC-004 | Config error, no crash |
 | SC-005 | Fail fast when peer offline |
 | SC-006 | Busy blocked |

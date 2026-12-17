@@ -1,18 +1,51 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { AppConfigService } from '../config/config.module.js';
 import { DevicesRepository } from '../devices/devices.repository.js';
+import { FcmClient } from './fcm.client.js';
 
-export type PushKind = 'MESSAGE' | 'LIKE' | 'COMMENT';
-
-export interface PushPayload {
-  kind: PushKind;
+interface PushBase {
   recipientId: string;
   actorId: string;
-  conversationId?: string;
-  postId?: string;
-  title: string;
-  body: string;
 }
+
+/**
+ * What a phone is told. Never put private content (message text, comment
+ * text) in here, only who and where.
+ */
+export type PushPayload = PushBase &
+  (
+    | {
+        kind: 'MESSAGE';
+        conversationId: string;
+        title: string;
+        body: string;
+      }
+    | {
+        kind: 'LIKE' | 'COMMENT';
+        postId: string;
+        title: string;
+        body: string;
+      }
+    | {
+        kind: 'CALL';
+        callId: string;
+        conversationId: string;
+        mediaType: string;
+        callerName: string;
+        /** Lets the notification's Decline button work without opening the app. */
+        declineToken: string;
+      }
+    | {
+        kind: 'CALL_MISSED';
+        callId: string;
+        conversationId: string;
+        mediaType: string;
+        callerName: string;
+      }
+  );
+
+const DAY_SECONDS = 86_400;
+/** A call nobody can answer any more must not ring a phone that wakes up late. */
+const CALL_TTL_SECONDS = 30;
 
 @Injectable()
 export class PushService {
@@ -20,52 +53,38 @@ export class PushService {
 
   constructor(
     private readonly devices: DevicesRepository,
-    private readonly config: AppConfigService,
+    private readonly fcm: FcmClient,
   ) {}
 
-  /** Skip self; never include full private content in data. */
+  /** Nobody is notified about their own actions. */
   shouldNotify(recipientId: string, actorId: string): boolean {
     return recipientId !== actorId;
   }
 
-  async notify(payload: PushPayload): Promise<void> {
-    if (!this.shouldNotify(payload.recipientId, payload.actorId)) return;
-
-    const tokens = await this.devices.listTokensForUser(payload.recipientId);
-    if (tokens.length === 0) return;
-
-    const accessToken = this.config.get('EXPO_ACCESS_TOKEN');
-    const messages = tokens.map((t) => ({
-      to: t.token,
-      title: payload.title,
-      body: payload.body,
-      data: {
-        kind: payload.kind,
-        conversationId: payload.conversationId ?? null,
-        postId: payload.postId ?? null,
-      },
-      sound: 'default',
-    }));
-
+  /** Never throws. Returns how many devices the push was handed over for. */
+  async notify(payload: PushPayload): Promise<number> {
+    const { actorId, ...data } = payload;
+    if (!this.shouldNotify(payload.recipientId, actorId)) return 0;
+    if (!this.fcm.isConfigured) return 0;
     try {
-      const headers: Record<string, string> = {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      };
-      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-
-      const res = await fetch('https://exp.host/--/api/v2/push/send', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(messages),
-      });
-      if (!res.ok) {
-        this.logger.warn(`Expo push failed status=${res.status}`);
-      }
-    } catch (err) {
-      this.logger.warn(
-        `Expo push error: ${err instanceof Error ? err.message : String(err)}`,
+      const devices = await this.devices.listTokensForUser(payload.recipientId);
+      const results = await Promise.all(
+        devices.map(async ({ token }) => {
+          const result = await this.fcm.send(
+            token,
+            data,
+            payload.kind === 'CALL' ? CALL_TTL_SECONDS : DAY_SECONDS,
+          );
+          if (result === 'unregistered') {
+            await this.devices.deleteByToken(token);
+          }
+          return result;
+        }),
       );
+      return results.filter((result) => result === 'sent').length;
+    } catch (err) {
+      this.logger.warn({ err }, 'Could not send a push');
+      return 0;
     }
   }
 }

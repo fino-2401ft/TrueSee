@@ -145,11 +145,13 @@ describe('CallsService', () => {
   let config: { get: (key: string) => string | undefined };
   let service: CallsService;
   let emit: ReturnType<typeof jest.fn>;
+  let push: { notify: ReturnType<typeof jest.fn> };
   let rooms: { isEmpty: ReturnType<typeof jest.fn>; close: jest.Mock };
 
   beforeEach(() => {
     jest.useFakeTimers();
     emit = jest.fn();
+    push = { notify: jest.fn(() => Promise.resolve(0)) };
     rooms = {
       isEmpty: jest.fn(() => Promise.resolve(false)),
       close: jest.fn(() => Promise.resolve()),
@@ -176,6 +178,7 @@ describe('CallsService', () => {
       repository as never,
       config as never,
       rooms as never,
+      push as never,
     );
   });
 
@@ -183,8 +186,8 @@ describe('CallsService', () => {
     jest.useRealTimers();
   });
 
-  it('exposes 20s ring timeout and 15m token TTL constants', () => {
-    expect(CALL_RING_TIMEOUT_MS).toBe(20_000);
+  it('exposes 40s ring timeout and 15m token TTL constants', () => {
+    expect(CALL_RING_TIMEOUT_MS).toBe(40_000);
     expect(LIVEKIT_TOKEN_TTL).toBe('15m');
   });
 
@@ -194,6 +197,7 @@ describe('CallsService', () => {
       repository as never,
       config as never,
       rooms as never,
+      push as never,
     );
     await expect(
       service.start(
@@ -236,6 +240,7 @@ describe('CallsService', () => {
         repo as never,
         config as never,
         rooms as never,
+        push as never,
       );
     });
 
@@ -282,7 +287,7 @@ describe('CallsService', () => {
       expect(rooms.close).toHaveBeenCalledWith(`call_${id}`);
     });
 
-    it('marks an unanswered call MISSED after 20 seconds', async () => {
+    it('marks an unanswered call MISSED after the ring timeout', async () => {
       const id = await startCall();
       await jest.advanceTimersByTimeAsync(CALL_RING_TIMEOUT_MS);
       expect(repo.rows.get(id)?.status).toBe(CallStatus.MISSED);
@@ -331,10 +336,75 @@ describe('CallsService', () => {
       await expect(
         service.start(callerId, video, emit, offline),
       ).rejects.toMatchObject({ code: ErrorCode.CALL_PEER_UNAVAILABLE });
-      expect(emit).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalledWith(
+        'call:incoming',
+        expect.anything(),
+        expect.anything(),
+      );
       const [row] = [...repo.rows.values()];
       expect(row?.status).toBe(CallStatus.FAILED);
       expect(row?.endedAt).toBeInstanceOf(Date);
+    });
+
+    it('rings a phone whose app is closed when the push was sent', async () => {
+      push.notify.mockReturnValue(Promise.resolve(1));
+      const { call } = await service.start(callerId, video, emit, offline);
+      expect(call.status).toBe(CallStatus.RINGING);
+      expect(push.notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'CALL',
+          recipientId: calleeId,
+          callId: call.id,
+          callerName: 'User 1111',
+        }),
+      );
+      const accepted = await service.accept(calleeId, call.id, emit);
+      expect(accepted.call.status).toBe(CallStatus.CONNECTING);
+    });
+
+    function pushedKinds(): string[] {
+      return push.notify.mock.calls.map(
+        ([payload]) => (payload as { kind: string }).kind,
+      );
+    }
+
+    it('tells the phone about a missed and about a cancelled call', async () => {
+      await startCall();
+      await jest.advanceTimersByTimeAsync(CALL_RING_TIMEOUT_MS);
+      expect(pushedKinds()).toEqual(['CALL', 'CALL_MISSED']);
+
+      push.notify.mockClear();
+      await service.end(callerId, await startCall(), emit);
+      expect(pushedKinds()).toEqual(['CALL', 'CALL_MISSED']);
+    });
+
+    it('leaves no missed call after an answered or declined one', async () => {
+      const answered = await startCall();
+      await service.accept(calleeId, answered, emit);
+      await service.end(callerId, answered, emit);
+      await service.reject(calleeId, await startCall(), emit);
+      expect(pushedKinds()).toEqual(['CALL', 'CALL']);
+    });
+
+    it('declines with the pushed token, once, and with no other token', async () => {
+      const id = await startCall();
+      const { declineToken } = push.notify.mock.calls[0]?.[0] as {
+        declineToken: string;
+      };
+      const notFound = { code: ErrorCode.CALL_NOT_FOUND };
+      await expect(
+        service.declineWithToken(id, 'x'.repeat(declineToken.length), emit),
+      ).rejects.toMatchObject(notFound);
+      await expect(
+        service.declineWithToken(id, '', emit),
+      ).rejects.toMatchObject(notFound);
+      expect(repo.rows.get(id)?.status).toBe(CallStatus.RINGING);
+
+      await service.declineWithToken(id, declineToken, emit);
+      expect(repo.rows.get(id)?.status).toBe(CallStatus.REJECTED);
+      await expect(
+        service.declineWithToken(id, declineToken, emit),
+      ).rejects.toMatchObject(notFound);
     });
 
     it('blocks a second call from a busy caller without a history row', async () => {

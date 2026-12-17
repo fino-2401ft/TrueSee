@@ -1,17 +1,14 @@
-/** Route notification taps: message → conversation; social → post detail. */
-export function routePushPayload(
-  push: (href: string) => void,
-  data: Record<string, unknown>,
-): void {
-  const kind = typeof data.kind === 'string' ? data.kind : '';
-  if (kind === 'MESSAGE' && typeof data.conversationId === 'string') {
-    push(`/messenger/${data.conversationId}`);
-    return;
-  }
+/** Screen a tapped notification leads to; null when it names none. */
+export function pushHref(data: Record<string, unknown>): string | null {
+  const { kind, conversationId, postId } = data;
   if (
-    (kind === 'LIKE' || kind === 'COMMENT') &&
-    typeof data.postId === 'string'
+    (kind === 'MESSAGE' || kind === 'CALL_MISSED') &&
+    typeof conversationId === 'string'
   ) {
-    push(`/posts/${data.postId}`);
+    return `/messenger/${conversationId}`;
   }
+  if ((kind === 'LIKE' || kind === 'COMMENT') && typeof postId === 'string') {
+    return `/posts/${postId}`;
+  }
+  return null;
 }

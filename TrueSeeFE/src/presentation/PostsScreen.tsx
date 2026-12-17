@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
-  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -18,6 +18,7 @@ import type {
   PostVisibility,
 } from '../domain/post';
 import type { AuthUser } from '../domain/auth';
+import type { PickedPostVideo } from '../application/posts';
 import type { QueuedPostEvent } from '../application/postsSync';
 import { space, type, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
@@ -26,6 +27,8 @@ import { AvatarCircle } from './AvatarCircle';
 import { BottomNav } from './BottomNav';
 import { CommentsSheet } from './CommentsSheet';
 import { CreatePostDialog } from './CreatePostDialog';
+import { PostDeepfakeCheck } from './PostDeepfakeCheck';
+import { PostMediaView } from './PostMediaView';
 import { StoryRow } from './StoryRow';
 import { formatCount, formatRelativeTime } from './feedFormat';
 
@@ -63,9 +66,7 @@ interface PostsScreenProps {
   share: (postId: string) => Promise<Outcome<void>>;
   /** Picks a photo for the composer; it is uploaded when the post is sent. */
   pickPostImage: () => Promise<Outcome<string>>;
-  pickAndUploadPostVideo?: () => Promise<
-    Outcome<{ url: string; durationSeconds: number }>
-  >;
+  pickPostVideo: () => Promise<PickedPostVideo>;
   /** Reports posts written offline once background sync settles them. */
   onQueuedPostSettled?: (
     listener: (event: QueuedPostEvent) => void,
@@ -139,16 +140,8 @@ function FeedPostCard({
 
       {media?.url ? (
         <View style={styles.mediaWrap}>
-          <Image source={{ uri: media.url }} style={styles.media} />
-          {media.mediaType === 'VIDEO' ? (
-            <View style={styles.playHint} pointerEvents="none">
-              <Ionicons
-                name="play-circle"
-                size={48}
-                color="rgba(255,255,255,0.9)"
-              />
-            </View>
-          ) : null}
+          <PostMediaView media={media} style={styles.media} />
+          <PostDeepfakeCheck media={media} />
         </View>
       ) : null}
 
@@ -239,6 +232,7 @@ export function PostsScreen({
   deleteComment,
   share,
   pickPostImage,
+  pickPostVideo,
   onQueuedPostSettled,
 }: PostsScreenProps): React.JSX.Element {
   const colors = useColors();
@@ -252,6 +246,11 @@ export function PostsScreen({
   const [draftVisibility, setDraftVisibility] =
     useState<PostVisibility>('PUBLIC');
   const [draftMediaUrls, setDraftMediaUrls] = useState<string[]>([]);
+  // A post shows one attachment, so a video replaces the photos and back.
+  const [draftVideo, setDraftVideo] = useState<{
+    url: string;
+    durationSeconds: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -295,17 +294,21 @@ export function PostsScreen({
   }, [onQueuedPostSettled]);
 
   const onCreate = async (): Promise<void> => {
-    if (!draftText.trim() && draftMediaUrls.length === 0) return;
+    if (!draftText.trim() && draftMediaUrls.length === 0 && !draftVideo) return;
+    setError(null);
     setPosting(true);
     const out = await createPost(
       draftText.trim(),
       draftVisibility,
-      draftMediaUrls.map((url) => ({ mediaType: 'IMAGE' as const, url })),
+      draftVideo
+        ? [{ mediaType: 'VIDEO' as const, ...draftVideo }]
+        : draftMediaUrls.map((url) => ({ mediaType: 'IMAGE' as const, url })),
     );
     setPosting(false);
     if (out.kind === 'ok') {
       setDraftText('');
       setDraftMediaUrls([]);
+      setDraftVideo(null);
       setDraftVisibility('PUBLIC');
       setComposerOpen(false);
       setItems((prev) => [out.data, ...prev]);
@@ -346,6 +349,7 @@ export function PostsScreen({
                 const up = await pickPostImage();
                 if (up.kind === 'ok') {
                   setDraftMediaUrls((prev) => [...prev, up.data]);
+                  setDraftVideo(null);
                   setComposerOpen(true);
                 } else if (up.kind !== 'rejected') {
                   setError('Image upload failed.');
@@ -463,11 +467,25 @@ export function PostsScreen({
         onAddImage={() => {
           void (async () => {
             const up = await pickPostImage();
-            if (up.kind === 'ok')
+            if (up.kind === 'ok') {
               setDraftMediaUrls((prev) => [...prev, up.data]);
-            else if (up.kind !== 'rejected') setError('Image upload failed.');
+              setDraftVideo(null);
+            } else if (up.kind !== 'rejected') setError('Image upload failed.');
           })();
         }}
+        video={draftVideo}
+        onAddVideo={() => {
+          void (async () => {
+            const picked = await pickPostVideo();
+            if (picked.kind === 'ok') {
+              setDraftVideo(picked.data);
+              setDraftMediaUrls([]);
+            } else if (picked.kind === 'error') {
+              Alert.alert('Video not added', picked.message);
+            }
+          })();
+        }}
+        onRemoveVideo={() => setDraftVideo(null)}
         onRemoveImage={(url) => {
           setDraftMediaUrls((prev) => prev.filter((u) => u !== url));
         }}
@@ -615,15 +633,6 @@ const createStyles = (colors: Palette) =>
       backgroundColor: colors.hairline,
     },
     media: { width: '100%', height: 240 },
-    playHint: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     statsRow: {
       flexDirection: 'row',
       alignItems: 'center',

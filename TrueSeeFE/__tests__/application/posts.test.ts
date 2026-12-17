@@ -107,13 +107,17 @@ function setup() {
       Parameters<MediaUploader['upload']>
     >(() => Promise.resolve({ ok: true, secureUrl: 'https://cdn/photo.jpg' })),
   };
+  const pickVideo = jest.fn<
+    ReturnType<MediaPicker['pickVideo']>,
+    Parameters<MediaPicker['pickVideo']>
+  >(() => Promise.resolve({ kind: 'cancelled' }));
   const picker: MediaPicker = {
     pickImage: () =>
       Promise.resolve({
         kind: 'picked',
         media: { uri: 'file:///p.png', mimeType: 'image/png', base64: 'QUJD' },
       }),
-    pickVideo: () => Promise.resolve({ kind: 'cancelled' }),
+    pickVideo,
   };
   const posts = createPostsUseCases({
     authorizedFetch,
@@ -125,10 +129,48 @@ function setup() {
     getUserId: () => USER_ID,
     getAuthor: () => AUTHOR,
   });
-  return { ...fake, posts, postsApi, uploadsApi, uploader };
+  return { ...fake, posts, postsApi, uploadsApi, uploader, pickVideo };
 }
 
 describe('createPostsUseCases', () => {
+  it('picks a composer video without uploading, up to 30 s', async () => {
+    const t = setup();
+    await expect(t.posts.pickPostVideo()).resolves.toEqual({
+      kind: 'cancelled',
+    });
+
+    const pick = (durationSeconds: number | null) =>
+      t.pickVideo.mockResolvedValueOnce({
+        kind: 'picked',
+        media: { uri: 'file:///v.mp4', durationSeconds },
+      });
+    pick(5);
+    await expect(t.posts.pickPostVideo()).resolves.toEqual({
+      kind: 'ok',
+      data: { url: 'file:///v.mp4', durationSeconds: 5 },
+    });
+    pick(31);
+    expect((await t.posts.pickPostVideo()).kind).toBe('error');
+    pick(null);
+    expect((await t.posts.pickPostVideo()).kind).toBe('error');
+    expect(t.uploader.upload).not.toHaveBeenCalled();
+  });
+
+  it('uploads a video and sends its length with the post', async () => {
+    const t = setup();
+    await t.posts.createPost('clip', 'PUBLIC', [
+      { mediaType: 'VIDEO', url: 'file:///v.mp4', durationSeconds: 5 },
+    ]);
+    expect(t.uploadsApi.createPostVideoSignature).toHaveBeenCalled();
+    expect(t.postsApi.createPost.mock.calls[0]?.[1].media).toEqual([
+      {
+        mediaType: 'VIDEO',
+        url: 'https://cdn/photo.jpg',
+        durationSeconds: 5,
+      },
+    ]);
+  });
+
   it('picks a composer photo as a data URI without uploading', async () => {
     const t = setup();
 

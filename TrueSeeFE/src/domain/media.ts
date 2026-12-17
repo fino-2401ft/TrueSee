@@ -8,6 +8,14 @@ export function isDataUri(uri: string): boolean {
   return uri.startsWith('data:');
 }
 
+/**
+ * Still picture of an uploaded video: Cloudinary serves a frame as .jpg.
+ * A video that is only on this phone has none.
+ */
+export function videoCoverUrl(uri: string): string | null {
+  return isRemoteUrl(uri) ? uri.replace(/\.[a-z0-9]+$/i, '.jpg') : null;
+}
+
 /** Mime type from the picker, else from the file extension, else `fallback`. */
 export function guessMimeType(
   mimeType: string | undefined,

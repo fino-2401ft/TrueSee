@@ -28,6 +28,9 @@ interface CreatePostDialogProps {
   mediaUrls: string[];
   onAddImage: () => void;
   onRemoveImage: (url: string) => void;
+  video: { url: string; durationSeconds: number } | null;
+  onAddVideo: () => void;
+  onRemoveVideo: () => void;
   posting: boolean;
   onClose: () => void;
   onSubmit: () => void;
@@ -43,6 +46,9 @@ export function CreatePostDialog({
   mediaUrls,
   onAddImage,
   onRemoveImage,
+  video,
+  onAddVideo,
+  onRemoveVideo,
   posting,
   onClose,
   onSubmit,
@@ -51,8 +57,9 @@ export function CreatePostDialog({
   const styles = useThemedStyles(createStyles);
   const name = user?.displayName ?? user?.username ?? 'You';
   const canPost =
-    (draftText.trim().length > 0 || mediaUrls.length > 0) && !posting;
-  const primaryMedia = mediaUrls[0] ?? null;
+    (draftText.trim().length > 0 || mediaUrls.length > 0 || video != null) &&
+    !posting;
+  const primaryMedia = video?.url ?? mediaUrls[0] ?? null;
 
   return (
     <Modal
@@ -152,12 +159,24 @@ export function CreatePostDialog({
                     source={{ uri: primaryMedia }}
                     style={styles.mediaImage}
                   />
+                  {video ? (
+                    <View style={styles.videoBadge}>
+                      <Ionicons name="videocam" size={14} color="#fff" />
+                      <Text style={styles.videoBadgeText}>
+                        {video.durationSeconds.toFixed(1)} s
+                      </Text>
+                    </View>
+                  ) : null}
                   <View style={styles.mediaTopRow}>
                     <Pressable
-                      onPress={() => onRemoveImage(primaryMedia)}
+                      onPress={() =>
+                        video ? onRemoveVideo() : onRemoveImage(primaryMedia)
+                      }
                       style={styles.removeMedia}
                       accessibilityRole="button"
-                      accessibilityLabel="Remove image"
+                      accessibilityLabel={
+                        video ? 'Remove video' : 'Remove image'
+                      }
                     >
                       <Ionicons name="close" size={16} color={colors.ink} />
                     </Pressable>
@@ -177,6 +196,14 @@ export function CreatePostDialog({
                 accessibilityLabel="Add photo"
               >
                 <Ionicons name="image" size={18} color={colors.teal} />
+              </Pressable>
+              <Pressable
+                onPress={onAddVideo}
+                style={[styles.toolIcon, styles.toolIconActive]}
+                accessibilityRole="button"
+                accessibilityLabel="Add video"
+              >
+                <Ionicons name="videocam" size={18} color={colors.teal} />
               </Pressable>
             </View>
           </View>
@@ -316,6 +343,19 @@ const createStyles = (colors: Palette) =>
       alignItems: 'flex-start',
       justifyContent: 'flex-end',
     },
+    videoBadge: {
+      position: 'absolute',
+      left: 10,
+      bottom: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 12,
+      backgroundColor: 'rgba(15,23,42,0.6)',
+    },
+    videoBadgeText: { fontSize: 12, fontWeight: '700', color: '#fff' },
     removeMedia: {
       width: 30,
       height: 30,

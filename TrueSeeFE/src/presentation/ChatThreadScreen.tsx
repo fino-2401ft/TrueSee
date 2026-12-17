@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
   Image,
   Pressable,
@@ -8,48 +9,22 @@ import {
   Text,
   TextInput,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { callNote, type CallRecord } from '../domain/call';
 import type { ConversationSummary } from '../domain/conversation';
 import type { ChatMessage } from '../domain/message';
 import type { SendOutcome } from '../application/messengerThread';
-import { formatMessageClock, formatMessageDayPill } from './feedFormat';
+import { formatMessageClock } from './feedFormat';
+import { buildThreadRows, type ThreadRow } from './threadRows';
 import { AvatarCircle } from './AvatarCircle';
 import { useDeps } from './deps';
 import { useAuthStore } from './useAuthStore';
 import { type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
-
-type ThreadRow =
-  | { kind: 'day'; id: string; label: string }
-  | { kind: 'message'; id: string; message: ChatMessage; showAvatar: boolean };
-
-function buildRows(messages: ChatMessage[]): ThreadRow[] {
-  const rows: ThreadRow[] = [];
-  let lastDayKey = '';
-  messages.forEach((message, index) => {
-    const d = new Date(message.createdAt);
-    const dayKey = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-    if (dayKey !== lastDayKey) {
-      lastDayKey = dayKey;
-      rows.push({
-        kind: 'day',
-        id: `day-${dayKey}`,
-        label: formatMessageDayPill(message.createdAt),
-      });
-    }
-    const prev = messages[index - 1];
-    const showAvatar = !prev || prev.senderId !== message.senderId;
-    rows.push({
-      kind: 'message',
-      id: message.clientMessageId || message.id,
-      message,
-      showAvatar,
-    });
-  });
-  return rows;
-}
 
 function statusLabel(message: ChatMessage): string {
   switch (message.localStatus) {
@@ -86,6 +61,7 @@ export function ChatThreadScreen({
     null,
   );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [calls, setCalls] = useState<CallRecord[]>([]);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -103,7 +79,26 @@ export function ChatThreadScreen({
   }, [conversation, peer]);
 
   const headerAvatar = peer?.avatarUrl ?? null;
-  const rows = useMemo(() => buildRows(messages), [messages]);
+  const rows = useMemo(
+    () => buildThreadRows(messages, calls),
+    [messages, calls],
+  );
+  const isDirect = conversation?.type === 'DIRECT';
+
+  // Stay at the newest entry unless the user scrolled up to read older ones.
+  const listRef = useRef<FlatList<ThreadRow>>(null);
+  const followEnd = useRef(true);
+  const scrollToNewest = useCallback(() => {
+    if (followEnd.current) listRef.current?.scrollToEnd({ animated: false });
+  }, []);
+  const onScrollSettled = useCallback(
+    ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+      followEnd.current =
+        e.contentSize.height - e.layoutMeasurement.height - e.contentOffset.y <
+        80;
+    },
+    [],
+  );
 
   const mergeMessage = useCallback((incoming: ChatMessage) => {
     setMessages((prev) => {
@@ -123,6 +118,47 @@ export function ChatThreadScreen({
       return [...prev, incoming];
     });
   }, []);
+
+  const mergeCall = useCallback((incoming: CallRecord) => {
+    setCalls((prev) => [
+      incoming,
+      ...prev.filter((call) => call.id !== incoming.id),
+    ]);
+  }, []);
+
+  // The open chat needs no notifications.
+  const { push } = deps;
+  useFocusEffect(
+    useCallback(() => {
+      push.setActiveConversation(conversationId);
+      return () => push.setActiveConversation(null);
+    }, [conversationId, push]),
+  );
+
+  const refreshCalls = useCallback(async () => {
+    if (!isDirect) return;
+    const result = await deps.listCalls({ conversationId });
+    if (result.kind === 'ok') setCalls(result.data.items);
+  }, [conversationId, deps, isDirect]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => void refreshCalls(), 0);
+    return () => clearTimeout(timer);
+  }, [refreshCalls]);
+
+  // Whatever arrived while the app was in the background.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      void refreshCalls();
+      void deps.loadMessages(conversationId).then((result) => {
+        if (result.kind !== 'ok') return;
+        result.data.forEach(mergeMessage);
+        void deps.markConversationRead(conversationId);
+      });
+    });
+    return () => sub.remove();
+  }, [conversationId, deps, mergeMessage, refreshCalls]);
 
   useEffect(() => {
     let cancelled = false;
@@ -162,6 +198,12 @@ export function ChatThreadScreen({
           mergeMessage({ ...message, localStatus: 'sent' });
         }
       },
+      onCallEnded: (call) => {
+        if (call.conversationId === conversationId) mergeCall(call);
+      },
+      onCallRejected: (call) => {
+        if (call.conversationId === conversationId) mergeCall(call);
+      },
       onReceipt: (payload) => {
         if (payload.conversationId !== conversationId) return;
         setMessages((prev) =>
@@ -183,7 +225,7 @@ export function ChatThreadScreen({
       unsubscribe();
       deps.leaveChatConversation(conversationId);
     };
-  }, [conversationId, deps, mergeMessage, myId]);
+  }, [conversationId, deps, mergeCall, mergeMessage, myId]);
 
   // Messages sent or abandoned by background sync while this screen is open.
   useEffect(() => {
@@ -207,6 +249,7 @@ export function ChatThreadScreen({
 
   function showSendResult(result: SendOutcome): void {
     if (result.kind === 'ok' || result.kind === 'queued') {
+      followEnd.current = true;
       mergeMessage(result.data);
       return;
     }
@@ -386,7 +429,15 @@ export function ChatThreadScreen({
         </View>
       ) : (
         <FlatList
+          ref={listRef}
           data={rows}
+          onContentSizeChange={scrollToNewest}
+          onLayout={scrollToNewest}
+          onScrollBeginDrag={() => {
+            followEnd.current = false;
+          }}
+          onScrollEndDrag={onScrollSettled}
+          onMomentumScrollEnd={onScrollSettled}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => {
@@ -396,6 +447,65 @@ export function ChatThreadScreen({
                   <View style={styles.dayPill}>
                     <Text style={styles.dayPillText}>{item.label}</Text>
                   </View>
+                </View>
+              );
+            }
+            if (item.kind === 'call') {
+              const { call } = item;
+              const mine = call.callerId === myId;
+              const note = callNote(call, myId);
+              return (
+                <View
+                  style={[
+                    styles.bubbleRow,
+                    mine ? styles.mineRow : styles.theirsRow,
+                  ]}
+                >
+                  {!mine ? (
+                    <View style={styles.sideAvatar}>
+                      <AvatarCircle
+                        url={peer?.avatarUrl}
+                        label={title}
+                        size={28}
+                      />
+                    </View>
+                  ) : null}
+                  <Pressable
+                    style={styles.callCard}
+                    disabled={sending}
+                    onPress={() => void startCall(call.mediaType)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${note.title}, ${note.detail}`}
+                    accessibilityHint="Calls again"
+                  >
+                    <View
+                      style={[
+                        styles.callIcon,
+                        note.missed && styles.callIconMissed,
+                      ]}
+                    >
+                      <Ionicons
+                        name={call.mediaType === 'VIDEO' ? 'videocam' : 'call'}
+                        size={18}
+                        color={
+                          note.missed ? colors.white : colors.messengerBlue
+                        }
+                      />
+                    </View>
+                    <View style={styles.callText}>
+                      <Text
+                        style={[
+                          styles.callTitle,
+                          note.missed && styles.callTitleMissed,
+                        ]}
+                      >
+                        {note.title}
+                      </Text>
+                      <Text style={styles.callDetail}>
+                        {`${note.detail} · ${formatMessageClock(call.createdAt)}`}
+                      </Text>
+                    </View>
+                  </Pressable>
                 </View>
               );
             }
@@ -659,6 +769,30 @@ const createStyles = (colors: Palette) =>
       fontSize: 11,
       color: colors.textHint,
     },
+    callCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      maxWidth: '78%',
+      minHeight: 48,
+      borderRadius: 18,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      backgroundColor: colors.surface,
+    },
+    callIcon: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.bubbleSoft,
+    },
+    callIconMissed: { backgroundColor: colors.fault },
+    callText: { flexShrink: 1 },
+    callTitle: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
+    callTitleMissed: { color: colors.fault },
+    callDetail: { fontSize: 12, color: colors.textHint, marginTop: 2 },
     media: { width: 200, height: 150, borderRadius: 14 },
     footerStatus: {
       flexDirection: 'row',
