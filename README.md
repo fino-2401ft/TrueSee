@@ -61,6 +61,12 @@ This starts PostgreSQL 18 with a development database (`truesee`) and a test dat
 the root `.env` (`POSTGRES_PORT=5434`), use the same port in `TrueSeeBE/.env` (`DATABASE_URL=…:5434/truesee`
 and `TEST_DATABASE_URL=…:5434/truesee_test`), then run `docker compose up -d` again.
 
+**Sharing one database (Supabase):** set `DATABASE_URL` and `DB_POOL_MAX=6` in `TrueSeeBE/.env` as
+shown in `.env.example`; Docker is then only needed for the integration tests. Keep
+`TEST_DATABASE_URL` local, do not run `npm run prisma:seed` (it deletes and recreates the demo
+data for everyone), and agree before applying a new migration. Realtime messages and call ringing
+only reach devices connected to the same running backend.
+
 ## 3. Run the backend
 
 ```powershell
