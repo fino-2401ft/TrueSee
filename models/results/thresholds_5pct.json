@@ -1,0 +1,33 @@
+{
+  "weights": "efficientnet_b0_truesee_mix.pth",
+  "t_low": 0.26,
+  "t_high": 0.32,
+  "rule": {
+    "max_miss": 0.05,
+    "max_false_alarm": 0.05
+  },
+  "all": {
+    "n": 2400,
+    "real_called_real": 0.9416666666666667,
+    "real_called_fake": 0.05,
+    "fake_called_fake": 0.9416666666666667,
+    "fake_called_real": 0.05,
+    "uncertain": 0.008333333333333333
+  },
+  "gan": {
+    "n": 1200,
+    "real_called_real": 0.9866666666666667,
+    "real_called_fake": 0.011666666666666667,
+    "fake_called_fake": 0.99,
+    "fake_called_real": 0.006666666666666667,
+    "uncertain": 0.0025
+  },
+  "ffpp": {
+    "n": 1200,
+    "real_called_real": 0.8966666666666666,
+    "real_called_fake": 0.08833333333333333,
+    "fake_called_fake": 0.8933333333333333,
+    "fake_called_real": 0.09333333333333334,
+    "uncertain": 0.014166666666666666
+  }
+}

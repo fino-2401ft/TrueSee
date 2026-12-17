@@ -1,0 +1,65 @@
+[
+  {
+    "type": "DeepFakeDetection",
+    "n_real": 400,
+    "n_fake": 400,
+    "small": 0.6664937500000001,
+    "small_ft": 0.35580625,
+    "small_mix": 0.9860187499999999,
+    "large": 0.89873125
+  },
+  {
+    "type": "Deepfakes",
+    "n_real": 400,
+    "n_fake": 400,
+    "small": 0.7856125,
+    "small_ft": 0.4520875,
+    "small_mix": 0.9867625,
+    "large": 0.9741687500000001
+  },
+  {
+    "type": "Face2Face",
+    "n_real": 400,
+    "n_fake": 400,
+    "small": 0.6073625,
+    "small_ft": 0.45386875000000004,
+    "small_mix": 0.9751125,
+    "large": 0.98605
+  },
+  {
+    "type": "FaceShifter",
+    "n_real": 400,
+    "n_fake": 400,
+    "small": 0.535575,
+    "small_ft": 0.5055125,
+    "small_mix": 0.9806312500000001,
+    "large": 0.6192
+  },
+  {
+    "type": "FaceSwap",
+    "n_real": 400,
+    "n_fake": 400,
+    "small": 0.5287312499999999,
+    "small_ft": 0.4110625,
+    "small_mix": 0.9742000000000001,
+    "large": 0.9940000000000001
+  },
+  {
+    "type": "NeuralTextures",
+    "n_real": 400,
+    "n_fake": 400,
+    "small": 0.6136875,
+    "small_ft": 0.506925,
+    "small_mix": 0.9210250000000001,
+    "large": 0.95995
+  },
+  {
+    "type": "ALL",
+    "n_real": 400,
+    "n_fake": 2400,
+    "small": 0.6229104166666666,
+    "small_ft": 0.44754374999999996,
+    "small_mix": 0.9706250000000001,
+    "large": 0.9053500000000001
+  }
+]

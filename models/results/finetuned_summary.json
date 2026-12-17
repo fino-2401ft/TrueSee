@@ -1,0 +1,24 @@
+[
+  {
+    "model": "small",
+    "n": 154,
+    "auc": 0.4810254680384551,
+    "acc@0.5": 0.5,
+    "uncertain_rate": 0.012987012987012991,
+    "acc_when_decided": 0.5,
+    "best_threshold": 0.01,
+    "acc@best": 0.5194805194805194,
+    "set": "dfdc_video"
+  },
+  {
+    "model": "small",
+    "n": 2000,
+    "auc": 0.9992770000000001,
+    "acc@0.5": 0.9945,
+    "uncertain_rate": 0.005499999999999949,
+    "acc_when_decided": 0.9959778783308195,
+    "best_threshold": 0.5,
+    "acc@best": 0.9945,
+    "set": "faces140k_image"
+  }
+]

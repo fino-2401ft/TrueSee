@@ -31,6 +31,10 @@ models/**/*.onnx
 models/**/*.tflite
 models/**/*.h5
 models/.venv/
+models/data/
+models/results/*.csv
+models/results/*.log
+models/**/__pycache__/
 models/samples/*
 !models/samples/.gitkeep
 

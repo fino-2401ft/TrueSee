@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -14,17 +15,26 @@ from PIL import Image
 from torchvision import models, transforms
 
 ROOT = Path(__file__).resolve().parent
-# Local Small checkpoint that separated the research smoke set (real portraits vs
-# published StyleGAN faces). Architecture is still EfficientNet-B0.
-SMALL_WEIGHTS = ROOT / "small" / "efficientnet_b0_deepfake.pth"
+# Small = EfficientNet-B0. Default is the TrueSee fine-tune on 140k GAN faces +
+# FF++ (finetune_small.py); the original Hugging Face checkpoint is the
+# fallback when the fine-tune is not on disk. TRUESEE_SMALL_WEIGHTS overrides both.
+_SMALL_MIX = ROOT / "small" / "efficientnet_b0_truesee_mix.pth"
+_SMALL_ORIGINAL = ROOT / "small" / "efficientnet_b0_deepfake.pth"
+SMALL_WEIGHTS = Path(
+    os.environ.get("TRUESEE_SMALL_WEIGHTS", _SMALL_MIX if _SMALL_MIX.is_file() else _SMALL_ORIGINAL)
+)
 LARGE_WEIGHTS = ROOT / "large" / "effnb4_best.pth"
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 MAX_VIDEO_SECONDS = 10.0
 MAX_FRAMES = 16
-T_LOW = 0.40
-T_HIGH = 0.60
+# Verdict thresholds on the fake score: Real < low, Fake > high, else Uncertain.
+# Small (B0-mix): calibrate.py on validation data, <=2% of fakes called Real and
+# <=2% of real faces called Fake (results/thresholds.json).
+# Large (B4): not calibrated yet, generic values.
+THRESHOLDS = {"small": (0.09, 0.61), "large": (0.40, 0.60)}
+T_LOW, T_HIGH = THRESHOLDS["small"]
 
 DISCLAIMER = (
     "Limitation: this is a research signal, not forensic proof. "
@@ -32,10 +42,11 @@ DISCLAIMER = (
 )
 
 
-def verdict_from_score(score: float) -> str:
-    if score < T_LOW:
+def verdict_from_score(score: float, model_name: str = "small") -> str:
+    low, high = THRESHOLDS[model_name]
+    if score < low:
         return "Real"
-    if score > T_HIGH:
+    if score > high:
         return "Fake"
     return "Uncertain"
 
@@ -270,7 +281,7 @@ def print_result(model_name: str, score: float, faces: int, total: int) -> None:
     )
     print(f"Model: {label}")
     print(f"Fake score: {score:.4f}  (0=real-leaning, 1=fake-leaning)")
-    print(f"Verdict: {verdict_from_score(score)}")
+    print(f"Verdict: {verdict_from_score(score, model_name)}")
     print(f"Faces cropped: {faces}/{total} frames")
     print(DISCLAIMER)
 
@@ -295,7 +306,7 @@ def analyze_image(path: Path, model_choice: str = "both") -> dict:
                 if name == "small"
                 else "Server (Large / EfficientNet-B4)",
                 "fake_score": score,
-                "verdict": verdict_from_score(score),
+                "verdict": verdict_from_score(score, name),
                 "faces": faces,
                 "frames": 1,
             }
@@ -355,7 +366,8 @@ def main() -> int:
             f"(max {MAX_VIDEO_SECONDS:.0f}s / {MAX_FRAMES} frames)"
         )
     print(f"Device: {device}")
-    print(f"Thresholds: Real < {T_LOW:.2f}, Uncertain {T_LOW:.2f}-{T_HIGH:.2f}, Fake > {T_HIGH:.2f}")
+    for name, (low, high) in THRESHOLDS.items():
+        print(f"Thresholds {name}: Real < {low:.2f}, Uncertain {low:.2f}-{high:.2f}, Fake > {high:.2f}")
     print("---")
 
     models_to_run = ["small", "large"] if args.model == "both" else [args.model]
