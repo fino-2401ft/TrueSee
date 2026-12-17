@@ -25,6 +25,8 @@ import type { QueuedPostEvent } from '../application/postsSync';
 import type { createCallsUseCases } from '../application/calls';
 import type { createStoriesUseCases } from '../application/stories';
 import type { createDeepfakeDetection } from '../application/deepfakeDetection';
+import type { createDeepfakeHistory } from '../application/deepfakeHistory';
+import type { createPostDeepfakeChecks } from '../application/postDeepfakeChecks';
 import type { ChatSocketHandlers } from '../infrastructure/chatSocket';
 import type { ReachabilityState } from '../domain/connectionState';
 import type { SendMessageInput } from '../domain/message';
@@ -61,9 +63,7 @@ export interface AppDeps {
   pickAndUploadPostImage: ReturnType<
     typeof createPostsUseCases
   >['pickAndUploadPostImage'];
-  pickAndUploadPostVideo: ReturnType<
-    typeof createPostsUseCases
-  >['pickAndUploadPostVideo'];
+  pickPostVideo: ReturnType<typeof createPostsUseCases>['pickPostVideo'];
   searchUsers: (
     q: string,
     cursor?: string,
@@ -149,6 +149,9 @@ export interface AppDeps {
   analyzeDeepfakeVideo: ReturnType<
     typeof createDeepfakeDetection
   >['analyzeVideo'];
+  listDeepfakeHistory: ReturnType<typeof createDeepfakeHistory>['list'];
+  addDeepfakeHistory: ReturnType<typeof createDeepfakeHistory>['add'];
+  postDeepfakeChecks: ReturnType<typeof createPostDeepfakeChecks>;
   startCall: (
     conversationId: string,
     mediaType: CallMediaType,

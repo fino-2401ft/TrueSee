@@ -16,6 +16,7 @@ export default function HomeRoute(): React.JSX.Element {
       comment={deps.commentPost}
       share={deps.sharePost}
       pickPostImage={deps.pickPostImage}
+      pickPostVideo={deps.pickPostVideo}
       onQueuedPostSettled={deps.onQueuedPostSettled}
     />
   );

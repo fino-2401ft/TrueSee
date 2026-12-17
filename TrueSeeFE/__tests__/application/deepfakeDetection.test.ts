@@ -3,6 +3,7 @@ import {
   type DeepfakeProgress,
   type FaceCropper,
   type FakeScorer,
+  type PostMediaFiles,
   type VideoFrameSource,
 } from '../../src/application/deepfakeDetection';
 import type {
@@ -25,6 +26,8 @@ function setup(options: {
   facesAt?: (timeMs: number) => boolean;
   scores?: (count: number) => number[];
   frameError?: Error;
+  loadError?: Error;
+  imageHasFace?: boolean;
 }) {
   const frameCalls: number[] = [];
   const frameAt = jest.fn<
@@ -42,6 +45,11 @@ function setup(options: {
   const frames: VideoFrameSource = { frameAt };
   const faces: FaceCropper = {
     cropLargestFace: jest.fn((frame) => {
+      if (frame.uri === 'file:///post.jpg') {
+        return Promise.resolve(
+          options.imageHasFace === false ? null : new Float32Array(3),
+        );
+      }
       const time = Number(/frame-(\d+)/.exec(frame.uri)?.[1]);
       const hasFace = options.facesAt ? options.facesAt(time) : true;
       return Promise.resolve(hasFace ? new Float32Array(3) : null);
@@ -56,6 +64,20 @@ function setup(options: {
     ),
   );
   const scorer: FakeScorer = { score };
+  const load = <T>(value: T) =>
+    options.loadError
+      ? Promise.reject(options.loadError)
+      : Promise.resolve(value);
+  const postFiles = {
+    image: jest.fn<
+      ReturnType<PostMediaFiles['image']>,
+      Parameters<PostMediaFiles['image']>
+    >(() => load({ uri: 'file:///post.jpg', width: 640, height: 480 })),
+    video: jest.fn<
+      ReturnType<PostMediaFiles['video']>,
+      Parameters<PostMediaFiles['video']>
+    >(() => load('file:///post.mp4')),
+  };
   const discarded: string[] = [];
   let clock = 1000;
   const detection = createDeepfakeDetection({
@@ -64,9 +86,10 @@ function setup(options: {
     faces,
     scorer,
     tempFiles: { discard: (uri) => discarded.push(uri) },
+    postFiles,
     now: () => (clock += 250),
   });
-  return { detection, frameAt, score, frameCalls, discarded };
+  return { detection, frameAt, score, frameCalls, discarded, postFiles };
 }
 
 const clip = (durationSeconds: number | null): PickedMedia => ({
@@ -188,5 +211,85 @@ describe('deepfake detection', () => {
     expect(seen[0]).toEqual({ stage: 'frames', done: 0, total: 16 });
     expect(seen).toContainEqual({ stage: 'frames', done: 16, total: 16 });
     expect(seen.at(-1)).toEqual({ stage: 'scoring', done: 16, total: 16 });
+  });
+});
+
+describe('deepfake check of a post', () => {
+  const image = {
+    mediaType: 'IMAGE' as const,
+    url: 'https://example.com/a.jpg',
+  };
+  const video = {
+    mediaType: 'VIDEO' as const,
+    url: 'https://example.com/a.mp4',
+    durationSeconds: 6,
+  };
+
+  it('scores the one face of a photo and deletes the working copy', async () => {
+    const { detection, frameAt, score, discarded } = setup({
+      scores: () => [0.05],
+    });
+    const outcome = await detection.analyzePostMedia(image);
+    expect(outcome).toMatchObject({
+      kind: 'result',
+      result: { verdict: 'real', score: 0.05, framesSampled: 1 },
+    });
+    expect(score).toHaveBeenCalledTimes(1);
+    expect(frameAt).not.toHaveBeenCalled();
+    expect(discarded).toEqual(['file:///post.jpg']);
+  });
+
+  it('reports a photo without a face', async () => {
+    const { detection, score } = setup({ imageHasFace: false });
+    expect(await detection.analyzePostMedia(image)).toMatchObject({
+      kind: 'noFace',
+    });
+    expect(score).not.toHaveBeenCalled();
+  });
+
+  it('samples 16 frames of a video and leaves no file behind', async () => {
+    const { detection, frameCalls, discarded } = setup({});
+    const outcome = await detection.analyzePostMedia(video);
+    expect(outcome).toMatchObject({
+      kind: 'result',
+      result: { verdict: 'fake', framesSampled: 16, previewUri: null },
+    });
+    expect(frameCalls).toHaveLength(16);
+    expect(new Set(discarded).size).toBe(17); // 16 frames and the video
+  });
+
+  it('does not download a video that is too long', async () => {
+    const { detection, postFiles } = setup({});
+    expect(
+      await detection.analyzePostMedia({ ...video, durationSeconds: 30 }),
+    ).toMatchObject({ kind: 'tooLong' });
+    expect(postFiles.video).not.toHaveBeenCalled();
+  });
+
+  it('reports media that cannot be loaded', async () => {
+    const { detection } = setup({ loadError: new Error('offline') });
+    expect(await detection.analyzePostMedia(image)).toEqual({
+      kind: 'loadFailed',
+    });
+    expect(await detection.analyzePostMedia(video)).toEqual({
+      kind: 'loadFailed',
+    });
+  });
+
+  it('keeps the preview of the last video check', async () => {
+    const { detection, discarded } = setup({});
+    await detection.analyzeVideo(clip(8));
+    await detection.analyzePostMedia(image);
+    expect(discarded).not.toContain('file:///frame-0.jpg');
+  });
+
+  it('runs checks one after another', async () => {
+    const { detection, postFiles } = setup({});
+    const first = detection.analyzeVideo(clip(8));
+    const second = detection.analyzePostMedia(image);
+    await Promise.resolve();
+    expect(postFiles.image).not.toHaveBeenCalled();
+    await first;
+    expect(await second).toMatchObject({ kind: 'result' });
   });
 });

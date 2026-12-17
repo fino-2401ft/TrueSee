@@ -3,9 +3,17 @@ import {
   isDataUri,
   isRemoteUrl,
   normalizeDurationSeconds,
+  videoCoverUrl,
 } from '../../src/domain/media';
 
 describe('media helpers', () => {
+  it('finds the still picture of an uploaded video', () => {
+    expect(videoCoverUrl('https://cdn/video/upload/v1/a.mp4')).toBe(
+      'https://cdn/video/upload/v1/a.jpg',
+    );
+    expect(videoCoverUrl('file:///a.mp4')).toBeNull();
+  });
+
   it('prefers the picker mime type', () => {
     expect(guessMimeType('image/heic', 'file:///a.jpg', 'x')).toBe(
       'image/heic',

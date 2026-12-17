@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import truseeEye from '../../assets/truesee_eye.png';
 import { space, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
 
@@ -54,7 +55,7 @@ export function BottomNav({ active }: BottomNavProps): React.JSX.Element {
         accessibilityState={{ selected: active === 'deepfake' }}
       >
         <View style={styles.centerBtn}>
-          <Ionicons name="scan" size={26} color={colors.white} />
+          <Image source={truseeEye} style={styles.eye} resizeMode="contain" />
         </View>
       </Pressable>
 
@@ -126,7 +127,7 @@ const createStyles = (colors: Palette) =>
       width: 56,
       height: 56,
       borderRadius: 28,
-      backgroundColor: colors.brandDeep,
+      backgroundColor: colors.surface,
       alignItems: 'center',
       justifyContent: 'center',
       shadowColor: colors.brandDeep,
@@ -134,7 +135,8 @@ const createStyles = (colors: Palette) =>
       shadowOpacity: 0.35,
       shadowRadius: 10,
       elevation: 6,
-      borderWidth: 3,
-      borderColor: colors.surface,
+      borderWidth: 2,
+      borderColor: colors.brandDeep,
     },
+    eye: { width: 42, height: 42 },
   });

@@ -19,7 +19,7 @@ export default function PostsRoute(): React.JSX.Element {
       share={deps.sharePost}
       pickPostImage={deps.pickPostImage}
       onQueuedPostSettled={deps.onQueuedPostSettled}
-      pickAndUploadPostVideo={deps.pickAndUploadPostVideo}
+      pickPostVideo={deps.pickPostVideo}
     />
   );
 }

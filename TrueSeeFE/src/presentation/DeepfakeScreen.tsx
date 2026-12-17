@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -14,14 +14,18 @@ import type {
   DeepfakeProgress,
   DeepfakeResult,
 } from '../application/deepfakeDetection';
+import type { DeepfakeHistoryEntry } from '../application/deepfakeHistory';
 import type { MediaPickResult, PickedMedia } from '../application/mediaPorts';
 import type { DeepfakeVerdict } from '../domain/deepfake';
 import type { AuthUser } from '../domain/auth';
+import truseeEye from '../../assets/truesee_eye.png';
 import { radius, space, type, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AuthBrandMark } from './AuthBrandMark';
 import { AvatarCircle } from './AvatarCircle';
 import { BottomNav } from './BottomNav';
+import { formatRelativeTime } from './feedFormat';
+import { fakePercent, VERDICT_LABEL, verdictTone } from './verdict';
 
 interface DeepfakeScreenProps {
   user: AuthUser | null;
@@ -30,6 +34,12 @@ interface DeepfakeScreenProps {
     media: PickedMedia,
     onProgress?: (progress: DeepfakeProgress) => void,
   ) => Promise<DeepfakeOutcome>;
+  /** The last checked videos, newest first. */
+  listHistory: () => Promise<DeepfakeHistoryEntry[]>;
+  addHistory: (
+    media: PickedMedia,
+    result: DeepfakeResult,
+  ) => Promise<DeepfakeHistoryEntry[]>;
 }
 
 type ScreenState =
@@ -38,26 +48,11 @@ type ScreenState =
   | { kind: 'result'; media: PickedMedia; result: DeepfakeResult }
   | { kind: 'problem'; title: string; message: string };
 
-const VERDICT_COPY: Record<
-  DeepfakeVerdict,
-  { label: string; icon: keyof typeof Ionicons.glyphMap; summary: string }
-> = {
-  real: {
-    label: 'Likely real',
-    icon: 'shield-checkmark',
-    summary: 'No sign of face manipulation was found in this clip.',
-  },
-  uncertain: {
-    label: 'Uncertain',
-    icon: 'help-circle',
-    summary:
-      'The model could not decide. Treat this clip with care and check its source.',
-  },
-  fake: {
-    label: 'Likely deepfake',
-    icon: 'warning',
-    summary: 'The faces in this clip show signs of manipulation.',
-  },
+const VERDICT_SUMMARY: Record<DeepfakeVerdict, string> = {
+  real: 'No sign of face manipulation was found in this clip.',
+  uncertain:
+    'The model could not decide. Treat this clip with care and check its source.',
+  fake: 'The faces in this clip show signs of manipulation.',
 };
 
 function problemFor(outcome: Exclude<DeepfakeOutcome, { kind: 'result' }>): {
@@ -106,18 +101,27 @@ export function DeepfakeScreen({
   user,
   pickVideo,
   analyzeVideo,
+  listHistory,
+  addHistory,
 }: DeepfakeScreenProps): React.JSX.Element {
   const colors = useColors();
   const styles = useThemedStyles(createStyles);
   const [state, setState] = useState<ScreenState>({ kind: 'idle' });
+  const [history, setHistory] = useState<DeepfakeHistoryEntry[]>([]);
   const run = useRef(0);
 
-  const verdictTone = (verdict: DeepfakeVerdict) =>
-    verdict === 'real'
-      ? { fg: colors.signal, bg: colors.signalSoft }
-      : verdict === 'fake'
-        ? { fg: colors.fault, bg: colors.faultSoft }
-        : { fg: colors.slate, bg: colors.chip };
+  useEffect(() => {
+    let cancelled = false;
+    void listHistory().then(
+      (entries) => {
+        if (!cancelled) setHistory(entries);
+      },
+      () => undefined, // an unreadable history must not block checking
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [listHistory]);
 
   const importVideo = useCallback(async () => {
     const picked = await pickVideo();
@@ -139,13 +143,19 @@ export function DeepfakeScreen({
         setState({ kind: 'working', media, progress });
       }
     });
+    if (outcome.kind === 'result') {
+      void addHistory(media, outcome.result).then(
+        setHistory,
+        () => undefined, // the result itself is still shown
+      );
+    }
     if (run.current !== id) return;
     if (outcome.kind === 'result') {
       setState({ kind: 'result', media, result: outcome.result });
     } else {
       setState({ kind: 'problem', ...problemFor(outcome) });
     }
-  }, [analyzeVideo, pickVideo]);
+  }, [addHistory, analyzeVideo, pickVideo]);
 
   const busy = state.kind === 'working';
 
@@ -161,7 +171,6 @@ export function DeepfakeScreen({
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Deepfake check</Text>
         <View style={styles.badgeRow}>
           <View style={styles.badge}>
             <Ionicons
@@ -180,7 +189,11 @@ export function DeepfakeScreen({
         {state.kind === 'idle' ? (
           <View style={styles.card}>
             <View style={styles.heroIcon}>
-              <Ionicons name="scan" size={34} color={colors.brandDeep} />
+              <Image
+                source={truseeEye}
+                style={styles.heroEye}
+                resizeMode="contain"
+              />
             </View>
             <Text style={styles.cardTitle}>Check a video</Text>
             <Text style={styles.cardBody}>
@@ -218,7 +231,7 @@ export function DeepfakeScreen({
           <ResultCard
             result={state.result}
             media={state.media}
-            tone={verdictTone(state.result.verdict)}
+            tone={verdictTone(state.result.verdict, colors)}
           />
         ) : null}
 
@@ -252,20 +265,15 @@ export function DeepfakeScreen({
           </Text>
         </Pressable>
 
-        <View style={styles.howCard}>
-          <Text style={styles.sectionTitle}>HOW IT WORKS</Text>
-          <HowRow
-            icon="film-outline"
-            text="16 frames are taken evenly across the clip."
-          />
-          <HowRow
-            icon="person-circle-outline"
-            text="The largest face in each frame is found and cropped."
-          />
-          <HowRow
-            icon="hardware-chip-outline"
-            text="A model trained on face-swap and AI-generated faces scores each face; the scores are averaged."
-          />
+        <View style={styles.historyCard}>
+          <Text style={styles.sectionTitle}>RECENT CHECKS</Text>
+          {history.length === 0 ? (
+            <Text style={styles.historyEmpty}>
+              The last 5 videos you check will show here.
+            </Text>
+          ) : (
+            history.map((entry) => <HistoryRow key={entry.id} entry={entry} />)
+          )}
         </View>
 
         <Text style={styles.disclaimer}>
@@ -280,19 +288,40 @@ export function DeepfakeScreen({
   );
 }
 
-function HowRow({
-  icon,
-  text,
+function HistoryRow({
+  entry,
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
-  text: string;
+  entry: DeepfakeHistoryEntry;
 }): React.JSX.Element {
   const colors = useColors();
   const styles = useThemedStyles(createStyles);
+  const tone = verdictTone(entry.verdict, colors);
   return (
-    <View style={styles.howRow}>
-      <Ionicons name={icon} size={18} color={colors.slate} />
-      <Text style={styles.howText}>{text}</Text>
+    <View style={styles.historyRow}>
+      {entry.thumbnailUri ? (
+        <Image
+          source={{ uri: entry.thumbnailUri }}
+          style={styles.historyThumb}
+        />
+      ) : (
+        <View style={[styles.historyThumb, styles.historyThumbEmpty]}>
+          <Ionicons name="videocam" size={20} color={colors.muted} />
+        </View>
+      )}
+      <View style={styles.historyMeta}>
+        <Text style={styles.historyName} numberOfLines={1}>
+          {entry.fileName ?? 'Video'}
+        </Text>
+        <Text style={styles.historyTime}>
+          {formatRelativeTime(entry.checkedAt)}
+        </Text>
+      </View>
+      <View style={styles.historyVerdict}>
+        <Text style={[styles.historyLabel, { color: tone.fg }]}>
+          {VERDICT_LABEL[entry.verdict].label}
+        </Text>
+        <Text style={styles.historyTime}>{fakePercent(entry.score)}</Text>
+      </View>
     </View>
   );
 }
@@ -307,7 +336,7 @@ function ResultCard({
   tone: { fg: string; bg: string };
 }): React.JSX.Element {
   const styles = useThemedStyles(createStyles);
-  const copy = VERDICT_COPY[result.verdict];
+  const copy = VERDICT_LABEL[result.verdict];
   const percent = Math.round(result.score * 100);
   const lowPct = result.thresholds.low * 100;
   const highPct = result.thresholds.high * 100;
@@ -327,7 +356,7 @@ function ResultCard({
           {copy.label}
         </Text>
       </View>
-      <Text style={styles.cardBody}>{copy.summary}</Text>
+      <Text style={styles.cardBody}>{VERDICT_SUMMARY[result.verdict]}</Text>
 
       <View style={styles.meter}>
         <View style={styles.meterHeader}>
@@ -410,13 +439,7 @@ const createStyles = (colors: Palette) =>
       paddingBottom: 40,
       gap: 14,
     },
-    title: {
-      fontSize: 28,
-      fontWeight: '800',
-      color: colors.ink,
-      letterSpacing: -0.4,
-    },
-    badgeRow: { flexDirection: 'row', gap: 8, marginTop: -4 },
+    badgeRow: { flexDirection: 'row', gap: 8 },
     badge: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -452,6 +475,7 @@ const createStyles = (colors: Palette) =>
       justifyContent: 'center',
       marginBottom: 4,
     },
+    heroEye: { width: 54, height: 54 },
     cardTitle: { ...type.headline, color: colors.ink, textAlign: 'center' },
     cardBody: {
       ...type.body,
@@ -547,7 +571,7 @@ const createStyles = (colors: Palette) =>
     },
     primaryBtnPressed: { opacity: 0.7 },
     primaryBtnText: { ...type.button, color: colors.white },
-    howCard: {
+    historyCard: {
       backgroundColor: colors.surface,
       borderRadius: 16,
       padding: 16,
@@ -559,12 +583,20 @@ const createStyles = (colors: Palette) =>
       letterSpacing: 1,
       color: colors.ink,
     },
-    howRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-    howText: {
-      ...type.caption,
-      flex: 1,
-      color: colors.slate,
+    historyEmpty: { ...type.caption, color: colors.slate },
+    historyRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+    historyThumb: {
+      width: 48,
+      height: 48,
+      borderRadius: 10,
+      backgroundColor: colors.thumbFill,
     },
+    historyThumbEmpty: { alignItems: 'center', justifyContent: 'center' },
+    historyMeta: { flex: 1, gap: 2 },
+    historyName: { fontSize: 14, fontWeight: '700', color: colors.ink },
+    historyTime: { ...type.caption, fontSize: 12, color: colors.muted },
+    historyVerdict: { alignItems: 'flex-end', gap: 2 },
+    historyLabel: { fontSize: 13, fontWeight: '800' },
     disclaimer: {
       ...type.caption,
       fontSize: 12,

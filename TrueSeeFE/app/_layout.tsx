@@ -41,6 +41,10 @@ import { createNetInfoConnectivity } from '../src/infrastructure/netInfoConnecti
 import { createExpoMediaPicker } from '../src/infrastructure/expoMediaPicker';
 import { createCloudinaryUploader } from '../src/infrastructure/cloudinaryUpload';
 import { createDeepfakeDetection } from '../src/application/deepfakeDetection';
+import { createDeepfakeHistory } from '../src/application/deepfakeHistory';
+import { createPostDeepfakeChecks } from '../src/application/postDeepfakeChecks';
+import { createExpoKeptFiles } from '../src/infrastructure/expoKeptFiles';
+import { createExpoPostMediaFiles } from '../src/infrastructure/expoPostMediaFiles';
 import { createExpoTempFiles } from '../src/infrastructure/expoTempFiles';
 import { createExpoVideoFrames } from '../src/infrastructure/expoVideoFrames';
 import { createMlKitFaceCropper } from '../src/infrastructure/mlKitFaceCropper';
@@ -116,6 +120,12 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     faces: createMlKitFaceCropper(tempFiles),
     scorer: createOnnxFakeScorer(),
     tempFiles,
+    postFiles: createExpoPostMediaFiles(),
+  });
+  const deepfakeHistory = createDeepfakeHistory({
+    store: sqliteMessenger,
+    files: createExpoKeptFiles('deepfake-history'),
+    getUserId,
   });
   const getAuthor = () => {
     const s = authStore.getState();
@@ -267,7 +277,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     getPost: postsUseCases.getPost,
     pickPostImage: postsUseCases.pickPostImage,
     pickAndUploadPostImage: postsUseCases.pickAndUploadPostImage,
-    pickAndUploadPostVideo: postsUseCases.pickAndUploadPostVideo,
+    pickPostVideo: postsUseCases.pickPostVideo,
     searchUsers: async (q, cursor) => {
       const result = await authorizedFetch((token) =>
         usersSearchApi.search(token, q, cursor),
@@ -310,6 +320,9 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     startMessengerSync: () => messengerSync.start(),
     pickDeepfakeVideo: deepfake.pickVideo,
     analyzeDeepfakeVideo: deepfake.analyzeVideo,
+    listDeepfakeHistory: deepfakeHistory.list,
+    addDeepfakeHistory: deepfakeHistory.add,
+    postDeepfakeChecks: createPostDeepfakeChecks(deepfake.analyzePostMedia),
     startCall: (conversationId, mediaType) =>
       calls.start(conversationId, mediaType),
     acceptCall: (callId) => calls.accept(callId),

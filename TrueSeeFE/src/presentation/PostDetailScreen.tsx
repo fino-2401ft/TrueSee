@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +16,8 @@ import { space, type, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AvatarCircle } from './AvatarCircle';
 import { formatCount, formatRelativeTime } from './feedFormat';
+import { PostDeepfakeCheck } from './PostDeepfakeCheck';
+import { PostMediaView } from './PostMediaView';
 import { useDeps } from './deps';
 import { useAuthStore } from './useAuthStore';
 
@@ -202,7 +203,10 @@ export function PostDetailScreen({
             <Text style={styles.body}>{post.text}</Text>
           )}
           {post.media[0] ? (
-            <Image source={{ uri: post.media[0].url }} style={styles.media} />
+            <View>
+              <PostMediaView media={post.media[0]} style={styles.media} />
+              <PostDeepfakeCheck media={post.media[0]} />
+            </View>
           ) : null}
           <Text style={styles.meta}>
             {formatCount(post.likesCount)} likes ·{' '}
