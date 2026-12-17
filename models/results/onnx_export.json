@@ -1,0 +1,18 @@
+{
+  "weights": "efficientnet_b0_truesee_mix.pth",
+  "n": 798,
+  "thresholds": [
+    0.09,
+    0.61
+  ],
+  "pytorch": {
+    "auc": 0.9904899497487437
+  },
+  "onnx_fp32": {
+    "size_mb": 16.03,
+    "auc": 0.9904899497487437,
+    "max_abs_diff": 4.351139068603516e-06,
+    "mean_abs_diff": 1.777624021315205e-07,
+    "same_verdict": 1.0
+  }
+}
