@@ -24,6 +24,12 @@ import {
   mapFollowListQueryIssues,
   type FollowListQueryInput,
 } from '../follows/follows.schemas.js';
+import { FeedPageDto } from '../posts/posts.dto.js';
+import {
+  feedQuerySchema,
+  mapPostIssues,
+  type FeedQueryInput,
+} from '../posts/posts.schemas.js';
 import { PublicProfileDto } from './users.dto.js';
 import {
   mapPatchProfileIssues,
@@ -63,6 +69,20 @@ export class UsersController {
     query: SearchUsersQueryInput,
   ): Promise<UserSearchPage> {
     return this.users.searchUsers(query);
+  }
+
+  @Get(':id/posts')
+  @ApiOperation({ summary: 'Posts of a user that the caller may see' })
+  @ApiQuery({ name: 'cursor', required: false })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiOkResponse({ type: FeedPageDto })
+  listPosts(
+    @CurrentSession() session: CurrentSessionInfo,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query(new ZodValidationPipe(feedQuerySchema, mapPostIssues))
+    query: FeedQueryInput,
+  ): Promise<FeedPageDto> {
+    return this.users.listPosts(id, session.userId, query);
   }
 
   @Get(':id/shares')

@@ -180,8 +180,18 @@ export class PostsService {
     await this.repository.deletePost(postId);
   }
 
-  async getFeed(userId: string, query: FeedQueryInput): Promise<FeedPageDto> {
-    const rows = await this.repository.feed(userId, query.limit, query.cursor);
+  /** With `authorId`, only what that person posted and the viewer may see. */
+  async getFeed(
+    userId: string,
+    query: FeedQueryInput,
+    authorId?: string,
+  ): Promise<FeedPageDto> {
+    const rows = await this.repository.feed(
+      userId,
+      query.limit,
+      query.cursor,
+      authorId,
+    );
     const hasMore = rows.length > query.limit;
     const page = rows.slice(0, query.limit).map((row) => this.mapPost(row));
     return {
