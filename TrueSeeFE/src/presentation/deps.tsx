@@ -98,7 +98,6 @@ export interface AppDeps {
     | { kind: 'error'; message: string }
   >;
   checkBackendStatus: () => Promise<ReachabilityState>;
-  getAccessToken: () => Promise<string | null>;
   listConversations: ReturnType<typeof createMessengerListUseCases>['list'];
   getConversation: ReturnType<typeof createMessengerListUseCases>['get'];
   markConversationRead: ReturnType<
@@ -135,7 +134,7 @@ export interface AppDeps {
   leaveChatConversation: ReturnType<
     typeof createMessengerThreadUseCases
   >['leave'];
-  setChatSocketHandlers: (handlers: ChatSocketHandlers) => void;
+  subscribeChatSocket: (handlers: ChatSocketHandlers) => () => void;
   pickChatImage: ReturnType<
     typeof createMessengerMediaUseCases
   >['pickAndBuildImageInput'];

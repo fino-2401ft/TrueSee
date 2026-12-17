@@ -88,4 +88,21 @@ export function createAuthorizedFetch(deps: AuthorizedFetchDeps) {
   };
 }
 
+/** Refresh this long before expiry, so the token survives the round trip. */
+const EXPIRY_MARGIN_MS = 30_000;
+
+/** Returns an access token that is still valid, refreshing it when needed. */
+export function createAccessTokenProvider(
+  deps: AuthorizedFetchDeps,
+): () => Promise<string | null> {
+  return async () => {
+    const session = await deps.sessionStore.load();
+    if (!session) return null;
+    const expiresAt = new Date(session.accessExpiresAt).getTime();
+    if (expiresAt - Date.now() > EXPIRY_MARGIN_MS) return session.accessToken;
+    const rotated = await singleFlightRefresh(deps, session);
+    return rotated?.accessToken ?? null;
+  };
+}
+
 export type AuthorizedFetch = ReturnType<typeof createAuthorizedFetch>;

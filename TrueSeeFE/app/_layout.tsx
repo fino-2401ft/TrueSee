@@ -19,7 +19,10 @@ import { createListFollowing } from '../src/application/listFollowing';
 import { createPostsUseCases } from '../src/application/posts';
 import { createPostsSync } from '../src/application/postsSync';
 import { createAuthApi } from '../src/infrastructure/authApi';
-import { createAuthorizedFetch } from '../src/infrastructure/authorizedFetch';
+import {
+  createAccessTokenProvider,
+  createAuthorizedFetch,
+} from '../src/infrastructure/authorizedFetch';
 import { createSecureSessionStore } from '../src/infrastructure/secureSessionStore';
 import { createHealthClient } from '../src/infrastructure/healthClient';
 import { createFollowsApi } from '../src/infrastructure/followsApi';
@@ -84,7 +87,10 @@ function buildDeps(): AppDeps | { misconfigured: string } {
   const conversationsApi = createConversationsApi(config.config.apiBaseUrl);
   const messagesApi = createMessagesApi(config.config.apiBaseUrl);
   const callsApi = createCallsApi(config.config.apiBaseUrl);
-  const chatSocket = createChatSocket(config.config.apiBaseUrl);
+  const chatSocket = createChatSocket(
+    config.config.apiBaseUrl,
+    createAccessTokenProvider({ authApi, sessionStore }),
+  );
   const sqliteMessenger = createSqliteMessengerStore();
   const authorizedFetch = createAuthorizedFetch({ authApi, sessionStore });
   const healthClient = createHealthClient(config.config.apiBaseUrl);
@@ -250,10 +256,6 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     markAllNotificationsRead: () => notificationsUseCases.markAllRead(),
     listUserShares,
     checkBackendStatus,
-    getAccessToken: async () => {
-      const session = await sessionStore.load();
-      return session?.accessToken ?? null;
-    },
     listConversations: (opts) => messengerList.list(opts),
     getConversation: (id) => messengerList.get(id),
     markConversationRead: (id) => messengerList.markRead(id),
@@ -267,12 +269,12 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     retryChatMessage: (message) => messengerThread.retry(message),
     onQueuedMessageSettled: (listener) => messengerSync.subscribe(listener),
     ackMessageDelivered: (id) => messengerThread.ackDelivered(id),
-    connectChatSocket: (token) => messengerThread.connectSocket(token),
+    connectChatSocket: () => messengerThread.connectSocket(),
     disconnectChatSocket: () => messengerThread.disconnectSocket(),
     joinChatConversation: (id) => messengerThread.join(id),
     leaveChatConversation: (id) => messengerThread.leave(id),
-    setChatSocketHandlers: (handlers) =>
-      messengerThread.setSocketHandlers(handlers),
+    subscribeChatSocket: (handlers) =>
+      messengerThread.subscribeSocket(handlers),
     pickChatImage: () => messengerMedia.pickAndBuildImageInput(),
     pickChatVideo: () => messengerMedia.pickAndBuildVideoInput(),
     startMessengerSync: () => messengerSync.start(),

@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  Vibration,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import type { CallRecord } from '../domain/call';
+import { RING_GIVE_UP_MS, type CallRecord } from '../domain/call';
 import { useDeps } from './deps';
 import { useAuthStore } from './useAuthStore';
 import { space, type } from '../theme/tokens';
@@ -21,8 +29,14 @@ export function IncomingCallHost(): React.JSX.Element | null {
   const [incoming, setIncoming] = useState<CallRecord | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Mounted only while signed in, so the socket never outlives the account.
   useEffect(() => {
-    deps.setChatSocketHandlers({
+    deps.connectChatSocket();
+    return () => deps.disconnectChatSocket();
+  }, [deps]);
+
+  useEffect(() => {
+    return deps.subscribeChatSocket({
       onCallIncoming: (call) => {
         if (call.calleeId === me?.id) setIncoming(call);
       },
@@ -33,11 +47,19 @@ export function IncomingCallHost(): React.JSX.Element | null {
         setIncoming((cur) => (cur?.id === call.id ? null : cur));
       },
     });
-    void (async () => {
-      const token = await deps.getAccessToken();
-      if (token) deps.connectChatSocket(token);
-    })();
   }, [deps, me?.id]);
+
+  const incomingId = incoming?.id;
+  useEffect(() => {
+    if (!incomingId) return;
+    Vibration.vibrate([0, 800, 1200], true);
+    // The "ended" event can be lost if the connection drops while ringing.
+    const timer = setTimeout(() => setIncoming(null), RING_GIVE_UP_MS);
+    return () => {
+      Vibration.cancel();
+      clearTimeout(timer);
+    };
+  }, [incomingId]);
 
   const accept = useCallback(async () => {
     if (!incoming || busy) return;
@@ -46,6 +68,12 @@ export function IncomingCallHost(): React.JSX.Element | null {
     setBusy(false);
     if (result.kind !== 'ok') {
       setIncoming(null);
+      Alert.alert(
+        'Could not answer',
+        result.kind === 'error'
+          ? result.message
+          : 'Check your connection and try again.',
+      );
       return;
     }
     const call = result.data.call;

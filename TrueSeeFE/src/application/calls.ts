@@ -22,9 +22,12 @@ function messageForCode(code: string | undefined, fallback: string): string {
     case 'CALL_PEER_UNAVAILABLE':
       return 'Peer is unavailable.';
     case 'CALL_BUSY':
-      return 'Already in a call.';
+      return 'You or this person is already in a call.';
     case 'CALL_NOT_DIRECT':
       return 'Calls are only available in direct chats.';
+    case 'CALL_INVALID_STATE':
+    case 'CALL_NOT_FOUND':
+      return 'This call has already ended.';
     default:
       return code ?? fallback;
   }

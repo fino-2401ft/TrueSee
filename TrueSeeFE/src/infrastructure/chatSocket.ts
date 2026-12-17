@@ -2,16 +2,18 @@ import { io, type Socket } from 'socket.io-client';
 import type { CallRecord } from '../domain/call';
 import type { ChatMessage } from '../domain/message';
 
+type ReceiptPayload = {
+  messageId: string;
+  conversationId: string;
+  type: 'delivered' | 'read';
+  userId: string;
+  at: string;
+};
+
 export type ChatSocketHandlers = {
   onMessageNew?: (message: ChatMessage) => void;
   onMessageSent?: (message: ChatMessage) => void;
-  onReceipt?: (payload: {
-    messageId: string;
-    conversationId: string;
-    type: 'delivered' | 'read';
-    userId: string;
-    at: string;
-  }) => void;
+  onReceipt?: (payload: ReceiptPayload) => void;
   onCallIncoming?: (call: CallRecord) => void;
   onCallAccepted?: (call: CallRecord) => void;
   onCallRejected?: (call: CallRecord) => void;
@@ -29,69 +31,114 @@ function socketBaseUrl(apiBaseUrl: string): string {
 }
 
 export interface ChatSocketClient {
-  connect(accessToken: string): void;
+  /** Opens the socket and keeps it open until `disconnect`. */
+  connect(): void;
   disconnect(): void;
   joinConversation(conversationId: string): void;
   leaveConversation(conversationId: string): void;
-  setHandlers(handlers: ChatSocketHandlers): void;
+  /** Every subscriber gets every event. Returns the unsubscribe function. */
+  subscribe(handlers: ChatSocketHandlers): () => void;
 }
 
-export function createChatSocket(apiBaseUrl: string): ChatSocketClient {
+const RETRY_MIN_MS = 2_000;
+const RETRY_MAX_MS = 30_000;
+
+export function createChatSocket(
+  apiBaseUrl: string,
+  getAccessToken: () => Promise<string | null>,
+): ChatSocketClient {
   let socket: Socket | null = null;
-  let handlers: ChatSocketHandlers = {};
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let retryMs = RETRY_MIN_MS;
+  const subscribers = new Set<ChatSocketHandlers>();
+  const joined = new Set<string>();
+
+  function notify(call: (handlers: ChatSocketHandlers) => void): void {
+    for (const handlers of [...subscribers]) call(handlers);
+  }
+
+  /** socket.io retries network errors itself, but not a refusal by the server. */
+  function retryAfterRefusal(target: Socket): void {
+    if (socket !== target || target.active || retryTimer) return;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      if (socket === target) target.connect();
+    }, retryMs);
+    retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
+  }
 
   return {
-    setHandlers(next) {
-      handlers = { ...handlers, ...next };
+    subscribe(handlers) {
+      subscribers.add(handlers);
+      return () => {
+        subscribers.delete(handlers);
+      };
     },
-    connect(accessToken) {
-      if (socket?.connected) return;
-      socket?.disconnect();
-      socket = io(`${socketBaseUrl(apiBaseUrl)}/chat`, {
-        auth: { token: accessToken },
-        transports: ['websocket'],
-        autoConnect: true,
-      });
-      socket.on('message:new', (message: ChatMessage) => {
-        handlers.onMessageNew?.(message);
-      });
-      socket.on('message:sent', (message: ChatMessage) => {
-        handlers.onMessageSent?.(message);
-      });
-      socket.on(
-        'message:receipt',
-        (payload: {
-          messageId: string;
-          conversationId: string;
-          type: 'delivered' | 'read';
-          userId: string;
-          at: string;
-        }) => {
-          handlers.onReceipt?.(payload);
+    connect() {
+      if (socket) return;
+      const next = io(`${socketBaseUrl(apiBaseUrl)}/chat`, {
+        // Called on every (re)connect: access tokens are short-lived.
+        auth: (send) => {
+          getAccessToken().then(
+            (token) => send({ token }),
+            () => send({}),
+          );
         },
-      );
-      socket.on('call:incoming', (call: CallRecord) => {
-        handlers.onCallIncoming?.(call);
+        transports: ['websocket'],
+        forceNew: true,
       });
-      socket.on('call:accepted', (call: CallRecord) => {
-        handlers.onCallAccepted?.(call);
+      socket = next;
+      next.on('connect', () => {
+        retryMs = RETRY_MIN_MS;
+        // The server forgets room membership when a connection drops.
+        for (const conversationId of joined) {
+          next.emit('conversation:join', { conversationId });
+        }
       });
-      socket.on('call:rejected', (call: CallRecord) => {
-        handlers.onCallRejected?.(call);
+      next.on('connect_error', () => retryAfterRefusal(next));
+      next.on('disconnect', () => retryAfterRefusal(next));
+      next.on('message:new', (message: ChatMessage) => {
+        notify((h) => h.onMessageNew?.(message));
       });
-      socket.on('call:ended', (call: CallRecord) => {
-        handlers.onCallEnded?.(call);
+      next.on('message:sent', (message: ChatMessage) => {
+        notify((h) => h.onMessageSent?.(message));
+      });
+      next.on('message:receipt', (payload: ReceiptPayload) => {
+        notify((h) => h.onReceipt?.(payload));
+      });
+      next.on('call:incoming', (call: CallRecord) => {
+        notify((h) => h.onCallIncoming?.(call));
+      });
+      next.on('call:accepted', (call: CallRecord) => {
+        notify((h) => h.onCallAccepted?.(call));
+      });
+      next.on('call:rejected', (call: CallRecord) => {
+        notify((h) => h.onCallRejected?.(call));
+      });
+      next.on('call:ended', (call: CallRecord) => {
+        notify((h) => h.onCallEnded?.(call));
       });
     },
     disconnect() {
-      socket?.disconnect();
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = null;
+      retryMs = RETRY_MIN_MS;
+      joined.clear();
+      const current = socket;
       socket = null;
+      current?.disconnect();
     },
     joinConversation(conversationId) {
-      socket?.emit('conversation:join', { conversationId });
+      joined.add(conversationId);
+      if (socket?.connected) {
+        socket.emit('conversation:join', { conversationId });
+      }
     },
     leaveConversation(conversationId) {
-      socket?.emit('conversation:leave', { conversationId });
+      joined.delete(conversationId);
+      if (socket?.connected) {
+        socket.emit('conversation:leave', { conversationId });
+      }
     },
   };
 }
