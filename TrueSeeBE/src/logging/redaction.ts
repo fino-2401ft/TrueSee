@@ -4,6 +4,8 @@ export const REDACT_CENSOR = '[REDACTED]';
 
 export const REDACT_KEYS = [
   'password',
+  'passwordHash',
+  'email',
   'token',
   'accessToken',
   'refreshToken',
@@ -11,6 +13,10 @@ export const REDACT_KEYS = [
   'cookie',
   'set-cookie',
   'secret',
+  'api_secret',
+  'apiSecret',
+  'signature',
+  'CLOUDINARY_API_SECRET',
   'databaseUrl',
   'DATABASE_URL',
 ] as const;

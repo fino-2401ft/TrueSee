@@ -1,9 +1,13 @@
 # PRD --- Social Network & Messaging Platform
 
-**Phiên bản:** 1.2  
+**Phiên bản:** 1.3  
 **Trạng thái:** Baseline đã chốt quyết định sản phẩm --- Dùng cho Cursor Agent  
 **Ngôn ngữ:** Tiếng Việt  
-**Định hướng:** Ứng dụng mobile mạng xã hội và nhắn tin, làm theo từng phase nhỏ. Nhận dạng deepfake ưu tiên xử lý trên thiết bị, có server fallback khi cần và được người dùng đồng ý; đây là phase cuối, không làm cùng các phase nền tảng.
+**Định hướng:** Ứng dụng mobile mạng xã hội và nhắn tin, làm theo từng phase nhỏ. Nhận dạng deepfake dùng hai model pretrained: nhỏ trên thiết bị (offline) và lớn trên server (online); người dùng chọn model; clip tối đa 10 giây; đây là phase cuối, không làm cùng các phase nền tảng.
+
+### Thay đổi so với 1.2
+
+- Deepfake: hai model (Small on-device / Large server); người dùng chọn model; mặc định Small; Large chỉ khi có mạng và consent upload từng clip.
 
 ### Thay đổi so với 1.1
 
@@ -21,7 +25,7 @@
 - Gọi thoại/video chỉ làm sau khi chat offline 1-1 đạt tiêu chí thoát.
 - Không làm mã hóa đầu cuối.
 - Video tải lên ở bài viết và chat tối đa 30 giây.
-- Deepfake ưu tiên phân tích trên thiết bị; nếu thiết bị không hỗ trợ hoặc phân tích local thất bại vì giới hạn kỹ thuật, có thể dùng server fallback sau khi người dùng được thông báo và đồng ý. Clip tối đa 10 giây; chỉ làm ở phase cuối.
+- Deepfake: model nhỏ trên thiết bị (chạy được khi mất mạng) và model lớn trên server khi có kết nối; người dùng chọn model; mặc định Small; Large chỉ sau consent. Clip tối đa 10 giây; chỉ làm ở phase cuối.
 - Không còn một MVP làm một lúc. Mỗi phase xong và được xác nhận rồi mới sang phase sau.
 
 ------------------------------------------------------------------------
@@ -55,7 +59,7 @@ Các phase nền tảng không triển khai model, API hay giao diện nhận d�
 
 Kiến trúc auth, mạng xã hội, chat và cuộc gọi phải tách module để phase deepfake thêm sau mà không viết lại các module đó. Có thể chừa extension point ở mức kiến trúc. Chưa được tạo module deepfake khi chưa tới phase của nó.
 
-Nhận dạng deepfake, khi được phép làm, ưu tiên chạy trên thiết bị. Nếu thiết bị không đủ khả năng chạy model hoặc phân tích local gặp lỗi kỹ thuật, ứng dụng có thể đề xuất server fallback. Chỉ tải clip lên server sau khi thông báo rõ và có sự đồng ý riêng của người dùng. Clip tối đa 10 giây. Kết quả gắn với clip người dùng chọn, không gắn nhãn một tài khoản người dùng là giả mạo.
+Nhận dạng deepfake, khi được phép làm, dùng hai model pretrained: Small trên thiết bị (chạy được offline) và Large trên server khi online. Người dùng chọn model; mặc định Small. Large chỉ chạy sau khi có mạng và đồng ý upload từng clip. Clip tối đa 10 giây. Kết quả gắn với clip và model đã chạy, không gắn nhãn một tài khoản người dùng là giả mạo.
 
 Không làm toàn bộ sản phẩm trong một lượt. Cursor Agent chỉ triển khai đúng một phase, dừng lại, báo cáo, và chờ xác nhận trước khi sang phase tiếp theo.
 
@@ -67,7 +71,7 @@ Không làm toàn bộ sản phẩm trong một lượt. Cursor Agent chỉ tri�
 4. Tin nhắn tạo khi offline không mất khi đóng/mở ứng dụng.
 5. Tự động đồng bộ tin nhắn và bài viết đang chờ khi có Internet trở lại.
 6. Chỉ bắt đầu gọi thoại/video sau khi chat offline 1-1 đạt tiêu chí thoát.
-7. Giữ chỗ cho nhận dạng deepfake ở phase cuối: ưu tiên on-device, server fallback có sự đồng ý, clip tối đa 10 giây.
+7. Giữ chỗ cho nhận dạng deepfake ở phase cuối: Small on-device + Large server, người dùng chọn, clip tối đa 10 giây.
 
 ------------------------------------------------------------------------
 
@@ -156,7 +160,7 @@ Thứ tự bắt buộc:
 12. Chat nhóm, gồm đồng bộ offline tin nhắn nhóm.
 13. Push notification.
 14. Gọi thoại và gọi video 1-1.
-15. Deepfake hybrid: on-device ưu tiên, server fallback có consent, clip tối đa 10 giây.
+15. Deepfake hybrid: Small on-device + Large server, người dùng chọn model, Large có consent, clip tối đa 10 giây.
 16. Hardening và bản build kiểm thử.
 
 Phase 14 không được bắt đầu trước khi phase 11 đạt tiêu chí thoát và người dùng xác nhận chat offline đã ổn định. Phase 15 không được bắt đầu cùng các phase 1–14.
@@ -177,7 +181,7 @@ Phase 14 không được bắt đầu trước khi phase 11 đạt tiêu chí th
 - Cuộc gọi là phase riêng, sau chat offline 1-1.
 - Không làm mã hóa đầu cuối.
 - Mỗi video tải lên dài tối đa 30 giây.
-- Deepfake ở phase cuối, ưu tiên on-device; server fallback chỉ khi người dùng đồng ý, clip tối đa 10 giây.
+- Deepfake ở phase cuối: Small on-device (offline) + Large server (online); người dùng chọn; mặc định Small; Large cần consent; clip tối đa 10 giây.
 
 ### 4.3. Ngoài phạm vi
 
@@ -592,7 +596,7 @@ Không làm cuộc gọi bằng cách upload stream lên Cloudinary. Không làm
 
 ------------------------------------------------------------------------
 
-### 5.7. Nhận dạng deepfake hybrid (on-device ưu tiên, server fallback)
+### 5.7. Nhận dạng deepfake hybrid (Small on-device + Large server, người dùng chọn)
 
 #### FR-AI-01 --- Phân tích clip tối đa 10 giây (Phase 15)
 
@@ -600,17 +604,18 @@ Chỉ làm khi người dùng xác nhận bắt đầu phase 15. Các phase trư
 
 - Người dùng chọn một video trên máy để phân tích.
 - Clip dài hơn 10 giây bị từ chối trước khi chạy phân tích. Không tự cắt lấy 10 giây đầu trừ khi người dùng tự chọn đoạn.
-- Ứng dụng phải thử phân tích trên thiết bị trước.
-- Nếu thiết bị không hỗ trợ model, không đủ tài nguyên hoặc quá trình local thất bại do lỗi kỹ thuật, ứng dụng có thể đề xuất server fallback.
-- Trước khi upload, phải hiển thị rõ clip nào sẽ được gửi, mục đích xử lý và xin người dùng đồng ý riêng. Nếu người dùng từ chối hoặc offline, không upload; hiển thị trạng thái chưa thể phân tích và cho phép thử lại trên thiết bị khi phù hợp.
-- Không tự động fallback lên server khi chưa có sự đồng ý của người dùng.
-- Kết quả hiện cho người đang dùng máy đó, gắn với clip vừa chọn.
+- Ứng dụng cung cấp **hai model pretrained**: **On-device (Small)** chạy trên máy (dùng được khi mất mạng) và **Server (Large)** chạy trên server khi có kết nối.
+- Người dùng **được chọn** model trước khi phân tích. Mặc định là On-device (Small).
+- Khi offline, chỉ On-device (Small) khả dụng; Server (Large) bị vô hiệu và giải thích cần mạng.
+- Khi chọn Server (Large) và có mạng: trước khi upload phải hiển thị rõ clip nào sẽ được gửi, mục đích xử lý và xin đồng ý riêng. Từ chối → không upload; có thể chuyển sang Small.
+- Không tự động chuyển từ Small sang Large khi chưa có lựa chọn và đồng ý của người dùng.
+- Kết quả hiện cho người đang dùng máy đó, gắn với clip vừa chọn, kèm thông tin model đã chạy (Small / Large).
 - Không ghi kết quả thành nhãn của một tài khoản người dùng.
 - Không chạy trên luồng gọi realtime.
 - Không huấn luyện model trong ứng dụng.
 - Lỗi model hoặc thiết bị không đủ khả năng phải có trạng thái lỗi, không được hiện kết quả giả.
 
-Chi tiết model, ngưỡng điểm, thư viện on-device và server inference chỉ được chốt ở đầu phase 15, sau khi người dùng xác nhận. PRD này khóa hành vi sản phẩm: on-device là đường xử lý mặc định; server là phương án dự phòng có consent; clip tối đa 10 giây; không làm sớm.
+Chi tiết checkpoint, ngưỡng điểm và runtime chỉ được chốt ở đầu phase 15 theo `docs/deepfake-model-strategy.md`. PRD khóa hành vi: hai model, người dùng chọn, mặc định Small, Large có consent, clip tối đa 10 giây, không làm sớm.
 
 ------------------------------------------------------------------------
 
@@ -728,7 +733,7 @@ Tạo dần theo phase:
 - Phase 10–12: `ConversationsModule`, `MessagesModule`
 - Phase 13: `NotificationsModule`
 - Phase 14: `CallsModule`
-- Phase 15: module inference on-device và endpoint/service server fallback có kiểm soát consent; không tạo trước phase 15
+- Phase 15: module inference on-device (Small), endpoint/service Large trên server, UI chọn model + consent; không tạo trước phase 15
 
 Prisma truy cập PostgreSQL. Controller không chứa business logic dài.
 
@@ -1177,7 +1182,7 @@ Bài không được xem thì không trả nội dung và không trả URL media
 - `POST /api/v1/devices/push-tokens`
 - `DELETE /api/v1/devices/push-tokens/:id`
 
-Phase 15 được phép có endpoint server fallback để nhận clip tối đa 10 giây, nhưng chỉ được gọi sau khi người dùng đồng ý rõ ràng. Server fallback không phải đường xử lý mặc định.
+Phase 15 được phép có endpoint model Large để nhận clip tối đa 10 giây, nhưng chỉ được gọi khi người dùng chọn Large và đồng ý rõ ràng. Mặc định là On-device (Small).
 
 ### 10.2. Socket.IO events
 
@@ -1412,14 +1417,15 @@ Phase 14 chưa được bắt đầu khi phase 11 chưa được xác nhận.
 - [ ] Không lưu file cuộc gọi.
 - [ ] Không giới hạn cuộc gọi ở 30 giây.
 
-### Phase 15 --- Deepfake hybrid (on-device ưu tiên, server fallback)
+### Phase 15 --- Deepfake hybrid (Small on-device + Large server, người dùng chọn)
 
 - [ ] Chỉ chạy khi phase này được xác nhận bắt đầu.
 - [ ] Clip dài hơn 10 giây bị từ chối.
-- [ ] On-device là phương án mặc định.
-- [ ] Server fallback chỉ chạy sau khi người dùng được thông báo và đồng ý rõ ràng.
-- [ ] Không upload clip nếu người dùng từ chối hoặc thiết bị đang offline.
-- [ ] Kết quả không trở thành nhãn của một tài khoản.
+- [ ] Có hai model: On-device (Small) và Server (Large); người dùng chọn được.
+- [ ] Mặc định là On-device (Small); Small chạy được khi mất mạng.
+- [ ] Server (Large) chỉ chạy khi online, người dùng chọn Large, và đồng ý upload rõ ràng.
+- [ ] Không upload clip nếu người dùng từ chối; offline thì Large không khả dụng.
+- [ ] Kết quả kèm model đã chạy; không trở thành nhãn của một tài khoản.
 - [ ] Các phase trước không còn sót UI hoặc API giả của tính năng này.
 
 ### Phase 16 --- Hardening
@@ -1562,16 +1568,16 @@ Chỉ bắt đầu sau khi người dùng xác nhận phase 11 đã xong.
 
 **Xong khi:** cuộc gọi 1-1 hoạt động. Thời lượng cuộc gọi không bị giới hạn 30 giây.
 
-### Phase 15 --- Deepfake hybrid (on-device ưu tiên, server fallback)
+### Phase 15 --- Deepfake hybrid (Small on-device + Large server, người dùng chọn)
 
 Chỉ bắt đầu khi được yêu cầu riêng, sau các phase nền tảng.
 
 - Chọn clip trên máy; từ chối clip dài hơn 10 giây.
-- Thử phân tích trên thiết bị trước.
-- Nếu on-device không khả dụng hoặc lỗi kỹ thuật, đề xuất server fallback và chỉ upload sau consent rõ ràng.
-- Không upload khi offline hoặc khi người dùng từ chối.
-- Hiện kết quả cho clip, không gắn vào tài khoản.
-- Server fallback không lưu clip lâu dài; xóa file tạm sau khi xử lý theo chính sách retention được chốt ở đầu phase 15.
+- UI chọn model: On-device (Small) hoặc Server (Large); mặc định Small.
+- Small chạy trên máy (kể cả khi mất mạng). Large chỉ khi có mạng + người dùng chọn + consent upload.
+- Không upload khi offline với Large, hoặc khi người dùng từ chối consent.
+- Hiện kết quả cho clip kèm model đã chạy; không gắn vào tài khoản.
+- Server không lưu clip lâu dài; xóa file tạm sau khi xử lý theo chính sách retention được chốt ở đầu phase 15.
 
 **Xong khi:** tiêu chí phase 15 ở mục 13 đạt.
 
@@ -1668,7 +1674,7 @@ Wait for approval before implementing the next phase.
 | Làm cuộc gọi trước khi chat offline ổn định | Lệch ưu tiên | Phase 14 khóa bởi tiêu chí phase 11 |
 | Video 30 giây bị vượt | Sai phạm vi media | Chặn ở client và server |
 | Deepfake bị làm sớm hoặc gắn nhãn người dùng | Sai phạm vi và rủi ro sản phẩm | Chỉ phase 15, clip tối đa 10 giây, không nhãn tài khoản |
-| Clip bị upload khi chưa đồng ý | Rủi ro riêng tư | On-device trước; server fallback cần consent rõ ràng, truyền HTTPS và xóa file tạm theo retention đã chốt |
+| Clip bị upload khi chưa đồng ý | Rủi ro riêng tư | Large chỉ khi user chọn + consent; HTTPS; xóa file tạm theo retention đã chốt |
 
 ------------------------------------------------------------------------
 
@@ -1683,7 +1689,7 @@ Các câu hỏi mở của bản 1.0 được chốt như sau:
 5. **Có chat nhóm không?** Có, là phase riêng sau chat 1-1 offline. Không có gọi nhóm.
 6. **Có mã hóa đầu cuối không?** Không.
 7. **Video dài bao nhiêu?** Video tải lên ở bài viết và chat tối đa 30 giây. Cuộc gọi không bị giới hạn này.
-8. **Deepfake làm đến đâu?** Phase cuối, ưu tiên on-device cho clip tối đa 10 giây; server fallback chỉ sau khi thông báo và được người dùng đồng ý. Không làm trong các phase nền tảng.
+8. **Deepfake làm đến đâu?** Phase cuối: model nhỏ trên máy (offline) + model lớn trên server (online); người dùng chọn; mặc định Small; Large cần consent; clip tối đa 10 giây. Không làm trong các phase nền tảng.
 
 Giả định còn lại:
 
@@ -1700,7 +1706,7 @@ Chưa cần chốt trước khi làm các phase đầu:
 
 - Chính sách độ mạnh của mật khẩu, miễn là có một chính sách được cấu hình.
 - Dung lượng file tối đa, miễn là có giới hạn ở backend và vẫn chứa được một video 30 giây hợp lệ.
-- Thư viện cụ thể của phase deepfake và chính sách retention của server fallback. Chốt ở đầu phase 15.
+- Checkpoint Small/Large cụ thể của phase deepfake và chính sách retention của server. Chốt ở đầu phase 15 theo `docs/deepfake-model-strategy.md`.
 
 ------------------------------------------------------------------------
 
@@ -1718,4 +1724,4 @@ Chưa cần chốt trước khi làm các phase đầu:
 
 **Video tải lên dài tối đa 30 giây.** Giới hạn này không áp vào cuộc gọi.
 
-**Deepfake là phase cuối.** Ưu tiên phân tích trên thiết bị với clip tối đa 10 giây; nếu không khả dụng thì server fallback chỉ được dùng sau khi người dùng đồng ý rõ ràng. Không gắn kết quả vào một tài khoản và không được làm sớm.
+**Deepfake là phase cuối.** Hai model pretrained: Small trên thiết bị (mất mạng vẫn chạy) và Large trên server khi có kết nối; người dùng chọn model; mặc định Small; Large chỉ sau consent; clip tối đa 10 giây. Không gắn kết quả vào một tài khoản và không được làm sớm.

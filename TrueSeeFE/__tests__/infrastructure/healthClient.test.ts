@@ -64,7 +64,7 @@ describe('createHealthClient', () => {
     await expect(fetchHealth()).resolves.toEqual({ kind: 'networkError' });
   });
 
-  it('aborts after 10 seconds and reports a timeout', async () => {
+  it('aborts after 10 seconds and reports a timeout without retrying', async () => {
     jest.useFakeTimers();
     let signal: AbortSignal | undefined;
     const fetchImpl = jest.fn((_url: string, init: RequestInit) => {
@@ -78,11 +78,22 @@ describe('createHealthClient', () => {
     const fetchHealth = createHealthClient(BASE_URL, fetchImpl);
 
     const pending = fetchHealth();
-    jest.advanceTimersByTime(HEALTH_TIMEOUT_MS - 1);
+    await jest.advanceTimersByTimeAsync(HEALTH_TIMEOUT_MS - 1);
     expect(signal?.aborted).toBe(false);
-    jest.advanceTimersByTime(1);
+    await jest.advanceTimersByTimeAsync(1);
 
     await expect(pending).resolves.toEqual({ kind: 'timeout' });
     expect(signal?.aborted).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry another address after a network error', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockRejectedValue(new TypeError('Network request failed'));
+    const fetchHealth = createHealthClient(BASE_URL, fetchImpl);
+
+    await expect(fetchHealth()).resolves.toEqual({ kind: 'networkError' });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });

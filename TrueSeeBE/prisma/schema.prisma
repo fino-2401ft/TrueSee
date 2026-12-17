@@ -1,5 +1,5 @@
-// Roadmap Phase 1: no models. Domain tables are added in their own Roadmap Phases
-// (the first one, User, in Phase 2).
+// Domain tables are added in their own Roadmap Phases (Phase 2: User, AuthSession,
+// FailedSignInAttempt).
 
 generator client {
   provider     = "prisma-client"
@@ -9,4 +9,359 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum SessionRevokedReason {
+  LOGOUT
+  SUPERSEDED
+}
+
+model User {
+  id                   String        @id @default(uuid()) @db.Uuid
+  email                String        @unique
+  passwordHash         String
+  username             String?       @unique
+  displayName          String?
+  avatarUrl            String?
+  coverUrl             String?
+  bio                  String?
+  category             String?
+  location             String?
+  website              String?
+  work                 String?
+  isVerified           Boolean       @default(false)
+  postsCountBoost      Int           @default(0)
+  followersCountBoost  Int           @default(0)
+  followingCountBoost  Int           @default(0)
+  createdAt            DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime      @updatedAt @db.Timestamptz(6)
+  sessions             AuthSession[]
+  followers            Follow[]      @relation("followers")
+  following            Follow[]      @relation("following")
+  posts                Post[]
+  postLikes            PostLike[]
+  postComments         PostComment[]
+  postShares           PostShare[]
+  notificationsReceived Notification[] @relation("notificationRecipient")
+  notificationsActed    Notification[] @relation("notificationActor")
+  conversationsCreated  Conversation[] @relation("conversationCreator")
+  conversationMembers   ConversationMember[]
+  messagesSent          Message[]
+  messageDeliveries     MessageDeliveryReceipt[]
+  messageReads          MessageReadReceipt[]
+  callsStarted          Call[]         @relation("callCaller")
+  callsReceived         Call[]         @relation("callCallee")
+  devicePushTokens      DevicePushToken[]
+}
+
+enum PostVisibility {
+  PUBLIC
+  FOLLOWERS
+}
+
+enum PostMediaType {
+  IMAGE
+  VIDEO
+}
+
+model Follow {
+  followerId  String   @db.Uuid
+  followingId String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  follower    User     @relation("following", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("followers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followingId, createdAt])
+  @@index([followerId, createdAt])
+}
+
+model AuthSession {
+  id               String                @id @default(uuid()) @db.Uuid
+  userId           String                @db.Uuid
+  user             User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessTokenHash  String                @unique
+  accessExpiresAt  DateTime              @db.Timestamptz(6)
+  refreshTokenHash String                @unique
+  refreshExpiresAt DateTime              @db.Timestamptz(6)
+  createdAt        DateTime              @default(now()) @db.Timestamptz(6)
+  rotatedAt        DateTime?             @db.Timestamptz(6)
+  revokedAt        DateTime?             @db.Timestamptz(6)
+  revokedReason    SessionRevokedReason?
+
+  @@index([userId])
+}
+
+model Post {
+  id                   String            @id @default(uuid()) @db.Uuid
+  authorId             String            @db.Uuid
+  author               User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  clientPostId         String?           @db.Uuid
+  text                 String
+  visibility           PostVisibility    @default(PUBLIC)
+  engagementBoostLikes Int               @default(0)
+  engagementBoostComments Int            @default(0)
+  engagementBoostShares Int              @default(0)
+  createdAt            DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime          @updatedAt @db.Timestamptz(6)
+  media                PostMedia[]
+  likes                PostLike[]
+  comments             PostComment[]
+  shares               PostShare[]
+  notifications        Notification[]
+
+  @@unique([authorId, clientPostId])
+  @@index([authorId, createdAt])
+  @@index([visibility, createdAt])
+}
+
+model PostMedia {
+  id              String        @id @default(uuid()) @db.Uuid
+  postId          String        @db.Uuid
+  post            Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  mediaType       PostMediaType
+  url             String
+  durationSeconds Float?
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([postId, createdAt])
+}
+
+model PostLike {
+  postId    String   @db.Uuid
+  userId    String   @db.Uuid
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([postId, userId])
+  @@index([userId, createdAt])
+}
+
+model PostComment {
+  id        String        @id @default(uuid()) @db.Uuid
+  postId    String        @db.Uuid
+  userId    String        @db.Uuid
+  parentId  String?       @db.Uuid
+  post      Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent    PostComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   PostComment[] @relation("CommentReplies")
+  content   String
+  createdAt DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime      @updatedAt @db.Timestamptz(6)
+  notifications Notification[]
+
+  @@index([postId, createdAt])
+  @@index([userId, createdAt])
+  @@index([parentId, createdAt])
+}
+
+enum PushPlatform {
+  ANDROID
+  IOS
+}
+
+model DevicePushToken {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @db.Uuid
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String       @unique
+  platform  PushPlatform
+  createdAt DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime     @updatedAt @db.Timestamptz(6)
+
+  @@index([userId])
+}
+
+model PostShare {
+  id        String   @id @default(uuid()) @db.Uuid
+  postId    String   @db.Uuid
+  userId    String   @db.Uuid
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([postId, userId])
+  @@index([postId, createdAt])
+  @@index([userId, createdAt])
+}
+
+enum NotificationType {
+  LIKE
+  COMMENT
+  SHARE
+  FOLLOW
+}
+
+model Notification {
+  id           String           @id @default(uuid()) @db.Uuid
+  recipientId  String           @db.Uuid
+  actorId      String           @db.Uuid
+  type         NotificationType
+  postId       String?          @db.Uuid
+  commentId    String?          @db.Uuid
+  previewText  String?
+  readAt       DateTime?        @db.Timestamptz(6)
+  createdAt    DateTime         @default(now()) @db.Timestamptz(6)
+  recipient    User             @relation("notificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor        User             @relation("notificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  post         Post?            @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment      PostComment?     @relation(fields: [commentId], references: [id], onDelete: SetNull)
+
+  @@index([recipientId, createdAt])
+  @@index([recipientId, readAt, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model FailedSignInAttempt {
+  id          String   @id @default(uuid()) @db.Uuid
+  email       String
+  attemptedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([email, attemptedAt])
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+}
+
+enum ConversationMemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum MessageKind {
+  TEXT
+  IMAGE
+  VIDEO
+}
+
+model Conversation {
+  id          String               @id @default(uuid()) @db.Uuid
+  type        ConversationType
+  title       String?
+  directKey   String?              @unique
+  createdById String               @db.Uuid
+  createdBy   User                 @relation("conversationCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt   DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime             @updatedAt @db.Timestamptz(6)
+  members     ConversationMember[]
+  messages    Message[]
+  calls       Call[]
+
+  @@index([updatedAt])
+}
+
+enum CallMediaType {
+  VOICE
+  VIDEO
+}
+
+enum CallStatus {
+  RINGING
+  CONNECTING
+  CONNECTED
+  ENDED
+  REJECTED
+  MISSED
+  FAILED
+}
+
+model Call {
+  id              String        @id @default(uuid()) @db.Uuid
+  conversationId  String        @db.Uuid
+  callerId        String        @db.Uuid
+  calleeId        String        @db.Uuid
+  mediaType       CallMediaType
+  status          CallStatus    @default(RINGING)
+  livekitRoomName String        @unique
+  startedAt       DateTime?     @db.Timestamptz(6)
+  endedAt         DateTime?     @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
+  conversation    Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  caller          User          @relation("callCaller", fields: [callerId], references: [id], onDelete: Cascade)
+  callee          User          @relation("callCallee", fields: [calleeId], references: [id], onDelete: Cascade)
+
+  @@index([callerId, status])
+  @@index([calleeId, status])
+  @@index([conversationId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([status, createdAt])
+}
+
+model ConversationMember {
+  id             String                 @id @default(uuid()) @db.Uuid
+  conversationId String                 @db.Uuid
+  userId         String                 @db.Uuid
+  role           ConversationMemberRole @default(MEMBER)
+  joinedAt       DateTime               @default(now()) @db.Timestamptz(6)
+  leftAt         DateTime?              @db.Timestamptz(6)
+  lastReadAt     DateTime?              @db.Timestamptz(6)
+  lastDeliveredAt DateTime?             @db.Timestamptz(6)
+  conversation   Conversation           @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, leftAt])
+  @@index([conversationId, leftAt])
+}
+
+model Message {
+  id               String                   @id @default(uuid()) @db.Uuid
+  conversationId   String                   @db.Uuid
+  senderId         String                   @db.Uuid
+  clientMessageId  String
+  kind             MessageKind
+  body             String?
+  createdAt        DateTime                 @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime                 @updatedAt @db.Timestamptz(6)
+  conversation     Conversation             @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender           User                     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  media            MessageMedia[]
+  deliveryReceipts MessageDeliveryReceipt[]
+  readReceipts     MessageReadReceipt[]
+
+  @@unique([senderId, clientMessageId])
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@index([conversationId, id])
+}
+
+model MessageMedia {
+  id                 String  @id @default(uuid()) @db.Uuid
+  messageId          String  @db.Uuid
+  cloudinaryPublicId String
+  secureUrl          String
+  resourceType       String
+  width              Int?
+  height             Int?
+  durationSeconds    Float?
+  sortOrder          Int     @default(0)
+  message            Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId, sortOrder])
+}
+
+model MessageDeliveryReceipt {
+  messageId   String   @db.Uuid
+  userId      String   @db.Uuid
+  deliveredAt DateTime @default(now()) @db.Timestamptz(6)
+  message     Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+  @@index([userId, deliveredAt])
+}
+
+model MessageReadReceipt {
+  messageId String   @db.Uuid
+  userId    String   @db.Uuid
+  readAt    DateTime @default(now()) @db.Timestamptz(6)
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, userId])
+  @@index([userId, readAt])
 }

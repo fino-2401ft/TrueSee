@@ -32,8 +32,9 @@ Same fields rendered as a colored single line for humans. Content and redaction 
 Any field whose key matches the list below, at any of the configured paths (request headers,
 request body, top-level log object), is replaced with `[REDACTED]`:
 
-`password`, `token`, `accessToken`, `refreshToken`, `authorization`, `cookie`, `set-cookie`,
-`secret`, `databaseUrl`, `DATABASE_URL`
+`password`, `passwordHash`, `email`, `token`, `accessToken`, `refreshToken`, `authorization`,
+`cookie`, `set-cookie`, `secret`, `api_secret`, `apiSecret`, `signature`,
+`CLOUDINARY_API_SECRET`, `databaseUrl`, `DATABASE_URL`
 
 Additional rules:
 

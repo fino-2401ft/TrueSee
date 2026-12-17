@@ -1,0 +1,275 @@
+openapi: 3.0.3
+info:
+  title: TrueSee Follows API (Roadmap Phase 4)
+  version: 1.0.0
+  description: >
+    One-way instant follow graph. All routes require authenticated bearer token.
+servers:
+  - url: /api/v1
+tags:
+  - name: Follows
+  - name: Users
+paths:
+  /users/{id}/follow:
+    post:
+      tags: [Follows]
+      summary: Follow a user (idempotent)
+      operationId: followUser
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Following state after operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowActionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Forbidden (self-follow)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Follows]
+      summary: Unfollow a user (idempotent)
+      operationId: unfollowUser
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Following state after operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowActionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{id}/followers:
+    get:
+      tags: [Follows]
+      summary: List followers of a user (cursor-paginated)
+      operationId: listFollowers
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Followers page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowListPage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{id}/following:
+    get:
+      tags: [Follows]
+      summary: List users followed by a user (cursor-paginated)
+      operationId: listFollowing
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Following page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowListPage'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{id}:
+    get:
+      tags: [Users]
+      summary: Get profile by id with follow graph summary for viewer
+      operationId: getUserByIdWithFollow
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Profile projection including follow summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicProfileWithFollow'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+
+  parameters:
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Opaque pagination cursor
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+      description: Requested page size (server may clamp)
+
+  responses:
+    Unauthenticated:
+      description: Missing/invalid access token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: Target user not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+
+  schemas:
+    FollowActionResponse:
+      type: object
+      required: [isFollowing, profile]
+      properties:
+        isFollowing:
+          type: boolean
+        profile:
+          $ref: '#/components/schemas/PublicProfileWithFollow'
+
+    FollowListPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FollowListItem'
+        nextCursor:
+          type: string
+          nullable: true
+
+    FollowListItem:
+      type: object
+      required: [id, createdAt, isFollowedByMe]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          nullable: true
+        displayName:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        isFollowedByMe:
+          type: boolean
+
+    PublicProfileWithFollow:
+      type: object
+      required:
+        - id
+        - createdAt
+        - followerCount
+        - followingCount
+        - isFollowedByMe
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          nullable: true
+        displayName:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        followerCount:
+          type: integer
+          minimum: 0
+        followingCount:
+          type: integer
+          minimum: 0
+        isFollowedByMe:
+          type: boolean
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_FAILED
+                - UNAUTHENTICATED
+                - FORBIDDEN
+                - NOT_FOUND
+                - INTERNAL_ERROR
+            message:
+              type: string
+            requestId:
+              type: string
+              format: uuid

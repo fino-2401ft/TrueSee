@@ -1,0 +1,217 @@
+openapi: 3.1.0
+info:
+  title: TrueSee API — Auth (Roadmap Phase 2)
+  version: 0.2.0
+  description: |
+    Registration, login, refresh, logout and current user.
+    Only `register`, `login` and `refresh` (plus the Phase 1 `GET /health`) are public.
+    Every other route requires `Authorization: Bearer <accessToken>` and otherwise returns
+    401 `UNAUTHENTICATED`. Clients branch on `error.code` only, never on `message`.
+    Error codes and their meaning: see research.md R9.
+servers:
+  - url: /api/v1
+tags:
+  - name: auth
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Create an account and start a session (no email verification)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Account created; any previous session of this account is superseded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400':
+          description: '`VALIDATION_FAILED`, `EMAIL_INVALID`, or `PASSWORD_POLICY_VIOLATION`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '409':
+          description: '`EMAIL_ALREADY_REGISTERED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in; supersedes any other active session for the account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400':
+          description: '`VALIDATION_FAILED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '401':
+          description: '`INVALID_CREDENTIALS` (same code for unknown email and wrong password)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '429':
+          description: '`TOO_MANY_SIGN_IN_ATTEMPTS`'
+          headers:
+            Retry-After:
+              description: Seconds until another attempt is allowed
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refresh
+      summary: Exchange a refresh token for a new token pair (rotation)
+      description: |
+        The presented refresh token is invalidated. Replaying it, or presenting a token from
+        a logged-out or superseded session, returns 401 `INVALID_REFRESH_TOKEN`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: New token pair
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenPair' }
+        '400':
+          description: '`VALIDATION_FAILED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '401':
+          description: '`INVALID_REFRESH_TOKEN`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Revoke the current session (access and refresh)
+      security:
+        - bearer: []
+      responses:
+        '204':
+          description: Session revoked
+        '401':
+          description: '`UNAUTHENTICATED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+  /auth/me:
+    get:
+      tags: [auth]
+      operationId: me
+      summary: Current signed-in user
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401':
+          description: '`UNAUTHENTICATED`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: Opaque access token (not a JWT)
+  schemas:
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+          description: At least one letter (A–Z, a–z) and one digit (0–9)
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, minLength: 1, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 128 }
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string, minLength: 1, maxLength: 128 }
+    User:
+      type: object
+      required: [id, email, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email, description: Normalized (lowercase) }
+        createdAt: { type: string, format: date-time }
+    TokenPair:
+      type: object
+      required: [accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt]
+      properties:
+        accessToken: { type: string }
+        accessTokenExpiresAt: { type: string, format: date-time }
+        refreshToken: { type: string }
+        refreshTokenExpiresAt: { type: string, format: date-time }
+    AuthResponse:
+      type: object
+      required: [user, tokens]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        tokens: { $ref: '#/components/schemas/TokenPair' }
+    ErrorEnvelope:
+      description: Unchanged from Phase 1
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_FAILED
+                - EMAIL_INVALID
+                - PASSWORD_POLICY_VIOLATION
+                - EMAIL_ALREADY_REGISTERED
+                - INVALID_CREDENTIALS
+                - TOO_MANY_SIGN_IN_ATTEMPTS
+                - INVALID_REFRESH_TOKEN
+                - UNAUTHENTICATED
+                - NOT_FOUND
+                - INTERNAL_ERROR
+            message: { type: string }
+            requestId: { type: string }

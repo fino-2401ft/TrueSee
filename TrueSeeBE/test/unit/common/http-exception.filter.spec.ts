@@ -67,10 +67,10 @@ describe('HttpExceptionFilter', () => {
     );
   });
 
-  it('exposes exactly the Phase 1 error codes', () => {
-    expect(Object.values(ErrorCode).sort()).toEqual([
-      'INTERNAL_ERROR',
-      'NOT_FOUND',
-    ]);
+  it('exposes stable core error codes including catch-up video codes', () => {
+    expect(ErrorCode.INTERNAL_ERROR).toBe('INTERNAL_ERROR');
+    expect(ErrorCode.NOT_FOUND).toBe('NOT_FOUND');
+    expect(ErrorCode.VIDEO_DURATION_EXCEEDED).toBe('VIDEO_DURATION_EXCEEDED');
+    expect(ErrorCode.VIDEO_DURATION_MISSING).toBe('VIDEO_DURATION_MISSING');
   });
 });

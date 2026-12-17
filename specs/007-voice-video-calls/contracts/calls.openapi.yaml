@@ -1,0 +1,241 @@
+openapi: 3.0.3
+info:
+  title: TrueSee Calls API
+  version: 0.2.0
+  description: |
+    1-1 voice/video call signaling and LiveKit token issuance (Roadmap Phase 14).
+    Aligns with specs/007-voice-video-calls clarifications (2026-12-06):
+    20s miss, peer-unavailable fail-fast, per-user busy, per-conversation history.
+servers:
+  - url: /api/v1
+paths:
+  /calls:
+    post:
+      tags: [Calls]
+      summary: Start a 1-1 call
+      description: |
+        Creates a call in a DIRECT conversation. Requires LiveKit env.
+        If callee has no Socket.IO session → FAILED / CALL_PEER_UNAVAILABLE (no prolonged ring).
+        If caller or callee already has an active call → CALL_BUSY.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [conversationId, mediaType]
+              properties:
+                conversationId: { type: string, format: uuid }
+                mediaType: { type: string, enum: [VOICE, VIDEO] }
+      responses:
+        '200':
+          description: Call ringing (or connecting path); caller LiveKit token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallToken' }
+        '400':
+          description: CALL_NOT_DIRECT or validation
+        '403':
+          description: NOT_CONVERSATION_MEMBER
+        '409':
+          description: CALL_BUSY
+        '503':
+          description: CALLS_NOT_CONFIGURED
+        '422':
+          description: CALL_PEER_UNAVAILABLE (peer offline for Socket.IO)
+    get:
+      tags: [Calls]
+      summary: List call history for one DIRECT conversation
+      description: conversationId is required. Cursor pagination; metadata only.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: conversationId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: cursor
+          schema: { type: string }
+          description: Opaque cursor `createdAtISO|id`
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Page of calls for that conversation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallPage' }
+        '403':
+          description: NOT_CONVERSATION_MEMBER
+        '404':
+          description: Conversation not found
+  /calls/{id}/accept:
+    post:
+      tags: [Calls]
+      summary: Accept ringing call (callee)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CallId'
+      responses:
+        '200':
+          description: CONNECTING + callee LiveKit token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallToken' }
+        '400':
+          description: CALL_INVALID_STATE
+        '403':
+          description: CALL_FORBIDDEN
+        '404':
+          description: CALL_NOT_FOUND
+        '503':
+          description: CALLS_NOT_CONFIGURED
+  /calls/{id}/reject:
+    post:
+      tags: [Calls]
+      summary: Reject ringing call (callee)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CallId'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Call' }
+        '400':
+          description: CALL_INVALID_STATE
+        '403':
+          description: CALL_FORBIDDEN
+        '404':
+          description: CALL_NOT_FOUND
+  /calls/{id}/end:
+    post:
+      tags: [Calls]
+      summary: End or cancel call (caller or callee)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CallId'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Call' }
+        '403':
+          description: CALL_FORBIDDEN
+        '404':
+          description: CALL_NOT_FOUND
+  /calls/{id}/connected:
+    post:
+      tags: [Calls]
+      summary: Mark CONNECTED after LiveKit join
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CallId'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Call' }
+        '400':
+          description: CALL_INVALID_STATE
+        '403':
+          description: CALL_FORBIDDEN
+        '404':
+          description: CALL_NOT_FOUND
+  /calls/{id}/token:
+    get:
+      tags: [Calls]
+      summary: Refresh LiveKit access token
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/CallId'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallToken' }
+        '403':
+          description: CALL_FORBIDDEN
+        '404':
+          description: CALL_NOT_FOUND
+        '503':
+          description: CALLS_NOT_CONFIGURED
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    CallId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+              enum:
+                - CALLS_NOT_CONFIGURED
+                - CALL_NOT_DIRECT
+                - CALL_BUSY
+                - CALL_PEER_UNAVAILABLE
+                - CALL_NOT_FOUND
+                - CALL_FORBIDDEN
+                - CALL_INVALID_STATE
+                - NOT_CONVERSATION_MEMBER
+                - NOT_FOUND
+                - VALIDATION_FAILED
+                - UNAUTHENTICATED
+            message: { type: string }
+            requestId: { type: string, format: uuid }
+    CallParticipant:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string, nullable: true }
+        displayName: { type: string, nullable: true }
+        avatarUrl: { type: string, nullable: true }
+    Call:
+      type: object
+      required:
+        [id, conversationId, callerId, calleeId, mediaType, status, livekitRoomName, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        conversationId: { type: string, format: uuid }
+        callerId: { type: string, format: uuid }
+        calleeId: { type: string, format: uuid }
+        mediaType: { type: string, enum: [VOICE, VIDEO] }
+        status:
+          type: string
+          enum: [RINGING, CONNECTING, CONNECTED, ENDED, REJECTED, MISSED, FAILED]
+        livekitRoomName: { type: string }
+        startedAt: { type: string, format: date-time, nullable: true }
+        endedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        caller: { $ref: '#/components/schemas/CallParticipant' }
+        callee: { $ref: '#/components/schemas/CallParticipant' }
+    CallToken:
+      type: object
+      required: [call, token, livekitUrl]
+      properties:
+        call: { $ref: '#/components/schemas/Call' }
+        token: { type: string }
+        livekitUrl: { type: string }
+    CallPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Call' }
+        nextCursor: { type: string, nullable: true }

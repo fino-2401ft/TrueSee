@@ -1,0 +1,159 @@
+openapi: 3.0.3
+info:
+  title: TrueSee Users API (Roadmap Phase 3)
+  version: 1.0.0
+  description: >
+    Profile read/update. All routes require a valid access bearer token.
+    No account-level privacy field exists.
+servers:
+  - url: /api/v1
+tags:
+  - name: Users
+paths:
+  /users/me:
+    patch:
+      tags: [Users]
+      summary: Update own profile (partial)
+      operationId: patchUsersMe
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchProfileRequest'
+      responses:
+        '200':
+          description: Updated profile (presentation fields)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicProfile'
+        '400':
+          description: Validation failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Username taken
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /users/{id}:
+    get:
+      tags: [Users]
+      summary: Get profile by user id
+      operationId: getUserById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Public presentation profile (never includes email or password)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicProfile'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+  schemas:
+    PatchProfileRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          description: Letters, digits, underscore; stored lowercased
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 50
+        bio:
+          type: string
+          nullable: true
+          maxLength: 160
+        avatarUrl:
+          type: string
+          nullable: true
+          description: Cloudinary secure_url for this user folder, or null to clear
+    PublicProfile:
+      type: object
+      required: [id, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          nullable: true
+        displayName:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_FAILED
+                - USERNAME_INVALID
+                - USERNAME_TAKEN
+                - DISPLAY_NAME_INVALID
+                - BIO_INVALID
+                - AVATAR_URL_INVALID
+                - UNAUTHENTICATED
+                - FORBIDDEN
+                - NOT_FOUND
+                - INTERNAL_ERROR
+            message:
+              type: string
+            requestId:
+              type: string
+              format: uuid

@@ -1,0 +1,119 @@
+openapi: 3.0.3
+info:
+  title: TrueSee Device Push Tokens API
+  version: 1.0.0
+  description: >
+    Register and revoke device push tokens for real OS notifications (Phase 13).
+    No per-type preference endpoints in this feature. Payloads sent by the server
+    must not include full private message or post bodies.
+servers:
+  - url: /api/v1
+tags:
+  - name: Devices
+paths:
+  /devices/push-tokens:
+    post:
+      tags: [Devices]
+      summary: Register or upsert a device push token for the current user
+      operationId: registerPushToken
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterPushTokenRequest'
+      responses:
+        '200':
+          description: Token registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DevicePushToken'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /devices/push-tokens/{id}:
+    delete:
+      tags: [Devices]
+      summary: Revoke a push token belonging to the current user
+      operationId: revokePushToken
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Revoked (or already absent)
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: Token belongs to another user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    Unauthenticated:
+      description: Missing or invalid session
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+    RegisterPushTokenRequest:
+      type: object
+      required: [token, platform]
+      properties:
+        token:
+          type: string
+          minLength: 8
+          description: Expo push token or native device token per research decision
+        platform:
+          type: string
+          enum: [ANDROID, IOS]
+    DevicePushToken:
+      type: object
+      required: [id, userId, platform, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        platform:
+          type: string
+          enum: [ANDROID, IOS]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time

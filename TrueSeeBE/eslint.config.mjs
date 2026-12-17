@@ -10,6 +10,7 @@ export default tseslint.config(
       'coverage/',
       'node_modules/',
       'src/generated/',
+      'prisma/seed.ts',
       'eslint.config.mjs',
       'jest.config.js',
     ],

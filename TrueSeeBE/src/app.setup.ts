@@ -18,6 +18,7 @@ export function configureApp(app: INestApplication): void {
         .setTitle('TrueSee API')
         .setVersion('0.1.0')
         .addServer(`/${API_PREFIX}`)
+        .addBearerAuth()
         .build(),
     );
     SwaggerModule.setup('api/docs', app, document);

@@ -2,11 +2,13 @@ import {
   type ArgumentsHost,
   Catch,
   type ExceptionFilter,
+  HttpException,
   HttpStatus,
   NotFoundException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { AppError } from './app-error.js';
 import { ErrorCode, type ErrorEnvelope } from './error-codes.js';
 
 @Catch()
@@ -24,12 +26,37 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     let status: number;
     let body: ErrorEnvelope;
-    if (exception instanceof NotFoundException) {
+    if (exception instanceof AppError) {
+      status = exception.status;
+      body = {
+        error: {
+          code: exception.code,
+          message: exception.message,
+          requestId,
+        },
+      };
+      for (const [name, value] of Object.entries(exception.headers)) {
+        response.setHeader(name, value);
+      }
+    } else if (exception instanceof NotFoundException) {
       status = HttpStatus.NOT_FOUND;
       body = {
         error: {
           code: ErrorCode.NOT_FOUND,
           message: 'Route not found',
+          requestId,
+        },
+      };
+    } else if (
+      exception instanceof HttpException &&
+      exception.getStatus() === 400
+    ) {
+      // e.g. malformed JSON body rejected by the body parser.
+      status = HttpStatus.BAD_REQUEST;
+      body = {
+        error: {
+          code: ErrorCode.VALIDATION_FAILED,
+          message: 'Request validation failed',
           requestId,
         },
       };

@@ -7,6 +7,8 @@ const intInRange = (
 ): z.ZodDefault<z.ZodCoercedNumber> =>
   z.coerce.number().int().min(min).max(max).default(fallback);
 
+const optionalNonEmpty = z.string().trim().min(1).optional();
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test']),
@@ -20,10 +22,64 @@ const envSchema = z
       ),
     DB_CONNECT_TIMEOUT_MS: intInRange(1000, 120000, 30000),
     HEALTH_DB_TIMEOUT_MS: intInRange(100, 1900, 1500),
+    AUTH_ACCESS_TTL_SECONDS: intInRange(1, 86400, 900),
+    AUTH_REFRESH_TTL_SECONDS: intInRange(1, 2592000, 604800),
+    AUTH_LOGIN_MAX_FAILURES: intInRange(1, 100, 5),
+    AUTH_LOGIN_WINDOW_SECONDS: intInRange(1, 86400, 900),
+    CLOUDINARY_CLOUD_NAME: optionalNonEmpty,
+    CLOUDINARY_API_KEY: optionalNonEmpty,
+    CLOUDINARY_API_SECRET: optionalNonEmpty,
+    LIVEKIT_URL: optionalNonEmpty,
+    LIVEKIT_API_KEY: optionalNonEmpty,
+    LIVEKIT_API_SECRET: optionalNonEmpty,
+    EXPO_ACCESS_TOKEN: optionalNonEmpty,
     LOG_FORMAT: z.enum(['pretty', 'json']).optional(),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
       .default('info'),
+  })
+  .superRefine((env, ctx) => {
+    const name = env.CLOUDINARY_CLOUD_NAME;
+    const key = env.CLOUDINARY_API_KEY;
+    const secret = env.CLOUDINARY_API_SECRET;
+    const present = [name, key, secret].filter(Boolean).length;
+    if (present > 0 && present < 3) {
+      for (const variable of [
+        'CLOUDINARY_CLOUD_NAME',
+        'CLOUDINARY_API_KEY',
+        'CLOUDINARY_API_SECRET',
+      ] as const) {
+        if (!env[variable]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [variable],
+            message:
+              'must be set together with the other CLOUDINARY_* variables (or leave all unset)',
+          });
+        }
+      }
+    }
+
+    const lkUrl = env.LIVEKIT_URL;
+    const lkKey = env.LIVEKIT_API_KEY;
+    const lkSecret = env.LIVEKIT_API_SECRET;
+    const lkPresent = [lkUrl, lkKey, lkSecret].filter(Boolean).length;
+    if (lkPresent > 0 && lkPresent < 3) {
+      for (const variable of [
+        'LIVEKIT_URL',
+        'LIVEKIT_API_KEY',
+        'LIVEKIT_API_SECRET',
+      ] as const) {
+        if (!env[variable]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [variable],
+            message:
+              'must be set together with the other LIVEKIT_* variables (or leave all unset)',
+          });
+        }
+      }
+    }
   })
   .transform((env) => ({
     ...env,
