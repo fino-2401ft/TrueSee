@@ -3,12 +3,12 @@ import {
   ConnectedSocket,
   MessageBody,
   OnGatewayConnection,
-  OnGatewayDisconnect,
+  OnGatewayInit,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
+import { Namespace, Socket } from 'socket.io';
 import { SessionService } from '../auth/session.service.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { MessagesService } from '../messages/messages.service.js';
@@ -23,11 +23,11 @@ type AuthedSocket = Socket & { userId?: string; sessionId?: string };
   namespace: '/chat',
   cors: { origin: true, credentials: true },
 })
-export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
   private readonly logger = new Logger(ChatGateway.name);
 
   @WebSocketServer()
-  server!: Server;
+  server!: Namespace;
 
   constructor(
     private readonly sessions: SessionService,
@@ -35,31 +35,35 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     private readonly messages: MessagesService,
   ) {}
 
-  async handleConnection(client: AuthedSocket): Promise<void> {
-    try {
-      const token =
-        (client.handshake.auth?.token as string | undefined) ??
-        (typeof client.handshake.headers.authorization === 'string'
-          ? /^Bearer\s+(\S+)$/i.exec(
-              client.handshake.headers.authorization,
-            )?.[1]
-          : undefined);
-      if (!token) {
-        client.disconnect(true);
-        return;
-      }
-      const session = await this.sessions.authenticate(token);
-      client.userId = session.userId;
-      client.sessionId = session.sessionId;
-      void client.join(`user:${session.userId}`);
-    } catch (err) {
-      this.logger.warn({ err }, 'Socket auth failed');
-      client.disconnect(true);
-    }
+  /**
+   * Authenticates during the handshake, so a client that sees `connect` can
+   * join rooms at once and a refused one gets `connect_error`.
+   */
+  afterInit(server: Namespace): void {
+    server.use((client: AuthedSocket, next) => {
+      this.authenticate(client).then(
+        () => next(),
+        (err: unknown) => {
+          this.logger.warn({ err }, 'Socket auth failed');
+          next(new Error('UNAUTHENTICATED'));
+        },
+      );
+    });
   }
 
-  handleDisconnect(_client: AuthedSocket): void {
-    // rooms cleaned by socket.io
+  private async authenticate(client: AuthedSocket): Promise<void> {
+    const header = client.handshake.headers.authorization;
+    const token =
+      (client.handshake.auth?.token as string | undefined) ??
+      (header ? /^Bearer\s+(\S+)$/i.exec(header)?.[1] : undefined);
+    if (!token) throw new Error('Missing access token');
+    const session = await this.sessions.authenticate(token);
+    client.userId = session.userId;
+    client.sessionId = session.sessionId;
+  }
+
+  async handleConnection(client: AuthedSocket): Promise<void> {
+    await client.join(`user:${client.userId}`);
   }
 
   @SubscribeMessage('conversation:join')
