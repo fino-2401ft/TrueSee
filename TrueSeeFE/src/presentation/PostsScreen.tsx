@@ -74,11 +74,13 @@ interface PostsScreenProps {
 
 function FeedPostCard({
   item,
+  onOpenAuthor,
   onLikeToggle,
   onComment,
   onShare,
 }: {
   item: PostItem;
+  onOpenAuthor: () => void;
   onLikeToggle: () => void;
   onComment: () => void;
   onShare: () => void;
@@ -92,37 +94,44 @@ function FeedPostCard({
   return (
     <View style={styles.postCard}>
       <View style={styles.postHeader}>
-        <AvatarCircle
-          url={item.author.avatarUrl}
-          label={authorLabel}
-          size={40}
-        />
-        <View style={styles.postHeaderMeta}>
-          <View style={styles.nameRow}>
-            <Text style={styles.authorName}>{authorLabel}</Text>
-            {item.author.isVerified === true ? (
+        <Pressable
+          style={styles.postAuthor}
+          onPress={onOpenAuthor}
+          accessibilityRole="button"
+          accessibilityLabel={`Open profile: ${authorLabel}`}
+        >
+          <AvatarCircle
+            url={item.author.avatarUrl}
+            label={authorLabel}
+            size={40}
+          />
+          <View style={styles.postHeaderMeta}>
+            <View style={styles.nameRow}>
+              <Text style={styles.authorName}>{authorLabel}</Text>
+              {item.author.isVerified === true ? (
+                <Ionicons
+                  name="checkmark-circle"
+                  size={15}
+                  color={colors.messengerBlue}
+                />
+              ) : null}
+            </View>
+            <View style={styles.timeRow}>
+              <Text style={styles.timeText}>
+                {formatRelativeTime(item.createdAt)}
+              </Text>
               <Ionicons
-                name="checkmark-circle"
-                size={15}
-                color={colors.messengerBlue}
+                name={
+                  item.visibility === 'PUBLIC'
+                    ? 'globe-outline'
+                    : 'people-outline'
+                }
+                size={12}
+                color={colors.muted}
               />
-            ) : null}
+            </View>
           </View>
-          <View style={styles.timeRow}>
-            <Text style={styles.timeText}>
-              {formatRelativeTime(item.createdAt)}
-            </Text>
-            <Ionicons
-              name={
-                item.visibility === 'PUBLIC'
-                  ? 'globe-outline'
-                  : 'people-outline'
-              }
-              size={12}
-              color={colors.muted}
-            />
-          </View>
-        </View>
+        </Pressable>
         <Ionicons name="ellipsis-horizontal" size={18} color={colors.muted} />
       </View>
 
@@ -403,6 +412,7 @@ export function PostsScreen({
         renderItem={({ item }) => (
           <FeedPostCard
             item={item}
+            onOpenAuthor={() => router.push(`/users/${item.author.id}`)}
             onLikeToggle={() => {
               void (item.isLikedByMe ? unlike(item.id) : like(item.id)).then(
                 (res) => {
@@ -576,6 +586,12 @@ const createStyles = (colors: Palette) =>
       elevation: 2,
     },
     postHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    postAuthor: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
     postHeaderMeta: { flex: 1 },
     nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     authorName: { ...type.button, color: colors.ink, fontSize: 15 },

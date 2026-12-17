@@ -255,6 +255,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     updatePost: postsUseCases.updatePost,
     deletePost: postsUseCases.deletePost,
     loadFeed: postsUseCases.loadFeed,
+    loadUserPosts: postsUseCases.loadUserPosts,
     likePost: postsUseCases.like,
     unlikePost: postsUseCases.unlike,
     listComments: postsUseCases.listComments,

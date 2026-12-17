@@ -47,6 +47,7 @@ export interface AppDeps {
   updatePost: ReturnType<typeof createPostsUseCases>['updatePost'];
   deletePost: ReturnType<typeof createPostsUseCases>['deletePost'];
   loadFeed: ReturnType<typeof createPostsUseCases>['loadFeed'];
+  loadUserPosts: ReturnType<typeof createPostsUseCases>['loadUserPosts'];
   likePost: ReturnType<typeof createPostsUseCases>['like'];
   unlikePost: ReturnType<typeof createPostsUseCases>['unlike'];
   listComments: ReturnType<typeof createPostsUseCases>['listComments'];

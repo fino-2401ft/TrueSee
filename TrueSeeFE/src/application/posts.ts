@@ -352,20 +352,37 @@ export function createPostsUseCases(deps: PostsUseCaseDeps) {
     return posts;
   }
 
-  async function loadFeed(cursor?: string): Promise<PostOutcome<FeedPage>> {
-    const out = await authorizedFetch((token) => postsApi.feed(token, cursor));
-    const userId = queueUser();
-    if (out.kind !== 'ok' || cursor || !userId) return mapOutcome(out);
-
+  /** Puts posts still waiting to be sent above those from the server. */
+  async function withQueuedPosts(
+    userId: string,
+    page: FeedPage,
+  ): Promise<FeedPage> {
     const queued = await listQueuedPosts(userId);
     const onServer = new Set(
-      out.data.items.map((p) => p.clientPostId).filter(Boolean),
+      page.items.map((p) => p.clientPostId).filter(Boolean),
     );
     const pending = queued.filter((p) => !onServer.has(p.clientPostId));
-    return {
-      kind: 'ok',
-      data: { ...out.data, items: [...pending, ...out.data.items] },
-    };
+    return { ...page, items: [...pending, ...page.items] };
+  }
+
+  async function loadFeed(cursor?: string): Promise<PostOutcome<FeedPage>> {
+    const out = await authorizedFetch((token) => postsApi.feed(token, cursor));
+    const me = queueUser();
+    if (out.kind !== 'ok' || cursor || !me) return mapOutcome(out);
+    return { kind: 'ok', data: await withQueuedPosts(me, out.data) };
+  }
+
+  /** Posts of one person that the signed-in user may see. */
+  async function loadUserPosts(
+    userId: string,
+    cursor?: string,
+  ): Promise<PostOutcome<FeedPage>> {
+    const out = await authorizedFetch((token) =>
+      postsApi.userPosts(token, userId, cursor),
+    );
+    const me = queueUser();
+    if (out.kind !== 'ok' || cursor || me !== userId) return mapOutcome(out);
+    return { kind: 'ok', data: await withQueuedPosts(me, out.data) };
   }
 
   async function like(postId: string): Promise<PostOutcome<void>> {
@@ -439,6 +456,7 @@ export function createPostsUseCases(deps: PostsUseCaseDeps) {
     updatePost,
     deletePost,
     loadFeed,
+    loadUserPosts,
     like,
     unlike,
     listComments,
