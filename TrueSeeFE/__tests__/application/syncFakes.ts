@@ -25,7 +25,9 @@ export function createFakeStore() {
   const store: Pick<
     SqliteMessengerStore,
     | 'listActiveQueue'
+    | 'listQueueByType'
     | 'updateQueueItem'
+    | 'updateQueuePayload'
     | 'removeQueueItem'
     | 'updateLocalStatus'
     | 'upsertLocalMessage'
@@ -51,6 +53,17 @@ export function createFakeStore() {
           )
           .map((i) => ({ ...i })),
       ),
+    listQueueByType: (userId, opType) =>
+      Promise.resolve(
+        queue
+          .filter((i) => i.userId === userId && i.opType === opType)
+          .map((i) => ({ ...i })),
+      ),
+    updateQueuePayload: (id, payloadJson) => {
+      const item = queue.find((i) => i.id === id);
+      if (item) item.payloadJson = payloadJson;
+      return Promise.resolve();
+    },
     updateQueueItem: (id, patch) => {
       const item = queue.find((i) => i.id === id);
       if (item) Object.assign(item, patch);

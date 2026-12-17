@@ -26,7 +26,7 @@ async function parseError(
   return { kind: 'api', status: response.status, code };
 }
 
-async function requestJson<T>(
+export async function requestJson<T>(
   fetchImpl: FetchLike,
   url: string,
   init: RequestInit,

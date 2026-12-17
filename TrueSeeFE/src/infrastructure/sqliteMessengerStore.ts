@@ -136,6 +136,9 @@ export interface SqliteMessengerStore {
   enqueue(item: SyncQueueRow): Promise<void>;
   /** pending and in_flight items, oldest first (in_flight = interrupted). */
   listActiveQueue(userId: string): Promise<SyncQueueRow[]>;
+  /** Every item of one kind, failed ones included, oldest first. */
+  listQueueByType(userId: string, opType: SyncOpType): Promise<SyncQueueRow[]>;
+  updateQueuePayload(id: string, payloadJson: string): Promise<void>;
   updateQueueItem(
     id: string,
     patch: {
@@ -261,6 +264,21 @@ export function createSqliteMessengerStore(): SqliteMessengerStore {
          ORDER BY createdAt ASC, rowid ASC`,
         [userId],
       );
+    },
+    async listQueueByType(userId, opType) {
+      const db = await getDb();
+      return db.getAllAsync<SyncQueueRow>(
+        `SELECT * FROM sync_queue WHERE userId = ? AND opType = ?
+         ORDER BY createdAt ASC, rowid ASC`,
+        [userId, opType],
+      );
+    },
+    async updateQueuePayload(id, payloadJson) {
+      const db = await getDb();
+      await db.runAsync(`UPDATE sync_queue SET payloadJson = ? WHERE id = ?`, [
+        payloadJson,
+        id,
+      ]);
     },
     async updateQueueItem(id, patch) {
       const db = await getDb();
