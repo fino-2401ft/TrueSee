@@ -21,7 +21,7 @@
 | `CONNECTED` | At least one party reported LiveKit join (`POST .../connected`) |
 | `ENDED` | Graceful hangup after CONNECTING/CONNECTED |
 | `REJECTED` | Callee rejected while RINGING |
-| `MISSED` | RINGING unanswered for **20 seconds** (invite was deliverable) |
+| `MISSED` | RINGING unanswered for **40 seconds** (invite was deliverable) |
 | `FAILED` | Terminal failure: peer unavailable, cancel while ringing, busy outcome when a row is stored, config/runtime failure paths that persist a row |
 
 **Active (busy) statuses**: `RINGING`, `CONNECTING`, `CONNECTED`.
@@ -52,8 +52,8 @@
 **Rules**:
 - Only `ConversationType.DIRECT` with both parties `leftAt IS NULL`.
 - At most one **active** call per user (caller or callee) system-wide.
-- `MISSED` only after deliverable `RINGING` lasting 20s.
-- Peer with zero Socket.IO connections in `user:{calleeId}` → `FAILED` / `CALL_PEER_UNAVAILABLE` (no miss timer).
+- `MISSED` only after deliverable `RINGING` lasting 40s.
+- Peer with zero Socket.IO connections in `user:{calleeId}` and no reachable push device → `FAILED` / `CALL_PEER_UNAVAILABLE` (no miss timer).
 - History list: filter `conversationId` + member authz; cursor pagination limit default 20 max 50.
 - No recording fields; no Cloudinary refs; no deepfake fields.
 
@@ -72,7 +72,7 @@ Conversation(DIRECT) 1──* Call
 RINGING + accept → CONNECTING
 CONNECTING|RINGING + connected ack → CONNECTED
 RINGING + reject → REJECTED
-RINGING + 20s timeout → MISSED
+RINGING + 40s timeout → MISSED
 RINGING + caller cancel/end → FAILED (or ENDED policy: prefer FAILED if never connected)
 CONNECTING|CONNECTED + end → ENDED
 [start, peer offline] → FAILED (peer unavailable)
@@ -87,7 +87,7 @@ Invalid transitions → `CALL_INVALID_STATE`.
 | --- | --- |
 | DIRECT only | FR-001 |
 | Short-lived LiveKit JWT (15m) + refresh | FR-002 / research |
-| 20s miss | FR-003 / clarify |
+| 40s miss | FR-003 / clarify |
 | Media type immutable; video mute/camera toggle client-side | FR-004 |
 | Metadata only; history by conversationId + cursor | FR-005 |
 | Socket notify on `/chat` | FR-006 |

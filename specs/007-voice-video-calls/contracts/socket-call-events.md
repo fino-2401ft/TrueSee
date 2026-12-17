@@ -35,6 +35,6 @@ None for call lifecycle. Clients use REST:
 
 ## Notes
 
-- Miss timer (20s) is **server-side**; clients should treat `call:ended` with `status=MISSED` as authoritative.
+- Miss timer (40s) is **server-side**; clients should treat `call:ended` with `status=MISSED` as authoritative.
 - If start returns `CALL_PEER_UNAVAILABLE` / `CALL_BUSY` / `CALLS_NOT_CONFIGURED` over REST, callee may receive **no** `call:incoming`.
 - Reconnect: clients resync call UI from REST if needed; socket is not sole durability.

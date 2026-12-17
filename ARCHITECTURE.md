@@ -32,7 +32,7 @@ TrueSee/
 │   │   ├── conversations/      # DIRECT + GROUP conversations, members (Phases 10, 12)
 │   │   ├── messages/           # messages, sync, delivery/read receipts (Phases 10–12)
 │   │   ├── realtime/           # Socket.IO /chat gateway (messages + call signaling)
-│   │   ├── notifications/      # in-app notifications + Expo push sender (Phase 13)
+│   │   ├── notifications/      # in-app notifications + FCM push sender (Phase 13)
 │   │   ├── devices/            # push token register / revoke (Phase 13)
 │   │   ├── calls/              # LiveKit call lifecycle + tokens (Phase 14)
 │   │   ├── app.module.ts, app.setup.ts, main.ts
@@ -101,19 +101,26 @@ module for the Large model (Phase 15); the on-device check below needs no backen
 ### Deepfake check (Phase 15, on-device)
 
 The centre button of the bottom bar opens `/deepfake`. The user imports a clip of at most 10 s
-and the phone checks it offline; nothing is uploaded. Strategy and model choice:
+and the phone checks it offline; nothing is uploaded. Below the import button the screen lists
+the last 5 checked videos of the signed-in account. Photos and videos in posts have a
+**DF Detect** button that runs the same model and becomes a tag with the verdict and the fake
+score; a photo is judged by its one largest face, so it says less than a video. Strategy and model choice:
 [`docs/deepfake-model-strategy.md`](./docs/deepfake-model-strategy.md); training, evaluation
 and export: [`models/`](./models/README.md). The server (Large) model is not in the app yet.
 
 | Layer | File | Role |
 | --- | --- | --- |
 | domain | `src/domain/deepfake.ts` | Thresholds (Real < 0.09, Fake > 0.61), length check, frame times, square crop around the face |
-| application | `src/application/deepfakeDetection.ts` | Ports `VideoFrameSource`, `FaceCropper`, `FakeScorer`; the use case averages per-face scores |
+| application | `src/application/deepfakeDetection.ts` | Ports `VideoFrameSource`, `FaceCropper`, `FakeScorer`, `PostMediaFiles`; averages per-face scores, one check at a time |
+| | `src/application/postDeepfakeChecks.ts` | Results of post checks, kept in memory by media URL and shared by the feed, profile and post screens |
+| | `src/application/deepfakeHistory.ts` | Last 5 checked videos per account (`sync_state` in SQLite, thumbnails in the document folder) |
 | infrastructure | `expoVideoFrames.ts` | 16 frames with `expo-video-thumbnails` |
 | | `mlKitFaceCropper.ts` | Largest face (ML Kit), square crop saved at 448 px (`expo-image-manipulator`), decoded with `jpeg-js` and averaged to 224 px |
 | | `expoTempFiles.ts` | Deletes frames, crops and the picker's video copy from the app cache |
+| | `expoPostMediaFiles.ts` | Working copies of a post's photo or video in the cache |
 | | `onnxFakeScorer.ts` | `assets/models/truesee_b0.onnx` (EfficientNet-B0 "B0-mix", FP32, 16 MB) on `onnxruntime-react-native` |
-| presentation | `DeepfakeScreen.tsx` | Import, progress, verdict with score meter |
+| presentation | `DeepfakeScreen.tsx` | Import, progress, verdict with score meter, recent checks |
+| | `PostDeepfakeCheck.tsx` | The DF Detect button and result tag on a post |
 
 A verdict needs a face in at least 3 of the 16 frames. Scores between the two thresholds are
 shown as **Uncertain**, not as a guess.
@@ -153,8 +160,15 @@ only. Relative imports therefore use `.js` extensions, and Jest runs in native E
   attempt; 5xx/408/429 back off exponentially (2 s → 5 min cap) and give up after 8 tries; other
   4xx fail at once and mark the local message or post `failed`. On reconnect, messages created
   while away are pulled from `GET /messages/sync` into SQLite.
-- **DevicePushToken** stores Expo push tokens for Phase 13 real device notifications
-  (`EXPO_ACCESS_TOKEN` optional on the server).
+- **DevicePushToken** stores the FCM token of the signed-in device; it is deleted on logout and when
+  the account signs in elsewhere. `FcmClient` sends data-only messages through FCM HTTP v1 with the
+  service account in `FIREBASE_SERVICE_ACCOUNT` (optional; unset means no pushes). Payloads carry
+  ids and the sender's name, never the message text.
+- **Android notifications** are drawn by the local Expo module `TrueSeeFE/modules/truesee-push`
+  (Kotlin), so they also work while the app is closed: one notification per chat, likes and
+  comments, incoming calls (ringtone, full screen over the lock screen, Answer / Decline) and
+  missed calls. It ignores pushes for an account that is not signed in, and messages of the chat
+  that is open on the screen.
 - **Theme**: `src/theme/tokens.ts` holds `lightColors` (the original design) and `darkColors`
   with the same roles. Screens build styles with `useThemedStyles(createStyles)` and read
   `useColors()`, so the app follows the system appearance (`userInterfaceStyle: automatic`).
@@ -239,6 +253,11 @@ Feature docs: `specs/007-voice-video-calls/`.
 - Prisma `Call` stores metadata only (no recordings). History is per DIRECT `conversationId`
   with cursor pagination.
 - Signaling reuses Socket.IO namespace `/chat`: server emits `call:incoming|accepted|rejected|ended`
-  to `user:{userId}` rooms. `ChatGateway.isUserConnected` gates peer-unavailable fail-fast.
+  to `user:{userId}` rooms. A call also sends a push, so a closed app can ring; when the callee has
+  neither a socket nor a reachable device the call fails at once as `CALL_PEER_UNAVAILABLE`.
+- An unanswered call becomes `MISSED` after 40 s (`CALL_RING_TIMEOUT_MS`), long enough for a push to
+  wake a closed app. Decline in the notification uses `POST /calls/:id/decline` with a one-time
+  token from the push, because the app may not be running.
 - Mobile: LiveKit RN client on Expo **dev client** (not Expo Go); entry from DM header;
-  `IncomingCallHost`; per-DM call history. No group calls / FCM missed-call push in this phase.
+  `IncomingCallHost`; per-DM call history. Finished and missed calls also appear between the messages
+  of the chat (`src/presentation/threadRows.ts`). No group calls.

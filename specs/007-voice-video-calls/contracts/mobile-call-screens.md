@@ -40,7 +40,7 @@
 | Code | UX |
 | --- | --- |
 | `CALLS_NOT_CONFIGURED` | Clear config/unavailable message; no crash |
-| `CALL_PEER_UNAVAILABLE` | Peer unavailable; no 20s wait |
+| `CALL_PEER_UNAVAILABLE` | Peer unavailable; no 40s wait |
 | `CALL_BUSY` | Already in a call / peer busy |
 | `CALL_NOT_DIRECT` | Hide/disable call actions on groups |
 | `CALL_INVALID_STATE` | Dismiss stale incoming UI |
