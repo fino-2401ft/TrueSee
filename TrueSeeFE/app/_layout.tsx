@@ -50,6 +50,10 @@ import { createMessengerListUseCases } from '../src/application/messengerList';
 import { createMessengerThreadUseCases } from '../src/application/messengerThread';
 import { createMessengerMediaUseCases } from '../src/application/messengerMedia';
 import { createMessengerSync } from '../src/application/messengerSync';
+import { createStoriesUseCases } from '../src/application/stories';
+import { createStoryQueue } from '../src/application/storyQueue';
+import { createExpoStoryFiles } from '../src/infrastructure/expoStoryFiles';
+import { createStoriesApi } from '../src/infrastructure/storiesApi';
 import { createCallsApi } from '../src/infrastructure/callsApi';
 import { createCallsUseCases } from '../src/application/calls';
 import { createPushRegistration } from '../src/application/pushRegistration';
@@ -112,6 +116,19 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     scorer: createOnnxFakeScorer(),
     tempFiles,
   });
+  const getAuthor = () => {
+    const s = authStore.getState();
+    const u = s.status === 'signedIn' ? s.user : null;
+    return u
+      ? {
+          id: u.id,
+          username: u.username ?? null,
+          displayName: u.displayName ?? null,
+          avatarUrl: u.avatarUrl ?? null,
+          isVerified: u.isVerified,
+        }
+      : null;
+  };
   const postsUseCases = createPostsUseCases({
     authorizedFetch,
     postsApi,
@@ -120,19 +137,30 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     uploader: mediaUploader,
     store: sqliteMessenger,
     getUserId,
-    getAuthor: () => {
-      const s = authStore.getState();
-      const u = s.status === 'signedIn' ? s.user : null;
-      return u
-        ? {
-            id: u.id,
-            username: u.username ?? null,
-            displayName: u.displayName ?? null,
-            avatarUrl: u.avatarUrl ?? null,
-            isVerified: u.isVerified,
-          }
-        : null;
-    },
+    getAuthor,
+  });
+  const uploadPostMedia = createPostMediaUpload(
+    authorizedFetch,
+    uploadsApi,
+    mediaUploader,
+  );
+  const storiesApi = createStoriesApi(config.config.apiBaseUrl);
+  const stories = createStoriesUseCases({
+    authorizedFetch,
+    storiesApi,
+    picker: mediaPicker,
+    uploadMedia: uploadPostMedia,
+    getUserId,
+    getAuthor,
+    queue: createStoryQueue({
+      authorizedFetch,
+      storiesApi,
+      uploadMedia: uploadPostMedia,
+      store: sqliteMessenger,
+      files: createExpoStoryFiles(),
+      connectivity,
+      getUserId,
+    }),
   });
   const postsSync = createPostsSync(
     authorizedFetch,
@@ -140,7 +168,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     sqliteMessenger,
     getUserId,
     connectivity,
-    createPostMediaUpload(authorizedFetch, uploadsApi, mediaUploader),
+    uploadPostMedia,
   );
   const pushReg = createPushRegistration(authorizedFetch, devicesApi);
   const notificationsUseCases = createNotificationsUseCases(
@@ -287,6 +315,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     endCall: (callId) => calls.end(callId),
     markCallConnected: (callId) => calls.markConnected(callId),
     listCalls: (opts) => calls.list(opts),
+    stories,
   };
 }
 
@@ -320,10 +349,12 @@ function RootNavigator({ deps }: { deps: AppDeps }): React.JSX.Element {
     void deps.loadCurrentUser();
     const stopMsg = deps.startMessengerSync();
     const stopPosts = deps.startPostsSync();
+    const stopStories = deps.stories.startSync();
     void deps.registerPush();
     return () => {
       stopMsg();
       stopPosts();
+      stopStories();
     };
   }, [deps, status]);
 

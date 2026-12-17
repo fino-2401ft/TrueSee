@@ -216,7 +216,11 @@ export function ProfileScreen({
       </View>
 
       <View style={styles.actions}>
-        <Pressable style={styles.storyBtn} accessibilityRole="button">
+        <Pressable
+          style={styles.storyBtn}
+          accessibilityRole="button"
+          onPress={() => router.push('/stories/new')}
+        >
           <Ionicons name="add" size={18} color={colors.white} />
           <Text style={styles.storyBtnText}>Story</Text>
         </Pressable>

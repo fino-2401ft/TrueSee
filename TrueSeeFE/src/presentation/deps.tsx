@@ -22,6 +22,7 @@ import type {
 } from '../application/messengerSync';
 import type { QueuedPostEvent } from '../application/postsSync';
 import type { createCallsUseCases } from '../application/calls';
+import type { createStoriesUseCases } from '../application/stories';
 import type { createDeepfakeDetection } from '../application/deepfakeDetection';
 import type { ChatSocketHandlers } from '../infrastructure/chatSocket';
 import type { ReachabilityState } from '../domain/connectionState';
@@ -155,6 +156,7 @@ export interface AppDeps {
   endCall: ReturnType<typeof createCallsUseCases>['end'];
   markCallConnected: ReturnType<typeof createCallsUseCases>['markConnected'];
   listCalls: ReturnType<typeof createCallsUseCases>['list'];
+  stories: ReturnType<typeof createStoriesUseCases>;
 }
 
 const DepsContext = createContext<AppDeps | null>(null);
