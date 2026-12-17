@@ -34,13 +34,36 @@ function toPublicUser(user: {
   };
 }
 
+/** Name shown in notifications. */
+function nameOf(user: {
+  displayName: string | null;
+  username: string | null;
+}): string {
+  return user.displayName?.trim() || user.username || 'Someone';
+}
+
+const SENT_WHAT: Record<MessageKind, string> = {
+  TEXT: 'a message',
+  IMAGE: 'a photo',
+  VIDEO: 'a video',
+};
+
+type MessageBroadcaster = (message: MessageDto, memberIds: string[]) => void;
+
 @Injectable()
 export class MessagesService {
+  private broadcast: MessageBroadcaster = () => undefined;
+
   constructor(
     private readonly repository: MessagesRepository,
     private readonly conversations: ConversationsService,
     @Optional() private readonly push?: PushService,
   ) {}
+
+  /** The realtime gateway sets this; it depends on this service. */
+  setBroadcaster(broadcast: MessageBroadcaster): void {
+    this.broadcast = broadcast;
+  }
 
   toDto(message: MessageWithRelations, viewerId: string): MessageDto {
     const eligible = message.readReceipts.filter(
@@ -142,6 +165,12 @@ export class MessagesService {
     });
 
     const memberIds = await this.repository.activeMemberUserIds(conversationId);
+    const body = await this.toDtoWithMembers(created, viewerId);
+    this.broadcast(body, memberIds);
+
+    const groupTitle = await this.repository.groupTitle(conversationId);
+    const sender = nameOf(created.sender);
+    const what = SENT_WHAT[created.kind];
     for (const memberId of memberIds) {
       if (memberId === viewerId) continue;
       void this.push?.notify({
@@ -149,15 +178,12 @@ export class MessagesService {
         recipientId: memberId,
         actorId: viewerId,
         conversationId,
-        title: 'New message',
-        body: 'You have a new message',
+        title: groupTitle ?? sender,
+        body: groupTitle ? `${sender} sent ${what}` : `Sent you ${what}`,
       });
     }
 
-    return {
-      status: 201,
-      body: await this.toDtoWithMembers(created, viewerId),
-    };
+    return { status: 201, body };
   }
 
   async list(

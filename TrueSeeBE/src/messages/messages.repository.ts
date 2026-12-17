@@ -168,6 +168,15 @@ export class MessagesRepository {
       .then((rows) => rows.map((r) => r.userId));
   }
 
+  /** Title of a group chat; null for a direct chat. */
+  async groupTitle(conversationId: string): Promise<string | null> {
+    const row = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { type: true, title: true },
+    });
+    return row?.type === 'GROUP' ? row.title?.trim() || 'Group' : null;
+  }
+
   async ackDelivered(messageId: string, userId: string): Promise<void> {
     await this.prisma.messageDeliveryReceipt.upsert({
       where: { messageId_userId: { messageId, userId } },

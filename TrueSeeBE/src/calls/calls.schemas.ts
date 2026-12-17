@@ -11,6 +11,12 @@ export const startCallSchema = z
 
 export type StartCallInput = z.infer<typeof startCallSchema>;
 
+export const declineCallSchema = z
+  .object({ token: z.string().min(1).max(200) })
+  .strict();
+
+export type DeclineCallInput = z.infer<typeof declineCallSchema>;
+
 export const callListQuerySchema = z
   .object({
     conversationId: z.string().uuid(),

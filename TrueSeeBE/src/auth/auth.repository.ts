@@ -56,7 +56,10 @@ export class AuthRepository {
     }
   }
 
-  /** Revokes every active session of the user (SUPERSEDED) and creates a new one. */
+  /**
+   * Revokes every active session of the user (SUPERSEDED) and creates a new
+   * one. The old device also stops getting pushes; the new one registers.
+   */
   async replaceSessions(
     userId: string,
     session: SessionTokenData,
@@ -67,6 +70,7 @@ export class AuthRepository {
         data: { revokedAt: new Date(), revokedReason: 'SUPERSEDED' },
       }),
       this.prisma.authSession.create({ data: { userId, ...session } }),
+      this.prisma.devicePushToken.deleteMany({ where: { userId } }),
     ]);
   }
 
@@ -113,14 +117,22 @@ export class AuthRepository {
     return result.count === 1;
   }
 
+  /** A user has one active session, so its push tokens end with it. */
   async revokeSession(
     sessionId: string,
     reason: SessionRevokedReason,
   ): Promise<void> {
-    await this.prisma.authSession.updateMany({
-      where: { id: sessionId, revokedAt: null },
-      data: { revokedAt: new Date(), revokedReason: reason },
-    });
+    await this.prisma.$transaction([
+      this.prisma.devicePushToken.deleteMany({
+        where: {
+          user: { sessions: { some: { id: sessionId, revokedAt: null } } },
+        },
+      }),
+      this.prisma.authSession.updateMany({
+        where: { id: sessionId, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason: reason },
+      }),
+    ]);
   }
 
   // --- failed sign-in attempts ---

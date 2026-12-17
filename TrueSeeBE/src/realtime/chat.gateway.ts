@@ -33,7 +33,17 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     private readonly sessions: SessionService,
     private readonly conversations: ConversationsService,
     private readonly messages: MessagesService,
-  ) {}
+  ) {
+    // Messages sent over HTTP and over the socket both end up here.
+    messages.setBroadcaster((message, memberIds) => {
+      this.server
+        .to([
+          `conversation:${message.conversationId}`,
+          ...memberIds.map((id) => `user:${id}`),
+        ])
+        .emit('message:new', message);
+    });
+  }
 
   /**
    * Authenticates during the handshake, so a client that sees `connect` can
@@ -119,9 +129,6 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
         parsed.data,
       );
       client.emit('message:sent', result.body);
-      this.server
-        .to(`conversation:${body.conversationId}`)
-        .emit('message:new', result.body);
       return { ok: true, message: result.body };
     } catch (err) {
       const code =
@@ -161,13 +168,6 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     } catch {
       return { ok: false };
     }
-  }
-
-  /** Called from REST path after send so online peers still get realtime. */
-  emitNewMessage(conversationId: string, message: unknown): void {
-    this.server
-      .to(`conversation:${conversationId}`)
-      .emit('message:new', message);
   }
 
   emitReceipt(

@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
@@ -18,14 +20,17 @@ import {
   CurrentSession,
   type CurrentSessionInfo,
 } from '../common/current-session.decorator.js';
+import { Public } from '../common/public.decorator.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { ChatGateway } from '../realtime/chat.gateway.js';
 import { CallDto, CallPageDto, CallTokenDto } from './calls.dto.js';
 import {
   callListQuerySchema,
+  declineCallSchema,
   mapCallIssues,
   startCallSchema,
   type CallListQueryInput,
+  type DeclineCallInput,
   type StartCallInput,
 } from './calls.schemas.js';
 import { CallsService } from './calls.service.js';
@@ -90,6 +95,23 @@ export class CallsController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<CallDto> {
     return this.calls.reject(session.userId, id, this.emit);
+  }
+
+  @Public()
+  @Post(':id/decline')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Decline from the call notification',
+    description:
+      'Needs no session: the one-time token was pushed to the callee only.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  async decline(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(declineCallSchema, mapCallIssues))
+    body: DeclineCallInput,
+  ): Promise<void> {
+    await this.calls.declineWithToken(id, body.token, this.emit);
   }
 
   @Post(':id/end')

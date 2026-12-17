@@ -17,7 +17,7 @@ describe('calls contracts', () => {
     expect(ErrorCode.CALL_INVALID_STATE).toBe('CALL_INVALID_STATE');
   });
 
-  it('uses 20 second ring timeout', () => {
-    expect(CALL_RING_TIMEOUT_MS).toBe(20_000);
+  it('uses 40 second ring timeout', () => {
+    expect(CALL_RING_TIMEOUT_MS).toBe(40_000);
   });
 });

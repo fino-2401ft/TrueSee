@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseServiceAccount } from './service-account.js';
 
 const intInRange = (
   min: number,
@@ -33,7 +34,16 @@ const envSchema = z
     LIVEKIT_URL: optionalNonEmpty,
     LIVEKIT_API_KEY: optionalNonEmpty,
     LIVEKIT_API_SECRET: optionalNonEmpty,
-    EXPO_ACCESS_TOKEN: optionalNonEmpty,
+    FIREBASE_SERVICE_ACCOUNT: optionalNonEmpty.transform((value, ctx) => {
+      if (value === undefined) return undefined;
+      const account = parseServiceAccount(value);
+      if (account) return account;
+      ctx.addIssue({
+        code: 'custom',
+        message: 'must be a Firebase service account key (JSON or base64)',
+      });
+      return z.NEVER;
+    }),
     LOG_FORMAT: z.enum(['pretty', 'json']).optional(),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
