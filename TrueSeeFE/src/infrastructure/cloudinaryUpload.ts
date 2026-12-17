@@ -12,7 +12,44 @@ export type LocalUploadFile = {
   name: string;
 };
 
-const UPLOAD_TIMEOUT_MS = 60_000;
+/** Long enough for a 30-second video on a slow connection. */
+const UPLOAD_TIMEOUT_MS = 180_000;
+
+interface CloudinaryResponse {
+  secure_url?: string;
+  error?: { message?: string };
+}
+
+function parseResponse(text: string): CloudinaryResponse | null {
+  try {
+    return JSON.parse(text) as CloudinaryResponse;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Expo replaces the global `fetch` with one that cannot send local files
+ * (`{ uri, type, name }` parts), so uploads use React Native's XMLHttpRequest.
+ */
+function postForm(
+  url: string,
+  form: FormData,
+): Promise<{ status: number; body: CloudinaryResponse | null } | null> {
+  return new Promise((resolve) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', url);
+    request.timeout = UPLOAD_TIMEOUT_MS;
+    request.onload = () =>
+      resolve({
+        status: request.status,
+        body: parseResponse(request.responseText),
+      });
+    request.onerror = () => resolve(null);
+    request.ontimeout = () => resolve(null);
+    request.send(form);
+  });
+}
 
 /**
  * Upload a data-URI / remote URL string, or an RN local file, to Cloudinary.
@@ -35,31 +72,17 @@ export async function uploadImageToCloudinary(
   form.append('signature', signature.signature);
   form.append('public_id', signature.publicId);
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
-  try {
-    const response = await fetch(signature.uploadUrl, {
-      method: 'POST',
-      body: form,
-      signal: controller.signal,
-    });
-    const json = (await response.json().catch(() => null)) as {
-      secure_url?: string;
-      error?: { message?: string };
-    } | null;
-    if (!response.ok || !json?.secure_url) {
-      return {
-        ok: false,
-        reason: 'rejected',
-        message: json?.error?.message ?? 'Cloudinary upload was rejected.',
-      };
-    }
-    return { ok: true, secureUrl: json.secure_url };
-  } catch {
-    return { ok: false, reason: 'network' };
-  } finally {
-    clearTimeout(timer);
+  const response = await postForm(signature.uploadUrl, form);
+  if (!response) return { ok: false, reason: 'network' };
+  const { status, body } = response;
+  if (status < 200 || status >= 300 || !body?.secure_url) {
+    return {
+      ok: false,
+      reason: 'rejected',
+      message: body?.error?.message ?? 'Cloudinary upload was rejected.',
+    };
   }
+  return { ok: true, secureUrl: body.secure_url };
 }
 
 export function createCloudinaryUploader(): MediaUploader {
