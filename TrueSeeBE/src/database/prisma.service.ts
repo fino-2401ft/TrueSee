@@ -7,7 +7,10 @@ import { PrismaClient } from '../generated/prisma/client.js';
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor(config: AppConfigService) {
     super({
-      adapter: new PrismaPg({ connectionString: config.get('DATABASE_URL') }),
+      adapter: new PrismaPg({
+        connectionString: config.get('DATABASE_URL'),
+        max: config.get('DB_POOL_MAX'),
+      }),
     });
   }
 

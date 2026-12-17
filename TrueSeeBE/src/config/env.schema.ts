@@ -21,6 +21,7 @@ const envSchema = z
         'must be a postgresql:// URL',
       ),
     DB_CONNECT_TIMEOUT_MS: intInRange(1000, 120000, 30000),
+    DB_POOL_MAX: intInRange(1, 100, 10),
     HEALTH_DB_TIMEOUT_MS: intInRange(100, 1900, 1500),
     AUTH_ACCESS_TTL_SECONDS: intInRange(1, 86400, 900),
     AUTH_REFRESH_TTL_SECONDS: intInRange(1, 2592000, 604800),
