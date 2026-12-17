@@ -104,6 +104,7 @@ Scripts (run from `models/`):
 | `eval_ffpp.py` | Scores every Small variant and the Large model on FF++ test, per manipulation type |
 | `finetune_small.py` | Fine-tunes B0 on 140k and optionally FF++, keeps the epoch with the best mean validation AUC |
 | `calibrate.py` | Picks the Real / Fake thresholds on validation data |
+| `eval_app_pipeline.py` | Scores all 400 DFDC clips with the mobile app's rule (frames without a face are skipped) |
 
 Train the default Small model (about 30 minutes on a GTX 1650; fp16 gives NaN on
 GTX 16xx cards, so training runs in fp32 with batch 16):
@@ -126,5 +127,11 @@ trained on DFDC; on FF++ it reaches only 0.623.
 
 With the 0.09 / 0.61 thresholds, B0-mix is wrong on 0.4% of 140k faces, 3% of
 FF++ faces and 4% of DFDC videos, and says Uncertain on 3%, 14% and 69% of them.
+The app skips frames without a face and needs at least 3 face frames, while `infer.py` scores
+the full frame instead. With the app's rule on all 400 DFDC clips (`results/app_pipeline_dfdc.json`,
+Haar faces, PC decoding): 371 clips scored, AUC 0.861 (0.831 for `infer.py` on the same clips),
+2.7% wrong, 57% Uncertain, 94% correct when it decides. It flags 43% of the fakes. The phone uses
+ML Kit instead of Haar, so its scores differ slightly.
+
 Unseen video sources (DFDC) mostly land in Uncertain: the model is not trained on
 diffusion images, lip-sync or full-body fakes, and it only looks at the face.

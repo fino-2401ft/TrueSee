@@ -1,0 +1,45 @@
+{
+  "infer_all_clips": {
+    "clips": 400,
+    "real": 77,
+    "fake": 323,
+    "not_scored": 0,
+    "auc": 0.7916,
+    "uncertain": 0.605,
+    "wrong": 0.0625,
+    "fake_called_real": 0.0681,
+    "fake_called_fake": 0.3467,
+    "real_called_real": 0.2727,
+    "real_called_fake": 0.039,
+    "accuracy_when_decided": 0.8418
+  },
+  "infer_same_clips": {
+    "clips": 371,
+    "real": 74,
+    "fake": 297,
+    "not_scored": 0,
+    "auc": 0.8306,
+    "uncertain": 0.6146,
+    "wrong": 0.0323,
+    "fake_called_real": 0.0303,
+    "fake_called_fake": 0.3771,
+    "real_called_real": 0.2568,
+    "real_called_fake": 0.0405,
+    "accuracy_when_decided": 0.9161
+  },
+  "app_rule": {
+    "clips": 371,
+    "real": 74,
+    "fake": 297,
+    "not_scored": 29,
+    "auc": 0.861,
+    "uncertain": 0.5741,
+    "wrong": 0.027,
+    "fake_called_real": 0.0303,
+    "fake_called_fake": 0.431,
+    "real_called_real": 0.2703,
+    "real_called_fake": 0.0135,
+    "accuracy_when_decided": 0.9367
+  },
+  "unreadable": []
+}
