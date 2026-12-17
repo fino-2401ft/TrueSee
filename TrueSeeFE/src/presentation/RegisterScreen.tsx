@@ -14,6 +14,11 @@ import { useRouter } from 'expo-router';
 import type { UpdateProfileOutcome } from '../application/updateProfile';
 import { radius, space, type, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
+import {
+  messageForProfileError,
+  validateDisplayName,
+  validateUsername,
+} from '../domain/profile';
 import { AuthAtmosphere } from './AuthAtmosphere';
 import { AuthBrandMark } from './AuthBrandMark';
 import { AuthField } from './AuthField';
@@ -57,6 +62,15 @@ export function RegisterScreen({
       setError('Passwords do not match.');
       return;
     }
+    // Checked before the account exists: every account needs both names.
+    if (!validateDisplayName(fullName)) {
+      setError(messageForProfileError('DISPLAY_NAME_INVALID'));
+      return;
+    }
+    if (!validateUsername(username)) {
+      setError(messageForProfileError('USERNAME_INVALID'));
+      return;
+    }
     setPending(true);
     setError(null);
     const result = await register(email, password);
@@ -66,17 +80,16 @@ export function RegisterScreen({
       return;
     }
 
-    const trimmedName = fullName.trim();
-    const trimmedUser = username.trim();
-    if (updateProfile && (trimmedName || trimmedUser)) {
-      await updateProfile({
-        ...(trimmedName ? { displayName: trimmedName } : {}),
-        ...(trimmedUser ? { username: trimmedUser } : {}),
-      });
-    }
+    const saved = await updateProfile?.({
+      displayName: fullName.trim(),
+      username: username.trim(),
+    });
 
     setPending(false);
-    router.replace('/profile-complete');
+    router.replace('/home');
+    // The account exists but the names were refused (for example the username
+    // is taken), so let the user pick again.
+    if (saved && saved.kind !== 'ok') router.push('/edit-profile');
   };
 
   const clearError = (): void => setError(null);

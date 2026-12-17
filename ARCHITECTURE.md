@@ -88,8 +88,8 @@ global exception filter. Features: `AuthModule` (Phase 2), `UsersModule` and ava
 
 - `User` adds nullable `username` (unique), `displayName`, `avatarUrl`, `bio`. No account-level
   privacy field.
-- Incomplete profiles (missing username or displayName) hit a blocking **Profile Complete**
-  screen with Logout; Home/Settings stay gated until both fields are saved.
+- Sign-up requires a display name and a username. If saving them fails (for example the
+  username is taken), the app opens Edit Profile. There is no separate profile gate at startup.
 - Avatar: gallery pick → `POST /uploads/signature` (`purpose: avatar`) → direct Cloudinary
   upload → `PATCH /users/me` with allowlisted `secure_url`. Secrets stay server-side
   (`CLOUDINARY_*`). Post media remains Phase 6+.
@@ -167,11 +167,10 @@ only. Relative imports therefore use `.js` extensions, and Jest runs in native E
 ```text
 app/
   _layout.tsx              # deps + restore; LoadingScreen while restoring
-  index.tsx                # → /home | /profile-complete | /login
-  profile-complete.tsx     # blocking gate (+ Logout)
+  index.tsx                # → /home | /login
   (auth)/login.tsx
   (auth)/register.tsx
-  (app)/_layout.tsx        # requires complete profile
+  (app)/_layout.tsx        # requires a signed-in user
   (app)/home.tsx
   (app)/profile.tsx, edit-profile.tsx, settings.tsx
   (app)/posts.tsx, posts/[id].tsx

@@ -20,9 +20,7 @@ export function createRestoreSession(
       authStore.getState().setSignedOut();
       return;
     }
-    authStore.getState().setSignedIn({
-      id: session.user.id,
-      email: session.user.email,
-    });
+    // The stored profile lets name and avatar show at once, even offline.
+    authStore.getState().setSignedIn(session.user);
   };
 }
