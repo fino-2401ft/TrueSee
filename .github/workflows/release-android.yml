@@ -80,9 +80,11 @@ jobs:
             echo "::warning::EXPO_PUBLIC_API_BASE_URL secret is not set; using placeholder URL."
             API_URL="https://api.example.com/api/v1"
           else
-            API_URL="$SECRET_API_BASE_URL"
+            API_URL="${SECRET_API_BASE_URL%/}"
+            API_URL="${API_URL%/health}"
+            API_URL="${API_URL%/}"
           fi
-          printf 'EXPO_PUBLIC_API_BASE_URL=%s\nEXPO_PUBLIC_APP_ENV=production\n' "$API_URL" > .env
+          printf 'EXPO_PUBLIC_API_BASE_URL=%s\nEXPO_PUBLIC_APP_ENV=development\n' "$API_URL" > .env
           if [ -n "$SECRET_GOOGLE_SERVICES" ]; then
             printf '%s' "$SECRET_GOOGLE_SERVICES" | base64 --decode > google-services.json
           fi
