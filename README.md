@@ -262,6 +262,40 @@ Run inside `TrueSeeBE/` or `TrueSeeFE/`:
 The same checks run in GitHub Actions on every push to `main` and on pull requests
 ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
+## 6. Automated Android Release (Fastlane CI/CD)
+
+Pushing a tag matching `milestone-*` or `v*` (or running the workflow manually via
+**Actions → Release Android (Fastlane) → Run workflow**) executes
+[`.github/workflows/release-android.yml`](./.github/workflows/release-android.yml):
+
+1. Runs the mobile quality gate (`typecheck`, `lint`, `format:check`, `test`).
+2. Runs `npx expo prebuild --platform android --no-install` — our Expo config plugin
+   ([`TrueSeeFE/plugins/withReleaseSigning.ts`](./TrueSeeFE/plugins/withReleaseSigning.ts))
+   injects `signingConfigs.release` reading `MYAPP_UPLOAD_*` Gradle properties while local dev
+   builds safely fall back to `debug.keystore`.
+3. Builds and signs `TrueSee_<tag>_Android.apk` (and optional `.aab`) via
+   [`TrueSeeFE/fastlane/Fastfile`](./TrueSeeFE/fastlane/Fastfile).
+4. Verifies the APK signature with `apksigner verify --verbose`, uploads workflow artifacts, and
+   publishes the release directly to **GitHub Releases**.
+
+Required **GitHub Repository Secrets** (`Settings → Secrets and variables → Actions`):
+
+| Secret | Required | Purpose |
+| --- | :---: | --- |
+| `ANDROID_KEYSTORE_BASE64` | Yes | Base64-encoded contents of `truesee-release.keystore` |
+| `ANDROID_KEYSTORE_PASSWORD` | Yes | Store password for the release keystore |
+| `ANDROID_KEY_ALIAS` | Yes | Alias inside the release keystore |
+| `ANDROID_KEY_PASSWORD` | Yes | Key password for that alias |
+| `EXPO_PUBLIC_API_BASE_URL` | Recommended | Live backend URL ending in `/api/v1` (e.g. Render URL) |
+| `GOOGLE_SERVICES_JSON_BASE64` | Optional | Base64-encoded `google-services.json` for FCM push notifications |
+
+Trigger a release from the terminal:
+
+```powershell
+git tag -a milestone-3 -m "Milestone 3 Release"
+git push origin milestone-3
+```
+
 ## Team (50% – 50%)
 
 **Vietnam–Korea University of Information and Communication Technology (VKU)** — Faculty of Computer Science

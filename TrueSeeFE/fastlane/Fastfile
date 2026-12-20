@@ -1,0 +1,42 @@
+default_platform(:android)
+
+platform :android do
+  def release_gradle_properties
+    props = {
+      'reactNativeArchitectures' => ENV.fetch('ANDROID_ARCHS', 'arm64-v8a')
+    }
+    store_file = ENV['ANDROID_KEYSTORE_PATH']
+    if store_file && !store_file.empty?
+      props['MYAPP_UPLOAD_STORE_FILE'] = store_file
+      props['MYAPP_UPLOAD_STORE_PASSWORD'] = ENV.fetch('ANDROID_KEYSTORE_PASSWORD')
+      props['MYAPP_UPLOAD_KEY_ALIAS'] = ENV.fetch('ANDROID_KEY_ALIAS')
+      props['MYAPP_UPLOAD_KEY_PASSWORD'] = ENV.fetch('ANDROID_KEY_PASSWORD')
+    end
+    props
+  end
+
+  desc 'Build signed Release APK for TrueSee Android'
+  lane :build_release_apk do
+    gradle(
+      task: 'assemble',
+      build_type: 'Release',
+      project_dir: 'android',
+      properties: release_gradle_properties
+    )
+    apk_path = File.expand_path('../android/app/build/outputs/apk/release/app-release.apk', __dir__)
+    UI.success("Release APK ready: #{apk_path}")
+  end
+
+  desc 'Build signed Release AAB (Google Play format) for TrueSee Android'
+  lane :build_release_aab do
+    gradle(
+      task: 'bundle',
+      build_type: 'Release',
+      project_dir: 'android',
+      properties: release_gradle_properties
+    )
+    aab_path = File.expand_path('../android/app/build/outputs/bundle/release/app-release.aab', __dir__)
+    UI.success("Release AAB ready: #{aab_path}")
+  end
+end
+

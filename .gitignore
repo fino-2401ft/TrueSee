@@ -26,6 +26,8 @@ TrueSeeFE/ios/
 *.jks
 *.keystore
 !debug.keystore
+TrueSeeFE/fastlane/report.xml
+TrueSeeFE/fastlane/README.md
 
 # Local database data (if a bind mount is ever used instead of the named volume)
 docker/postgres/data/
