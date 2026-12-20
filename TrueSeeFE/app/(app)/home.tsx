@@ -10,6 +10,7 @@ export default function HomeRoute(): React.JSX.Element {
       user={user}
       createPost={deps.createPost}
       loadFeed={deps.loadFeed}
+      loadRecommendedFeed={deps.loadRecommendedFeed}
       like={deps.likePost}
       unlike={deps.unlikePost}
       listComments={deps.listComments}

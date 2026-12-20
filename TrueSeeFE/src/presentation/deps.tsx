@@ -27,6 +27,7 @@ import type { createStoriesUseCases } from '../application/stories';
 import type { createDeepfakeDetection } from '../application/deepfakeDetection';
 import type { createDeepfakeHistory } from '../application/deepfakeHistory';
 import type { createPostDeepfakeChecks } from '../application/postDeepfakeChecks';
+import type { createRecommendationsUseCases } from '../application/recommendations';
 import type { ChatSocketHandlers } from '../infrastructure/chatSocket';
 import type { ReachabilityState } from '../domain/connectionState';
 import type { SendMessageInput } from '../domain/message';
@@ -50,6 +51,12 @@ export interface AppDeps {
   updatePost: ReturnType<typeof createPostsUseCases>['updatePost'];
   deletePost: ReturnType<typeof createPostsUseCases>['deletePost'];
   loadFeed: ReturnType<typeof createPostsUseCases>['loadFeed'];
+  loadRecommendedFeed: ReturnType<
+    typeof createRecommendationsUseCases
+  >['loadFeed'];
+  loadSuggestedUsers: ReturnType<
+    typeof createRecommendationsUseCases
+  >['loadSuggestedUsers'];
   loadUserPosts: ReturnType<typeof createPostsUseCases>['loadUserPosts'];
   likePost: ReturnType<typeof createPostsUseCases>['like'];
   unlikePost: ReturnType<typeof createPostsUseCases>['unlike'];

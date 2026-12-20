@@ -17,6 +17,7 @@ import type {
   PostItem,
   PostVisibility,
 } from '../domain/post';
+import type { RecommendedFeedPage } from '../domain/recommendation';
 import type { AuthUser } from '../domain/auth';
 import type { PickedPostVideo } from '../application/posts';
 import type { QueuedPostEvent } from '../application/postsSync';
@@ -50,6 +51,10 @@ interface PostsScreenProps {
     }>,
   ) => Promise<Outcome<PostItem>>;
   loadFeed: (cursor?: string) => Promise<Outcome<FeedPage>>;
+  loadRecommendedFeed?: (opts?: {
+    limit?: number;
+    offset?: number;
+  }) => Promise<Outcome<RecommendedFeedPage>>;
   like: (postId: string) => Promise<Outcome<void>>;
   unlike: (postId: string) => Promise<Outcome<void>>;
   listComments: (postId: string) => Promise<Outcome<CommentList>>;
@@ -137,6 +142,18 @@ function FeedPostCard({
       </View>
 
       <Text style={styles.postBody}>{item.text}</Text>
+      {'recommendationReason' in item &&
+      typeof item.recommendationReason === 'string' &&
+      item.recommendationReason.length > 0 ? (
+        <View style={styles.reasonChip}>
+          <Ionicons
+            name="sparkles-outline"
+            size={12}
+            color={colors.authCyanDeep}
+          />
+          <Text style={styles.reasonText}>{item.recommendationReason}</Text>
+        </View>
+      ) : null}
 
       {media?.url ? (
         <View style={styles.mediaWrap}>
@@ -224,6 +241,7 @@ export function PostsScreen({
   user,
   createPost,
   loadFeed,
+  loadRecommendedFeed,
   like,
   unlike,
   listComments,
@@ -240,6 +258,9 @@ export function PostsScreen({
   const router = useRouter();
   const [items, setItems] = useState<PostItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
+  const [feedMode, setFeedMode] = useState<'latest' | 'forYou'>('latest');
+  const [recOffset, setRecOffset] = useState<number | null>(null);
+  const [recHint, setRecHint] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [commentsPost, setCommentsPost] = useState<PostItem | null>(null);
   const [draftText, setDraftText] = useState('');
@@ -258,11 +279,42 @@ export function PostsScreen({
   const myLabel = user?.displayName ?? user?.username ?? 'You';
 
   const refresh = useCallback(async (): Promise<void> => {
+    setError(null);
+    setRecHint(null);
+    if (feedMode === 'forYou' && loadRecommendedFeed) {
+      const out = await loadRecommendedFeed({ limit: 20, offset: 0 });
+      setLoading(false);
+      if (out.kind === 'ok') {
+        setItems(out.data.items);
+        setRecOffset(out.data.nextOffset);
+        setCursor(null);
+        setRecHint(
+          out.data.mode === 'cold_start'
+            ? 'Cold-start mode: ranked by recency & engagement'
+            : 'Personalized by Hybrid Filtering',
+        );
+        return;
+      }
+      if (out.kind === 'rejected') {
+        router.replace('/login');
+        return;
+      }
+      // Graceful offline fallback to chronological local/cached feed
+      setError('Showing latest feed while offline.');
+      setFeedMode('latest');
+      const fallback = await loadFeed();
+      if (fallback.kind === 'ok') {
+        setItems(fallback.data.items);
+        setCursor(fallback.data.nextCursor);
+      }
+      return;
+    }
     const out = await loadFeed();
     setLoading(false);
     if (out.kind === 'ok') {
       setItems(out.data.items);
       setCursor(out.data.nextCursor);
+      setRecOffset(null);
       return;
     }
     if (out.kind === 'rejected') {
@@ -270,7 +322,7 @@ export function PostsScreen({
       return;
     }
     setError('Cannot load feed.');
-  }, [loadFeed, router]);
+  }, [feedMode, loadFeed, loadRecommendedFeed, router]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -365,6 +417,58 @@ export function PostsScreen({
 
       <StoryRow user={user} />
 
+      {loadRecommendedFeed ? (
+        <View style={styles.modeBar}>
+          <Pressable
+            style={[
+              styles.modePill,
+              feedMode === 'latest' && styles.modePillActive,
+            ]}
+            onPress={() => {
+              if (feedMode === 'latest') return;
+              setLoading(true);
+              setFeedMode('latest');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Latest feed"
+          >
+            <Text
+              style={[
+                styles.modePillText,
+                feedMode === 'latest' && styles.modePillTextActive,
+              ]}
+            >
+              Latest
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[
+              styles.modePill,
+              feedMode === 'forYou' && styles.modePillActive,
+            ]}
+            onPress={() => {
+              if (feedMode === 'forYou') return;
+              setLoading(true);
+              setFeedMode('forYou');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="For You recommended feed"
+          >
+            <Text
+              style={[
+                styles.modePillText,
+                feedMode === 'forYou' && styles.modePillTextActive,
+              ]}
+            >
+              For You
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {feedMode === 'forYou' && recHint ? (
+        <Text style={styles.recHint}>{recHint}</Text>
+      ) : null}
+
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {loading ? (
         <ActivityIndicator
@@ -404,6 +508,20 @@ export function PostsScreen({
         contentContainerStyle={styles.list}
         onEndReachedThreshold={0.3}
         onEndReached={() => {
+          if (feedMode === 'forYou' && loadRecommendedFeed) {
+            if (recOffset === null) return;
+            void (async () => {
+              const next = await loadRecommendedFeed({
+                limit: 20,
+                offset: recOffset,
+              });
+              if (next.kind === 'ok') {
+                setItems((prev) => [...prev, ...next.data.items]);
+                setRecOffset(next.data.nextOffset);
+              }
+            })();
+            return;
+          }
           if (!cursor) return;
           void (async () => {
             const next = await loadFeed(cursor);
@@ -672,5 +790,53 @@ const createStyles = (colors: Palette) =>
       ...type.caption,
       color: colors.fault,
       marginBottom: space.sm,
+    },
+    modeBar: {
+      flexDirection: 'row',
+      gap: space.xs,
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      padding: 4,
+      marginBottom: space.sm,
+    },
+    modePill: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: 8,
+      borderRadius: 9,
+    },
+    modePillActive: {
+      backgroundColor: colors.messengerBlue,
+    },
+    modePillText: {
+      ...type.caption,
+      color: colors.slate,
+      fontWeight: '700',
+    },
+    modePillTextActive: {
+      color: colors.white,
+    },
+    recHint: {
+      ...type.caption,
+      color: colors.muted,
+      marginBottom: space.sm,
+      marginLeft: 4,
+    },
+    reasonChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: 4,
+      backgroundColor: colors.hairline,
+      borderRadius: 999,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      marginTop: space.xs,
+    },
+    reasonText: {
+      ...type.caption,
+      fontSize: 11,
+      color: colors.authCyanDeep,
+      fontWeight: '600',
     },
   });

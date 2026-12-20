@@ -17,6 +17,7 @@ import { MessagesModule } from './messages/messages.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { CallsModule } from './calls/calls.module.js';
 import { DevicesModule } from './devices/devices.module.js';
+import { RecommendationsModule } from './recommendations/recommendations.module.js';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { DevicesModule } from './devices/devices.module.js';
     MessagesModule,
     RealtimeModule,
     CallsModule,
+    RecommendationsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
 })

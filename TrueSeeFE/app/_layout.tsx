@@ -17,6 +17,7 @@ import { createUnfollowUser } from '../src/application/unfollowUser';
 import { createListFollowers } from '../src/application/listFollowers';
 import { createListFollowing } from '../src/application/listFollowing';
 import { createPostsUseCases } from '../src/application/posts';
+import { createRecommendationsUseCases } from '../src/application/recommendations';
 import { createPostsSync } from '../src/application/postsSync';
 import { createAuthApi } from '../src/infrastructure/authApi';
 import {
@@ -27,6 +28,7 @@ import { createSecureSessionStore } from '../src/infrastructure/secureSessionSto
 import { createHealthClient } from '../src/infrastructure/healthClient';
 import { createFollowsApi } from '../src/infrastructure/followsApi';
 import { createPostsApi } from '../src/infrastructure/postsApi';
+import { createRecommendationsApi } from '../src/infrastructure/recommendationsApi';
 import { createUsersApi } from '../src/infrastructure/usersApi';
 import { createUsersSearchApi } from '../src/infrastructure/usersSearchApi';
 import { createDevicesApi } from '../src/infrastructure/devicesApi';
@@ -89,6 +91,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
   const usersApi = createUsersApi(config.config.apiBaseUrl);
   const followsApi = createFollowsApi(config.config.apiBaseUrl);
   const postsApi = createPostsApi(config.config.apiBaseUrl);
+  const recommendationsApi = createRecommendationsApi(config.config.apiBaseUrl);
   const uploadsApi = createUploadsApi(config.config.apiBaseUrl);
   const usersSearchApi = createUsersSearchApi(config.config.apiBaseUrl);
   const devicesApi = createDevicesApi(config.config.apiBaseUrl);
@@ -150,6 +153,10 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     getUserId,
     getAuthor,
   });
+  const recommendations = createRecommendationsUseCases(
+    authorizedFetch,
+    recommendationsApi,
+  );
   const uploadPostMedia = createPostMediaUpload(
     authorizedFetch,
     uploadsApi,
@@ -266,6 +273,8 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     updatePost: postsUseCases.updatePost,
     deletePost: postsUseCases.deletePost,
     loadFeed: postsUseCases.loadFeed,
+    loadRecommendedFeed: (opts) => recommendations.loadFeed(opts),
+    loadSuggestedUsers: (limit) => recommendations.loadSuggestedUsers(limit),
     loadUserPosts: postsUseCases.loadUserPosts,
     likePost: postsUseCases.like,
     unlikePost: postsUseCases.unlike,
