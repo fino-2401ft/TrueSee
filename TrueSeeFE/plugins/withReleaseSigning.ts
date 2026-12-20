@@ -58,4 +58,3 @@ export function withReleaseSigning(config: ExpoConfig): ExpoConfig {
     return mod;
   });
 }
-
