@@ -187,6 +187,7 @@ export class RecommendationsRepository {
         },
         likes: {
           take: 50,
+          orderBy: { createdAt: 'desc' },
           select: { userId: true },
         },
         _count: {
@@ -195,9 +196,22 @@ export class RecommendationsRepository {
       },
     });
 
+    if (rows.length === 0) return [];
+
+    // Query the viewer's own likes separately so posts with >50 likes never
+    // report a false isLikedByMe=false when the viewer falls outside the sample.
+    const viewerLikes = await this.prisma.postLike.findMany({
+      where: {
+        userId: viewerId,
+        postId: { in: rows.map((r) => r.id) },
+      },
+      select: { postId: true },
+    });
+    const viewerLikedPostIds = new Set(viewerLikes.map((l) => l.postId));
+
     return rows.map((row) => ({
       ...row,
-      likes: row.likes.filter((l) => l.userId === viewerId),
+      likes: viewerLikedPostIds.has(row.id) ? [{ userId: viewerId }] : [],
       engagedUserIds: new Set(
         row.likes
           .map((l) => l.userId)

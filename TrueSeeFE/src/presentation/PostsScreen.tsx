@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -275,14 +275,20 @@ export function PostsScreen({
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+  const skipNextRefreshRef = useRef(false);
   const myAvatarUrl = user?.avatarUrl ?? null;
   const myLabel = user?.displayName ?? user?.username ?? 'You';
 
   const refresh = useCallback(async (): Promise<void> => {
+    const seq = ++requestSeqRef.current;
+    loadingMoreRef.current = false;
     setError(null);
     setRecHint(null);
     if (feedMode === 'forYou' && loadRecommendedFeed) {
       const out = await loadRecommendedFeed({ limit: 20, offset: 0 });
+      if (seq !== requestSeqRef.current) return;
       setLoading(false);
       if (out.kind === 'ok') {
         setItems(out.data.items);
@@ -299,10 +305,14 @@ export function PostsScreen({
         router.replace('/login');
         return;
       }
-      // Graceful offline fallback to chronological local/cached feed
+      // Graceful offline fallback to chronological local/cached feed without
+      // triggering a redundant Latest refresh that would wipe the banner.
+      setRecHint(null);
       setError('Showing latest feed while offline.');
+      skipNextRefreshRef.current = true;
       setFeedMode('latest');
       const fallback = await loadFeed();
+      if (seq !== requestSeqRef.current) return;
       if (fallback.kind === 'ok') {
         setItems(fallback.data.items);
         setCursor(fallback.data.nextCursor);
@@ -310,6 +320,7 @@ export function PostsScreen({
       return;
     }
     const out = await loadFeed();
+    if (seq !== requestSeqRef.current) return;
     setLoading(false);
     if (out.kind === 'ok') {
       setItems(out.data.items);
@@ -325,6 +336,10 @@ export function PostsScreen({
   }, [feedMode, loadFeed, loadRecommendedFeed, router]);
 
   useEffect(() => {
+    if (skipNextRefreshRef.current) {
+      skipNextRefreshRef.current = false;
+      return;
+    }
     const t = setTimeout(() => {
       void refresh();
     }, 0);
@@ -508,26 +523,54 @@ export function PostsScreen({
         contentContainerStyle={styles.list}
         onEndReachedThreshold={0.3}
         onEndReached={() => {
+          if (loadingMoreRef.current) return;
+          const seq = requestSeqRef.current;
           if (feedMode === 'forYou' && loadRecommendedFeed) {
             if (recOffset === null) return;
+            loadingMoreRef.current = true;
             void (async () => {
-              const next = await loadRecommendedFeed({
-                limit: 20,
-                offset: recOffset,
-              });
-              if (next.kind === 'ok') {
-                setItems((prev) => [...prev, ...next.data.items]);
-                setRecOffset(next.data.nextOffset);
+              try {
+                const next = await loadRecommendedFeed({
+                  limit: 20,
+                  offset: recOffset,
+                });
+                if (seq !== requestSeqRef.current) return;
+                if (next.kind === 'ok') {
+                  setItems((prev) => {
+                    const seen = new Set(prev.map((p) => p.id));
+                    const fresh = next.data.items.filter(
+                      (p) => !seen.has(p.id),
+                    );
+                    return fresh.length > 0 ? [...prev, ...fresh] : prev;
+                  });
+                  setRecOffset(next.data.nextOffset);
+                }
+              } finally {
+                if (seq === requestSeqRef.current) {
+                  loadingMoreRef.current = false;
+                }
               }
             })();
             return;
           }
           if (!cursor) return;
+          loadingMoreRef.current = true;
           void (async () => {
-            const next = await loadFeed(cursor);
-            if (next.kind === 'ok') {
-              setItems((prev) => [...prev, ...next.data.items]);
-              setCursor(next.data.nextCursor);
+            try {
+              const next = await loadFeed(cursor);
+              if (seq !== requestSeqRef.current) return;
+              if (next.kind === 'ok') {
+                setItems((prev) => {
+                  const seen = new Set(prev.map((p) => p.id));
+                  const fresh = next.data.items.filter((p) => !seen.has(p.id));
+                  return fresh.length > 0 ? [...prev, ...fresh] : prev;
+                });
+                setCursor(next.data.nextCursor);
+              }
+            } finally {
+              if (seq === requestSeqRef.current) {
+                loadingMoreRef.current = false;
+              }
             }
           })();
         }}
