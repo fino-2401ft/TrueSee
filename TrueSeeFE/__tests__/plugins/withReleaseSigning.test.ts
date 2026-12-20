@@ -1,4 +1,4 @@
-import { injectReleaseSigning } from '../../plugins/withReleaseSigning';
+import { injectReleaseSigning } from '../../app.config';
 
 const SAMPLE_BUILD_GRADLE = `
 android {
