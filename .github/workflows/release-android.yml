@@ -46,13 +46,6 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Set up Ruby & Fastlane
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: '3.3'
-          working-directory: TrueSeeFE
-          bundler-cache: true
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -70,6 +63,13 @@ jobs:
           npm run lint
           npm run format:check
           npm test
+
+      - name: Set up Ruby & Fastlane
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          working-directory: TrueSeeFE
+          bundler-cache: true
 
       - name: Configure release environment
         env:
