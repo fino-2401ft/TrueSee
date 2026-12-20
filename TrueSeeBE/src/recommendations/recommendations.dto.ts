@@ -60,4 +60,3 @@ export class RecommendedUsersResponseDto {
   @ApiProperty({ type: RecommendedUserDto, isArray: true })
   items: RecommendedUserDto[];
 }
-

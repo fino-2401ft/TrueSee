@@ -227,4 +227,3 @@ describe('hybrid recommendations', () => {
     expect(mutualItem?.reason).toContain('mutual connection');
   });
 });
-

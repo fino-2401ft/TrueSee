@@ -25,4 +25,3 @@ export type RecommendedUsersQueryInput = z.infer<
 export function mapRecommendationIssues(): ErrorCode {
   return Codes.VALIDATION_FAILED;
 }
-

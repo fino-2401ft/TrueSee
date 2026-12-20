@@ -9,4 +9,3 @@ import { RecommendationsService } from './recommendations.service.js';
   exports: [RecommendationsService],
 })
 export class RecommendationsModule {}
-

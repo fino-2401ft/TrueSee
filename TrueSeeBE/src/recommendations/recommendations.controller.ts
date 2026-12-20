@@ -69,4 +69,3 @@ export class RecommendationsController {
     return this.recommendations.getRecommendedUsers(session.userId, query);
   }
 }
-
