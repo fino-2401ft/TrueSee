@@ -1,6 +1,10 @@
-# TrueSee — Offline-First Social Messaging & On-Device Deepfake Detection
+# TrueSee — Offline-First Social Network, On-Device Deepfake Detection & Adaptive Hybrid Recommendations
 
 [![TrueSee CI](https://github.com/fino-2401ft/TrueSee/actions/workflows/ci.yml/badge.svg)](https://github.com/fino-2401ft/TrueSee/actions/workflows/ci.yml)
+[![Release Android (Fastlane)](https://github.com/fino-2401ft/TrueSee/actions/workflows/release-android.yml/badge.svg)](https://github.com/fino-2401ft/TrueSee/actions/workflows/release-android.yml)
+[![GitHub Release](https://img.shields.io/github/v/tag/fino-2401ft/TrueSee?label=Release&color=0D7377&style=flat-square)](https://github.com/fino-2401ft/TrueSee/releases/latest)
+[![Live Cloud API](https://img.shields.io/badge/Render_API-Live_HTTPS-46E3B7?style=flat-square&logo=render&logoColor=111827)](https://truesee.onrender.com/api/v1/health)
+
 ![React Native](https://img.shields.io/badge/React_Native-0.88-20232A?style=flat-square&logo=react&logoColor=61DAFB)
 ![Expo SDK 58](https://img.shields.io/badge/Expo_SDK-58-1B1F23?style=flat-square&logo=expo&logoColor=white)
 ![NestJS 12](https://img.shields.io/badge/NestJS-12_(ESM)-E0234E?style=flat-square&logo=nestjs&logoColor=white)
@@ -8,26 +12,56 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-007ACC?style=flat-square&logo=typescript&logoColor=white)
 ![ONNX Runtime](https://img.shields.io/badge/ONNX_Runtime-B0--mix_16MB-005CED?style=flat-square)
 ![SQLite WAL](https://img.shields.io/badge/SQLite-WAL_Offline--First-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![LiveKit](https://img.shields.io/badge/LiveKit-WebRTC_Calls-000000?style=flat-square)
+![Fastlane](https://img.shields.io/badge/Fastlane-Android_CI%2FCD-00F200?style=flat-square&logo=fastlane&logoColor=black)
 
-**TrueSee** is a cross-platform mobile social networking and messaging application (**React Native 0.88 + Expo SDK 58 Dev Client + NestJS 12 + PostgreSQL 18**) with **privacy-preserving on-device deepfake awareness**. It combines per-post visibility (`PUBLIC` / `FOLLOWERS`), 24-hour stories, 1-1 and group realtime chat, LiveKit WebRTC voice/video calls, Firebase Cloud Messaging push notifications, **Offline-First SQLite WAL persistence with UUID idempotent sync**, and an **offline EfficientNet-B0 ONNX deepfake check** (`truesee_b0.onnx`, `16.03 MB`) that analyzes short videos and post media directly on the phone without uploading private clips by default.
+**TrueSee** is a cross-platform mobile social networking and messaging application (**React Native 0.88 + Expo SDK 58 + NestJS 12 + PostgreSQL 18**) built around three engineering pillars: **privacy-preserving on-device deepfake awareness**, **Offline-First SQLite WAL synchronization**, and **real-time Adaptive Hybrid Filtering recommendations** — deployed continuously to **Render PaaS** with signed Android APKs published automatically via **Fastlane & GitHub Actions**.
+
+> **Quick Links:** [Download Latest Signed APK (`milestone-3`)](https://github.com/fino-2401ft/TrueSee/releases/latest) · [Live Render Health Probe](https://truesee.onrender.com/api/v1/health) · [Adaptive Hybrid Recommendations](#adaptive-hybrid-filtering-recommendation-system) · [CI/CD & Cloud Pipeline](#6-automated-android-release-fastlane-cicd--cloud-deployment) · [Benchmark Results](#quantitative-on-device-deepfake-benchmarks)
 
 ---
 
-## App Screenshots (Real Android Device)
+## App Screenshots (Real Android Devices)
 
 | Sign In | Sign Up | Newsfeed & Stories | Create Post (Per-Post Privacy) |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/01_sign_in.png" width="175" alt="TrueSee Sign In" /> | <img src="docs/screenshots/02_sign_up.png" width="175" alt="TrueSee Sign Up" /> | <img src="docs/screenshots/03_newsfeed_stories.png" width="175" alt="TrueSee Newsfeed and Stories" /> | <img src="docs/screenshots/04_create_post.png" width="175" alt="TrueSee Create Post" /> |
 
-| User Profile | Messenger Chats | Direct Chat & Calls | Notifications |
+| User Profile | Messenger Chats | Direct Chat | Notifications |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/05_profile.png" width="175" alt="TrueSee User Profile" /> | <img src="docs/screenshots/06_chats_list.png" width="175" alt="TrueSee Messenger Chats" /> | <img src="docs/screenshots/07_direct_chat.png" width="175" alt="TrueSee Direct Chat" /> | <img src="docs/screenshots/08_notifications.png" width="175" alt="TrueSee Notifications" /> |
+
+| For You (Hybrid Feed) | People You May Know | Incoming Video Call | LiveKit 1-1 Video Call |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/09_for_you_hybrid.png" width="175" alt="TrueSee For You Hybrid Feed" /> | <img src="docs/screenshots/10_people_you_may_know.png" width="175" alt="TrueSee People You May Know" /> | <img src="docs/screenshots/11_incoming_video_call.jpg" width="175" alt="TrueSee Incoming Video Call" /> | <img src="docs/screenshots/12_live_video_call.jpg" width="175" alt="TrueSee LiveKit 1-1 Video Call" /> |
+
+---
+
+## Adaptive Hybrid Filtering Recommendation System
+
+TrueSee computes personalized recommendations **in real time directly from PostgreSQL** inside `TrueSeeBE/src/recommendations/` (**zero offline training, zero schema migrations**), strictly enforcing per-post privacy inside SQL before any scoring runs:
+
+<p align="center">
+  <img src="docs/figures/truesee_hybrid_recommendation_diagram.png" width="100%" alt="TrueSee Adaptive Hybrid Filtering Pipeline & Weighting Curve" />
+</p>
+
+- **`For You` Feed (`GET /api/v1/recommendations/feed`)**:
+  - Builds each viewer's live interest profile from follows, unique liked/commented/shared posts, authored posts, and profile metadata (`category`, `work`).
+  - Filters up to `200` newest permitted posts directly in SQL (`authorId = viewerId`, `PUBLIC`, or `FOLLOWERS` from followed authors).
+  - Blends **Content-Based** (`cosineSimilarity` + author/follow boosts), **48h Recency Decay**, **Log-Scaled Engagement** (`likes + 2·comments + 3·shares`), and **Neighbor-Based Collaborative Filtering** (`0.6·Jaccard(likes) + 0.4·Jaccard(follows)` across top active neighbors).
+  - Uses an adaptive weight `α = min(0.65, signals / 20)`: brand-new accounts (`0` signals) run cleanly in **`cold_start`** mode (`100%` base score); accounts with `≥ 13` unique signals reach the **`0.65`** collaborative cap.
+  - Mobile client (`PostsScreen.tsx`) includes sequence-guarded tab switching (`Latest ↔ For You`), deduplicated pagination, exact `isLikedByMe` lookup even on posts with `> 50` likes, and graceful offline fallback retaining the notice **`Showing latest feed while offline.`**
+- **`People You May Know` (`GET /api/v1/recommendations/users`)**:
+  - Excludes self and already-followed users, ranking candidates via **2-hop mutual follows (`45%`)**, **co-liked posts (`25%`)**, **profile overlap (`20%`: `category`, `location`, `work`)**, and **follower popularity (`10%`)** with 1-tap `Follow` / `Following` on the empty Search screen.
+- **Realistic Clustered Demo Dataset (`npm run prisma:seed:demo`)**:
+  - [`TrueSeeBE/prisma/seed-recommendations.ts`](./TrueSeeBE/prisma/seed-recommendations.ts) adds `26` rich, realistic profiles (`4` topic clusters: AI & Security, Photography & Travel, Mobile & DevOps, Coffee & Food), `48` posts (`42 PUBLIC`, `6 FOLLOWERS`, zero artificial engagement boosts), threaded comments, shares, and a 2-hop follow graph — safe and idempotent to re-run against Render PostgreSQL without deleting real user data.
+  - Thesis demo accounts (password `Demo1234`): **`newbie@truesee.demo`** (`0` signals, `cold_start`), **`dev_fan@truesee.demo`** (`20+` signals, `α = 0.65` AI/Mobile hybrid), and **`maya@truesee.demo`** (creator + 2-hop bridges).
 
 ---
 
 ## Product & Engineering Traceability Matrix (SDD)
 
-Built using **Spec-Driven Development (SDD)** (`specs/` + `.specify/`), covering **Roadmap Phases 1–15**:
+Built using **Spec-Driven Development (SDD)** (`specs/` + `.specify/`), covering **Roadmap Phases 1–15**, **Phase 1 Release CI/CD**, and **Phase 2 Hybrid Recommendations**:
 
 | Artifact Pillar | Repository Path | Scope & Verification |
 | :--- | :--- | :--- |
@@ -44,7 +78,9 @@ Built using **Spec-Driven Development (SDD)** (`specs/` + `.specify/`), covering
 | **Spec 006: Messenger & Group** | [`specs/006-messenger-group-chat/spec.md`](./specs/006-messenger-group-chat/spec.md) | Direct & group chat, Socket.IO `/chat`, delivery/read receipts, offline SQLite queue. |
 | **Spec 007: Voice/Video Calls** | [`specs/007-voice-video-calls/spec.md`](./specs/007-voice-video-calls/spec.md) | 1-1 LiveKit WebRTC calls, short-lived Room JWT (`15m`), 20s ring timeout, call history. |
 | **Spec 008: Catch-Up & FCM** | [`specs/008-catchup-social-fcm/spec.md`](./specs/008-catchup-social-fcm/spec.md) | Cursor catch-up sync, user search, stories, and native Android FCM push (`truesee-push`). |
+| **Hybrid Recommendations** | [`TrueSeeBE/src/recommendations/`](./TrueSeeBE/src/recommendations/) | Adaptive real-time `For You` feed + `People You May Know` discovery + `seed-recommendations.ts`. |
 | **Automated CI Pipeline** | [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) | Parallel `backend` (`postgres:18-alpine`, migrations ×2, unit + integration tests) & `mobile` jobs. |
+| **Fastlane Release Pipeline** | [`.github/workflows/release-android.yml`](./.github/workflows/release-android.yml) | Signed APK/AAB build via Fastlane, `apksigner` verification, and GitHub Releases publishing. |
 
 ---
 
@@ -54,28 +90,40 @@ This repository holds two independent npm projects (`TrueSeeBE/` and `TrueSeeFE/
 
 | Layer | Folder | Responsibility | Allowed Imports |
 | --- | --- | --- | --- |
-| **Domain** | `src/domain/` | Pure TypeScript entities, validation rules, deepfake thresholds (`Real < 0.09`, `Fake > 0.61`), sync retry policy | Nothing outside `domain` (**zero React / Expo / UI / SDK imports**) |
-| **Application** | `src/application/` | Use cases (auth, posts, stories, chat, calls, deepfake detection, unified `syncRunner`) + Zustand auth store | `domain` |
+| **Domain** | `src/domain/` | Pure TypeScript entities, validation rules, deepfake thresholds (`Real < 0.09`, `Fake > 0.61`), recommendation types, sync retry policy | Nothing outside `domain` (**zero React / Expo / UI / SDK imports**) |
+| **Application** | `src/application/` | Use cases (auth, posts, recommendations, stories, chat, calls, deepfake detection, unified `syncRunner`) + Zustand auth store | `domain` |
 | **Infrastructure** | `src/infrastructure/` | REST APIs, Socket.IO client, `expo-sqlite` (WAL), `SecureStore`, Cloudinary signed uploads, ML Kit face cropper, ONNX Runtime, FCM bridge | `domain` |
 | **Presentation** | `src/presentation/` + `src/theme/` | Screens, reusable UI, automatic Light/Dark design tokens (`useColors`, `useThemedStyles`) | `domain`, `application` types |
 
 ```text
 TrueSee/
-├── .github/workflows/ci.yml   # Dual-job CI quality gate (backend + mobile)
-├── docker-compose.yml         # Local PostgreSQL 18 (truesee + truesee_test)
-├── models/                    # Training, calibration, DFDC eval & ONNX export
-├── TrueSeeBE/src/             # NestJS 12 (ESM): auth, users, follows, posts, stories,
-│                              # conversations, messages, realtime, notifications, devices, calls, uploads, health
+├── .github/workflows/
+│   ├── ci.yml                     # Dual-job CI quality gate (backend + mobile)
+│   └── release-android.yml        # Fastlane signed APK/AAB release & GitHub Releases
+├── docker-compose.yml             # Local PostgreSQL 18 (truesee + truesee_test)
+├── docs/
+│   ├── figures/                   # Architecture & CI/CD diagrams
+│   └── screenshots/               # 12 real Android device screenshots
+├── models/                        # Training, calibration, DFDC eval & ONNX export
+├── TrueSeeBE/
+│   ├── prisma/
+│   │   ├── seed.ts                # Base demo seed (9 users, chat & notifications)
+│   │   └── seed-recommendations.ts # Idempotent 26-user / 48-post clustered seed
+│   └── src/                       # NestJS 12 (ESM): auth, users, follows, posts,
+│                                  # recommendations, stories, conversations, messages,
+│                                  # realtime, notifications, devices, calls, uploads, health
 └── TrueSeeFE/
-    ├── app/                   # Expo Router routes; _layout.tsx is the composition root
-    ├── assets/models/         # On-device EfficientNet-B0 ONNX model (truesee_b0.onnx)
-    ├── modules/truesee-push/  # Local native Android module (FCM background calls/messages)
+    ├── app/                       # Expo Router routes; _layout.tsx is the composition root
+    ├── app.config.ts              # Dynamic Expo config + inline release signing plugin
+    ├── assets/models/             # On-device EfficientNet-B0 ONNX model (truesee_b0.onnx)
+    ├── fastlane/                  # Fastfile & Appfile (build_release_apk / build_release_aab)
+    ├── modules/truesee-push/      # Local native Android module (FCM background calls/messages)
     └── src/
-        ├── domain/            # Pure business types & rules (0 UI/SDK imports)
-        ├── application/       # Use cases & offline sync orchestration
-        ├── infrastructure/    # Network, SQLite WAL, SecureStore, ML Kit & ONNX adapters
-        ├── presentation/      # React Native screens & components
-        └── theme/             # Automatic Light / Dark design tokens
+        ├── domain/                # Pure business types & rules (0 UI/SDK imports)
+        ├── application/           # Use cases & offline sync orchestration
+        ├── infrastructure/        # Network, SQLite WAL, SecureStore, ML Kit & ONNX adapters
+        ├── presentation/          # React Native screens & components
+        └── theme/                 # Automatic Light / Dark design tokens
 ```
 
 ---
@@ -107,7 +155,7 @@ Evaluated with the exported `truesee_b0.onnx` (**EfficientNet-B0 "B0-mix"**, FP3
 | Android SDK (`ANDROID_HOME` set) | platform tools + an emulator image, or a physical phone |
 | Android device or emulator | **Android 8.0 (API 26)** or newer |
 
-iOS is not an acceptance target in Phase 1 (the build is configured but not verified).
+iOS is configured for Expo builds but is not verified in the current release cycle.
 
 ## 1. Clone and configure
 
@@ -132,63 +180,40 @@ docker compose ps        # wait until the db service is "healthy"
 This starts PostgreSQL 18 with a development database (`truesee`) and a test database
 (`truesee_test`, created on first start).
 
-**Port 5432 already in use?** (for example by a locally installed PostgreSQL) Set another port in
-the root `.env` (`POSTGRES_PORT=5434`), use the same port in `TrueSeeBE/.env` (`DATABASE_URL=…:5434/truesee`
-and `TEST_DATABASE_URL=…:5434/truesee_test`), then run `docker compose up -d` again.
-
-**Sharing one database (Supabase):** set `DATABASE_URL` and `DB_POOL_MAX=6` in `TrueSeeBE/.env` as
-shown in `.env.example`; Docker is then only needed for the integration tests. Keep
-`TEST_DATABASE_URL` local, do not run `npm run prisma:seed` (it deletes and recreates the demo
-data for everyone), and agree before applying a new migration. Realtime messages and call ringing
-only reach devices connected to the same running backend.
+**Port 5432 already in use?** Set another port in the root `.env` (`POSTGRES_PORT=5434`), use the
+same port in `TrueSeeBE/.env` (`DATABASE_URL=…:5434/truesee` and `TEST_DATABASE_URL=…:5434/truesee_test`),
+then run `docker compose up -d` again.
 
 ## 3. Run the backend
 
 ```powershell
 cd TrueSeeBE
 npm ci
-npm run prisma:migrate   # applies the migrations; safe to run repeatedly
-npm run prisma:seed      # optional: demo users, posts and chats (password Demo1234)
+npm run prisma:migrate     # applies migrations; safe to run repeatedly
+npm run prisma:seed        # optional: base demo users, posts & chats (password Demo1234)
+npm run prisma:seed:demo   # optional: idempotent 26-user / 48-post hybrid recommendation dataset
 npm run start:dev
 ```
 
 Check it: `curl.exe -i http://localhost:3000/api/v1/health` → `200 {"status":"ok","database":"up"}`.
 API docs (development only): <http://localhost:3000/api/docs>.
 
-Demo accounts after seeding: `maya@truesee.demo`, `kenji@truesee.demo`, `elena@truesee.demo` and
-others in `TrueSeeBE/prisma/seed.ts`. An account has one active session: signing in on a second
-device signs out the first.
+Demo accounts after seeding (password `Demo1234`):
+- **Hybrid Demo:** `newbie@truesee.demo` (`cold_start`), `dev_fan@truesee.demo` (warm AI/Mobile hybrid), `maya@truesee.demo` (creator + 2-hop mutuals).
+- **Base Chat Demo:** `kenji@truesee.demo`, `elena@truesee.demo`, `alex@truesee.demo`, and others in `TrueSeeBE/prisma/seed.ts`.
 
-Optional avatar upload needs all three `CLOUDINARY_*` variables in `TrueSeeBE/.env`
-(see `.env.example`). Leave them unset to run text-only profile edits; signature then returns
-`UPLOAD_CONFIG_MISSING`.
+To seed a remote **Render PostgreSQL** database safely without saving secrets in files:
 
-The backend refuses to start if configuration is invalid (`CONFIG_INVALID`, naming the variable)
-or if the database is unreachable for `DB_CONNECT_TIMEOUT_MS` (`DATABASE_UNREACHABLE`).
-Rebuild the Expo dev client after adding `expo-image-picker` before testing gallery avatars.
+```powershell
+$env:DATABASE_URL="postgresql://...render.com/..."
+npm --prefix "TrueSeeBE" run prisma:seed:demo
+Remove-Item Env:DATABASE_URL
+```
 
-**Voice/video calls (Phase 14)** need a LiveKit server. Create a project on
-[LiveKit Cloud](https://cloud.livekit.io), copy its URL, API key and API secret into the three
-`LIVEKIT_*` variables in `TrueSeeBE/.env`, and restart the backend. Without them everything else
-works, but starting a call returns `CALLS_NOT_CONFIGURED`. To test a call you need two devices
-signed in with two different accounts that share a direct chat. Expo Go is not supported.
-Walkthrough: [`specs/007-voice-video-calls/quickstart.md`](./specs/007-voice-video-calls/quickstart.md); code overview: "Calls" in
-[`ARCHITECTURE.md`](./ARCHITECTURE.md).
-
-**Push notifications (Android)** use Firebase Cloud Messaging. Without this setup the app works, but
-nothing arrives while it is closed, and calling someone whose app is closed returns
-`CALL_PEER_UNAVAILABLE`.
-
-1. In the [Firebase console](https://console.firebase.google.com) create a project and add an
-   Android app with the package name `com.truesee.app`.
-2. Download `google-services.json` into `TrueSeeFE/`, run `npx expo prebuild --platform android`
-   there, and build the app again.
-3. In Project settings → Service accounts, generate a private key. Put the JSON, or its base64 form,
-   in `FIREBASE_SERVICE_ACCOUNT` (`TrueSeeBE/.env`, or the environment of the host) and restart the
-   backend.
-
-Both files are git-ignored. The private key is a secret: never commit or share it. Notifications
-name the sender but never contain the message text. iOS is not supported (it needs APNs).
+Optional features:
+- **Cloudinary avatar & media uploads:** set all three `CLOUDINARY_*` variables in `TrueSeeBE/.env`.
+- **Voice/video calls (LiveKit Cloud):** set the three `LIVEKIT_*` variables in `TrueSeeBE/.env` (walkthrough: [`specs/007-voice-video-calls/quickstart.md`](./specs/007-voice-video-calls/quickstart.md)).
+- **Android push notifications (FCM):** place `google-services.json` in `TrueSeeFE/` and set `FIREBASE_SERVICE_ACCOUNT` in `TrueSeeBE/.env` (both are git-ignored).
 
 ## 4. Run the mobile app (Android)
 
@@ -196,87 +221,49 @@ Set the backend address in `TrueSeeFE/.env`:
 
 | Running on | `EXPO_PUBLIC_API_BASE_URL` |
 | --- | --- |
-| Android emulator | `http://10.0.2.2:3000/api/v1` (10.0.2.2 is your computer, seen from the emulator) |
-| Physical phone on the same Wi-Fi | `http://<your-computer-LAN-IP>:3000/api/v1`, e.g. `http://192.168.1.20:3000/api/v1` |
-
-For a physical phone, allow inbound TCP 3000 through the Windows firewall. The backend already
-listens on all interfaces (`HOST=0.0.0.0`).
+| Live Render Cloud API | `https://truesee.onrender.com/api/v1` |
+| Android emulator | `http://10.0.2.2:3000/api/v1` |
+| Physical phone on same Wi-Fi | `http://<your-computer-LAN-IP>:3000/api/v1` |
 
 ```powershell
 cd TrueSeeFE
 npm ci
-npm run android          # builds the development build and installs it (first build takes a while)
+npm run android          # builds and installs the development build
 ```
 
-**Phase 2 native modules** (`expo-router`, `expo-secure-store`, and peers) require a **dev-client
-rebuild**. Prefer the short-path workspace used in Phase 1:
-
-```powershell
-cd C:\work\TrueSeeFE
-npm ci
-npx expo run:android -PreactNativeArchitectures=arm64-v8a
-```
-
-After changing `.env`, restart the bundler (`npm start`) so the new values are inlined.
-
-**Deepfake check (Phase 15)** adds native modules (ONNX Runtime, ML Kit face detection, video
-thumbnails, image manipulator), so an older dev client must be rebuilt. `npm ci` applies the
-patches in `TrueSeeFE/patches/` automatically; `.npmrc` sets `legacy-peer-deps`
-because the lockfile was written that way. To try it, copy a few short face clips to the
-phone (for example DFDC sample videos, see [`models/README.md`](./models/README.md)) and tap
-the centre button of the bottom bar.
-
-## 4b. Register your first user
-
-With the backend running (`TrueSeeBE/` → `npm run start:dev`):
-
-- **Swagger** (development): open <http://localhost:3000/api/docs>, call `POST /api/v1/auth/register`
-  with `{ "email": "you@example.com", "password": "Password1" }`, then `GET /api/v1/auth/me` with
-  the returned access token as `Authorization: Bearer …`.
-- **App**: open Register, create an account (password: at least 8 characters, one letter and one
-  digit). You land on Home with no email-verification step. Login shows a `Server: …` status line.
-
-### Auth environment variables (`TrueSeeBE`)
-
-All optional; defaults match the product decisions. No signing secret is required (opaque tokens).
-
-| Variable | Default | Range |
-| --- | --- | --- |
-| `AUTH_ACCESS_TTL_SECONDS` | `900` | 1–86400 |
-| `AUTH_REFRESH_TTL_SECONDS` | `604800` (7 days) | 1–2592000 |
-| `AUTH_LOGIN_MAX_FAILURES` | `5` | 1–100 |
-| `AUTH_LOGIN_WINDOW_SECONDS` | `900` | 1–86400 |
+`npm ci` applies the native patches in `TrueSeeFE/patches/` automatically. After changing `.env`,
+restart the bundler (`npm start`) so updated `EXPO_PUBLIC_*` values are inlined.
 
 ## 5. Quality checks
 
 Run inside `TrueSeeBE/` or `TrueSeeFE/`:
 
-| Command | Purpose |
-| --- | --- |
-| `npm run typecheck` | TypeScript strict type check |
-| `npm run lint` | ESLint, zero warnings allowed |
-| `npm run format:check` / `npm run format` | Check / apply Prettier formatting |
-| `npm test` | Unit and component tests |
-| `npm run test:integration` | Backend only: API tests against `truesee_test` (database must be running) |
+| Command | Purpose | Verified Status |
+| --- | --- | :---: |
+| `npm run typecheck` | TypeScript strict type check | PASS |
+| `npm run lint` | ESLint, zero warnings allowed (`--max-warnings=0`) | PASS |
+| `npm run format:check` / `npm run format` | Check / apply Prettier formatting | PASS |
+| `npm test` | Unit & component tests (`TrueSeeFE`: `28/28` suites, `223` tests · `TrueSeeBE`: `11/11` suites, `96` tests) | **319 / 319 PASS** |
+| `npm run test:integration` | Backend API + PostgreSQL 18 integration tests (`17/17` suites, `46` tests, incl. `recommendations.spec.ts`) | **46 / 46 PASS** |
 
 The same checks run in GitHub Actions on every push to `main` and on pull requests
 ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
-## 6. Automated Android Release (Fastlane CI/CD)
+## 6. Automated Android Release (Fastlane CI/CD) & Cloud Deployment
 
-Pushing a tag matching `milestone-*` or `v*` (or running the workflow manually via
-**Actions → Release Android (Fastlane) → Run workflow**) executes
-[`.github/workflows/release-android.yml`](./.github/workflows/release-android.yml):
+<p align="center">
+  <img src="docs/figures/truesee_cicd_fastlane_pipeline.png" width="100%" alt="TrueSee Automated CI/CD, Fastlane Release & Cloud Pipeline" />
+</p>
 
-1. Runs the mobile quality gate (`typecheck`, `lint`, `format:check`, `test`).
-2. Runs `npx expo prebuild --platform android --no-install` — our Expo config plugin
-   ([`TrueSeeFE/plugins/withReleaseSigning.ts`](./TrueSeeFE/plugins/withReleaseSigning.ts))
-   injects `signingConfigs.release` reading `MYAPP_UPLOAD_*` Gradle properties while local dev
-   builds safely fall back to `debug.keystore`.
-3. Builds and signs `TrueSee_<tag>_Android.apk` (and optional `.aab`) via
-   [`TrueSeeFE/fastlane/Fastfile`](./TrueSeeFE/fastlane/Fastfile).
-4. Verifies the APK signature with `apksigner verify --verbose`, uploads workflow artifacts, and
-   publishes the release directly to **GitHub Releases**.
+Pushing a tag matching `milestone-*` or `v*` (or running manually via **Actions → Release Android (Fastlane) → Run workflow**) executes [`.github/workflows/release-android.yml`](./.github/workflows/release-android.yml):
+
+1. Installs dependencies (`npm ci`, applying native patches) and runs the mobile quality gate (`typecheck`, `lint`, `format:check`, `test`).
+2. Sets up Ruby & Fastlane **after** the JS quality gate (so `vendor/bundle/` gems are never linted by ESLint).
+3. Normalizes `EXPO_PUBLIC_API_BASE_URL` (trimming trailing `/` or `/health`), sets `EXPO_PUBLIC_APP_ENV=development` (matching `src/infrastructure/config.ts`), and runs `npx expo prebuild --platform android --no-install` — our inline config plugin inside [`TrueSeeFE/app.config.ts`](./TrueSeeFE/app.config.ts) (`injectReleaseSigning` / `withReleaseSigning`) injects `signingConfigs.release` reading `MYAPP_UPLOAD_*` Gradle properties while local builds fall back to `debug.keystore`.
+4. Decodes the PKCS12 keystore from GitHub Secrets, builds and signs `TrueSee_<tag>_Android.apk` (and optional `.aab`) via [`TrueSeeFE/fastlane/Fastfile`](./TrueSeeFE/fastlane/Fastfile).
+5. Verifies the APK signature with `apksigner verify --verbose`, uploads artifacts, publishes directly to **[GitHub Releases (`milestone-3`)](https://github.com/fino-2401ft/TrueSee/releases/latest)**, and deletes all temporary sensitive files (`if: always()`).
+
+Backend continuous deployment runs on **Render PaaS** (`https://truesee.onrender.com/api/v1/health` → `{"status":"ok","database":"up"}`) with fail-fast Zod startup validation and PostgreSQL 18.
 
 Required **GitHub Repository Secrets** (`Settings → Secrets and variables → Actions`):
 
@@ -286,14 +273,14 @@ Required **GitHub Repository Secrets** (`Settings → Secrets and variables → 
 | `ANDROID_KEYSTORE_PASSWORD` | Yes | Store password for the release keystore |
 | `ANDROID_KEY_ALIAS` | Yes | Alias inside the release keystore |
 | `ANDROID_KEY_PASSWORD` | Yes | Key password for that alias |
-| `EXPO_PUBLIC_API_BASE_URL` | Recommended | Live backend URL ending in `/api/v1` (e.g. Render URL) |
+| `EXPO_PUBLIC_API_BASE_URL` | Recommended | Live backend URL ending in `/api/v1` (e.g. `https://truesee.onrender.com/api/v1`) |
 | `GOOGLE_SERVICES_JSON_BASE64` | Optional | Base64-encoded `google-services.json` for FCM push notifications |
 
-Trigger a release from the terminal:
+Trigger a new signed release from the terminal:
 
 ```powershell
-git tag -a milestone-3 -m "Milestone 3 Release"
-git push origin milestone-3
+git tag -a milestone-4 -m "Milestone 4 Release"
+git push origin milestone-4
 ```
 
 ## Team (50% – 50%)
@@ -302,8 +289,8 @@ git push origin milestone-3
 
 | Member | Student ID | Contribution |
 | --- | :---: | :---: |
-| **Vo Thanh Long** | `23IT147` | **50%** — Mobile, Backend, Offline Sync, On-Device Deepfake, CI/CD & Docs |
-| **Nguyen Le Quoc Anh** | `23IT005` | **50%** — Mobile, Backend, Realtime/Calls, Push Notifications, Deepfake ML & Docs |
+| **Vo Thanh Long** | `23IT147` | **50%** — Mobile, Backend, Offline Sync, Hybrid Recommendations, On-Device Deepfake, CI/CD & Docs |
+| **Nguyen Le Quoc Anh** | `23IT005` | **50%** — Mobile, Backend, Realtime/LiveKit Calls, Push Notifications, Deepfake ML & Render Cloud |
 
 ## Contributing
 

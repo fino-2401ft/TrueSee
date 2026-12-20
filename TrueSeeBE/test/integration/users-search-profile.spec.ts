@@ -55,9 +55,16 @@ describe('user search and profiles', () => {
     authorId: string,
     text: string,
     visibility: 'PUBLIC' | 'FOLLOWERS' = 'PUBLIC',
+    createdAt?: Date,
   ): Promise<void> {
     await prisma.post.create({
-      data: { authorId, clientPostId: randomUUID(), text, visibility },
+      data: {
+        authorId,
+        clientPostId: randomUUID(),
+        text,
+        visibility,
+        ...(createdAt ? { createdAt } : {}),
+      },
     });
   }
 
@@ -108,7 +115,10 @@ describe('user search and profiles', () => {
   });
 
   it('pages through the posts of one person', async () => {
-    for (const text of ['1', '2', '3']) await addPost(author.id, text);
+    const base = Date.now() - 10_000;
+    for (const [i, text] of ['1', '2', '3'].entries()) {
+      await addPost(author.id, text, 'PUBLIC', new Date(base + i * 1000));
+    }
     const first = (await get(stranger, `/${author.id}/posts?limit=2`))
       .body as FeedPageDto;
     expect(first.items.map((p) => p.text)).toEqual(['3', '2']);
