@@ -23,6 +23,7 @@
     "prisma:migrate": "prisma migrate deploy",
     "prisma:status": "prisma migrate status",
     "prisma:seed": "tsx prisma/seed.ts",
+    "prisma:seed:demo": "tsx prisma/seed-recommendations.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

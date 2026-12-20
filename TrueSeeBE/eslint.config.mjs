@@ -11,6 +11,7 @@ export default tseslint.config(
       'node_modules/',
       'src/generated/',
       'prisma/seed.ts',
+      'prisma/seed-recommendations.ts',
       'eslint.config.mjs',
       'jest.config.js',
     ],
