@@ -97,7 +97,9 @@ reads a chat, the server sends `conversation:read` to their other device.
 
 **Serving.** With `WEB_DIST_DIR` set, NestJS also serves the exported web app, on the same origin as
 the API. Other origins must be listed in `WEB_ORIGINS`; REST (CORS) and the `/chat` socket both check
-that list.
+that list. On Vercel (`TrueSeeFE/vercel.json`) the page and `/api` still share one address, because
+Vercel passes `/api` on to Render. The socket connects to `EXPO_PUBLIC_SOCKET_ORIGIN`, set in the build
+command, so the web address must be in `WEB_ORIGINS`.
 
 ## Backend: modules
 

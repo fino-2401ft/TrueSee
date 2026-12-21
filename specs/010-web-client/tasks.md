@@ -48,5 +48,5 @@ Each step ends with a report and waits for the owner.
 ## Step 7: Release
 
 - [X] T060 Web build in CI and Playwright smoke tests (SC-001); the same steps pass locally, the CI job itself runs after the first push
-- [X] T061 Browser matrix, bundle size and load time (SC-004); results and gaps in plan.md, Safari on a Mac or iPhone still open
-- [ ] T062 Deploy and update the documentation; documentation done, deployment waits for the owner
+- [X] T061 Browser matrix, bundle size and load time (SC-004); results in plan.md
+- [ ] T062 Deploy and update the documentation; documentation and `vercel.json` done; the owner deploys to Vercel. Google Chrome 159 passes the main flows and calls; Safari is not needed (owner, 2026-12-22)

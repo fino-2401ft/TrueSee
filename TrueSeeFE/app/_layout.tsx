@@ -98,7 +98,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
   const messagesApi = createMessagesApi(config.config.apiBaseUrl);
   const callsApi = createCallsApi(config.config.apiBaseUrl);
   const chatSocket = createChatSocket(
-    config.config.apiBaseUrl,
+    config.config.socketUrl,
     createAccessTokenProvider({ authApi, sessionStore }),
   );
   const authorizedFetch = createAuthorizedFetch({ authApi, sessionStore });

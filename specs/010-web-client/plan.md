@@ -93,7 +93,8 @@ Checked 2026-12-22 on Windows with Edge and Playwright 1.66.1.
 | Deepfake check of clip aevrfsexku (phone: 79%) | 80%, 8 s | 77%, 17 s | Not checked: this WebKit build plays no video |
 | Calls | Pass (Edge) | Not checked | Not checked |
 
-Safari itself, on a Mac or an iPhone, is not checked.
+Google Chrome 159 passes every flow in the table, calls included; clip aevrfsexku was scored there too.
+The owner decided on 2026-12-22 that Safari on a Mac or an iPhone need not be checked.
 
 The sign-in page loads 2.1 MB uncompressed: 2.5 s on 10 Mbit/s with 40 ms delay, 1.1 s the next time.
 Render's edge compresses responses, which makes the scripts about a quarter of that size. The deepfake

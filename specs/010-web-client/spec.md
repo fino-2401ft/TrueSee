@@ -15,7 +15,9 @@ phone, and both stay in sync.
 
 - One code base: Expo Web from `TrueSeeFE`. No separate web project.
 - One phone session and one web session per account at the same time.
-- The NestJS server also serves the web files, so the page and the API share one origin.
+- The NestJS server also serves the web files, so the page and the API share one origin. Changed
+  2026-12-22: the web files go to Vercel, which passes `/api` on to the server.
+- Google Chrome is the browser to check (2026-12-22); alerts are only needed while the page is open.
 - Steps 1–4 come first, then the deepfake check, calls and deployment.
 
 ## User stories
@@ -53,7 +55,7 @@ phone, and both stay in sync.
 - **SC-001** Both builds succeed from one commit in CI.
 - **SC-002** Phone and web stay signed in together through at least one token refresh.
 - **SC-003** An offline message appears exactly once on both devices after reconnecting.
-- **SC-004** The main flows work in current Chrome, Edge, Firefox and Safari.
+- **SC-004** The main flows work in current Google Chrome.
 
 ## Out of scope
 

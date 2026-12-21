@@ -26,13 +26,13 @@ export type ChatSocketHandlers = {
   onCallEnded?: (call: CallRecord) => void;
 };
 
-function socketBaseUrl(apiBaseUrl: string): string {
-  // apiBaseUrl ends with /api/v1 — socket is on same host, namespace /chat
+function socketBaseUrl(serverUrl: string): string {
+  // The socket is at the root of the server, not under /api/v1.
   try {
-    const u = new URL(apiBaseUrl);
+    const u = new URL(serverUrl);
     return `${u.protocol}//${u.host}`;
   } catch {
-    return apiBaseUrl.replace(/\/api\/v1\/?$/, '');
+    return serverUrl.replace(/\/api\/v1\/?$/, '');
   }
 }
 
@@ -50,7 +50,7 @@ const RETRY_MIN_MS = 2_000;
 const RETRY_MAX_MS = 30_000;
 
 export function createChatSocket(
-  apiBaseUrl: string,
+  serverUrl: string,
   getAccessToken: () => Promise<string | null>,
 ): ChatSocketClient {
   let socket: Socket | null = null;
@@ -82,7 +82,7 @@ export function createChatSocket(
     },
     connect() {
       if (socket) return;
-      const next = io(`${socketBaseUrl(apiBaseUrl)}/chat`, {
+      const next = io(`${socketBaseUrl(serverUrl)}/chat`, {
         // Called on every (re)connect: access tokens are short-lived.
         auth: (send) => {
           getAccessToken().then(

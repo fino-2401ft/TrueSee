@@ -265,19 +265,21 @@ chat and the deepfake screen in Chromium, Firefox and WebKit (the engine of Safa
 accounts, so use a local database. `E2E_BACKEND_PORT` sets another port, and `E2E_CLIP=<file>` also
 checks a real clip.
 
-**Putting it online (not done yet).** The backend serves the web app, so there is one service and no
-CORS setting. On Render:
+**Putting it online: Vercel for the web app, Render for the API (not done yet).**
+[`TrueSeeFE/vercel.json`](./TrueSeeFE/vercel.json) holds all web settings. Vercel passes `/api` on to
+Render, so the sign-in cookie belongs to the web address. The chat socket goes straight to Render.
 
-1. Tell the team, then deploy the backend with migration `20261222000000_session_client_type`. It only
-   adds a column; phones stay signed in.
-2. Leave **Root Directory** empty, because the build needs both folders. Build command:
-   `npm --prefix TrueSeeFE ci && npm --prefix TrueSeeFE run web:build && npm --prefix TrueSeeBE ci --include=dev && npm --prefix TrueSeeBE run build && npm --prefix TrueSeeBE run prisma:migrate`.
-   Start command: `cd TrueSeeBE && npm run start:prod`.
-3. Set `WEB_DIST_DIR=../TrueSeeFE/dist`, and the `LIVEKIT_*`, `CLOUDINARY_*` and
-   `FIREBASE_SERVICE_ACCOUNT` variables.
+1. Tell the team, then deploy this backend on Render and run `npm run prisma:migrate`. Migration
+   `20261222000000_session_client_type` only adds a column; phones stay signed in.
+2. In Vercel, import the repository and set **Root Directory** to `TrueSeeFE`. Leave the other build
+   settings as they are; no environment variables are needed.
+3. On Render, set `WEB_ORIGINS=https://<your-app>.vercel.app` (no `/` at the end; separate several
+   with commas). Without it chat and incoming calls do not work. Preview deployments have other
+   addresses, so use the production address.
 4. Publish a new APK: older ones keep ringing after a call is answered in the browser.
 
-To go back, clear `WEB_DIST_DIR`: the API keeps working without the web app.
+If the API moves, change its address in both places in `vercel.json`. The backend can also serve the web
+app itself: build it and set `WEB_DIST_DIR=../TrueSeeFE/dist`.
 
 ## 5. Quality checks
 
