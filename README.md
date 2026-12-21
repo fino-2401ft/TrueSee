@@ -17,7 +17,7 @@
 
 **TrueSee** is a cross-platform mobile social networking and messaging application (**React Native 0.88 + Expo SDK 58 + NestJS 12 + PostgreSQL 18**) built around three engineering pillars: **privacy-preserving on-device deepfake awareness**, **Offline-First SQLite WAL synchronization**, and **real-time Adaptive Hybrid Filtering recommendations** — deployed continuously to **Render PaaS** with signed Android APKs published automatically via **Fastlane & GitHub Actions**.
 
-> **Quick Links:** [Download Latest Signed APK (`milestone-4`)](https://github.com/fino-2401ft/TrueSee/releases/latest) · [Live Render Health Probe](https://truesee.onrender.com/api/v1/health) · [Adaptive Hybrid Recommendations](#adaptive-hybrid-filtering-recommendation-system) · [CI/CD & Cloud Pipeline](#6-automated-android-release-fastlane-cicd--cloud-deployment) · [Benchmark Results](#quantitative-on-device-deepfake-benchmarks)
+> **Quick Links:** [Download Latest Signed APK (`milestone-4`)](https://github.com/fino-2401ft/TrueSee/releases/latest) · [Live Render Health Probe](https://truesee.onrender.com/api/v1/health) · [Adaptive Hybrid Recommendations](#adaptive-hybrid-filtering-recommendation-system) · [CI/CD & Cloud Pipeline](#6-automated-android-release-fastlane-cicd--cloud-deployment) · [Benchmark Results](#quantitative-on-device-deepfake-benchmarks) · [AI Collaboration Log](./docs/AI_COLLABORATION_LOG.md) · [Windows Run Guide](./run.md)
 
 ---
 
@@ -296,6 +296,31 @@ Run inside `TrueSeeBE/` or `TrueSeeFE/`:
 The same checks run in GitHub Actions on every push to `main` and on pull requests
 ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
+### Local verification checklist
+
+Before opening a pull request, run the checks for each project you changed:
+
+```powershell
+# Backend
+cd TrueSeeBE
+npm ci
+npm run typecheck
+npm run lint
+npm run format:check
+npm test
+
+# Integration tests (requires local PostgreSQL with truesee_test running)
+npm run test:integration
+
+# Mobile (from repository root)
+cd ..\TrueSeeFE
+npm ci
+npm run typecheck
+npm run lint
+npm run format:check
+npm test
+```
+
 ## 6. Automated Android Release (Fastlane CI/CD) & Cloud Deployment
 
 <p align="center">
@@ -329,6 +354,15 @@ Trigger a new signed release from the terminal:
 git tag -a milestone-4 -m "Milestone 4 Release"
 git push origin milestone-4
 ```
+
+## Known Limitations & Verification Scope
+
+Evidence tiers are separated honestly so reviewers can distinguish automated proofs from device-only or planned work:
+
+- **Android (Verified):** Built, signed via Fastlane (`apksigner verify`), and tested on physical Android devices (`milestone-4` APK + 12 real screenshots in `docs/screenshots/`).
+- **iOS (Static Only):** Cross-platform React Native + Expo configuration is present, but iOS builds and runtime are **not verified** in this release cycle (no macOS/Xcode runner available).
+- **Deepfake Detection (`truesee_b0.onnx`):** On-device Small model weights (`16.03 MB`), Python evaluation JSONs (`models/results/`), and mobile unit tests (using a fake scorer in CI) are included; live offline device inference is demonstrated during defense. The optional **Server (Large)** fallback described in [`docs/deepfake-model-strategy.md`](./docs/deepfake-model-strategy.md) remains **planned** (not implemented in `TrueSeeBE/src/`).
+- **Independent Verification:** GitHub Actions CI (`postgres:18-alpine` unit + integration tests and mobile Jest) and the live Render health endpoint (`https://truesee.onrender.com/api/v1/health`) are independently verifiable.
 
 ## Team (50% – 50%)
 
