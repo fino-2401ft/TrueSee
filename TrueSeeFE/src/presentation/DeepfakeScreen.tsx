@@ -68,7 +68,8 @@ function problemFor(outcome: Exclude<DeepfakeOutcome, { kind: 'result' }>): {
     case 'unknownLength':
       return {
         title: 'Could not read the video',
-        message: 'Its length is unknown. Try another clip saved on this phone.',
+        message:
+          'Its length is unknown. Try another clip saved on this device.',
       };
     case 'noFace':
       return {
@@ -199,7 +200,7 @@ export function DeepfakeScreen({
             <Text style={styles.cardBody}>
               Pick a short clip with a clear face. TrueSee looks at the faces in
               16 frames and tells you if they look manipulated. The video stays
-              on this phone.
+              on this device.
             </Text>
           </View>
         ) : null}

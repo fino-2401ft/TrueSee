@@ -2,11 +2,19 @@ import type { StoredSession } from '../../src/domain/auth';
 import { createPlatform } from '../../src/infrastructure/platform.web';
 import { ensurePushPermissions } from '../../src/infrastructure/pushNotifications.web';
 
+jest.mock('../../assets/models/truesee_b0.onnx', () => 1);
+jest.mock('../../assets/models/face_yunet.onnx', () => 2);
 // The web platform must load without any native module.
 jest.mock('@livekit/react-native', () => {
   throw new Error('native module loaded on the web');
 });
 jest.mock('expo-sqlite', () => {
+  throw new Error('native module loaded on the web');
+});
+jest.mock('onnxruntime-react-native', () => {
+  throw new Error('native module loaded on the web');
+});
+jest.mock('@react-native-ml-kit/face-detection', () => {
   throw new Error('native module loaded on the web');
 });
 jest.mock('expo-secure-store', () => {
@@ -48,13 +56,6 @@ describe('web platform', () => {
     expect(setItem).not.toHaveBeenCalled();
     await sessionStore.clear();
     expect(await sessionStore.load()).toBeNull();
-  });
-
-  it('fails clearly for parts that have no web version yet', () => {
-    const { deepfake } = createPlatform(API);
-    expect(() => deepfake.scorer.score([])).toThrow(
-      'The deepfake model is not available on the web yet (score).',
-    );
   });
 
   it('never asks for the notification permission', async () => {

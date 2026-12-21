@@ -13,6 +13,8 @@ export default tseslint.config(
       'android/',
       'ios/',
       'coverage/',
+      'public/',
+      'scripts/',
       'eslint.config.mjs',
       'jest.config.js',
       'babel.config.js',

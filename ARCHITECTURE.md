@@ -74,13 +74,12 @@ file over the plain one when it bundles for the browser:
 | --- | --- |
 | `src/infrastructure/platform.ts` | `platform.web.ts`: every adapter that differs, behind `AppPlatform` (`platformTypes.ts`) |
 | `src/infrastructure/pushNotifications.ts` | `pushNotifications.web.ts`: no pushes and no permission prompt |
-| `src/presentation/CallScreen.tsx`, `DeepfakeScreen.tsx` | `.web.tsx`: say that this needs the phone app; `PostDeepfakeCheck.web.tsx` hides the button |
+| `src/presentation/CallScreen.tsx` | `.web.tsx`: says that this needs the phone app |
 | `src/presentation/AppFrame.tsx` | `AppFrame.web.tsx`: side bar from 900 px, content up to 720 px wide |
 | `src/presentation/dialogs.ts` | `dialogs.web.ts`: browser dialogs, because `Alert.alert` shows nothing there |
 
 Import a phone-only module only in a file that has a `.web` version, or in one that is reached only
-through `platform.ts`. Adapters without a browser version yet use `notOnWebYet`, which throws a
-clear error. Progress: [`specs/010-web-client`](./specs/010-web-client/tasks.md).
+through `platform.ts`. Progress: [`specs/010-web-client`](./specs/010-web-client/tasks.md).
 
 **Session in the browser.** The refresh token is only in the cookie `truesee_refresh` (HttpOnly,
 Secure, SameSite=Strict, path `/api/v1/auth/web`). The access token is only in memory, so a page load
@@ -135,6 +134,14 @@ Later phases added Follows, Posts (with media), Conversations/Messages, Realtime
 Notifications/Devices and Calls modules (see the layout above). **Planned**: a backend deepfake
 module for the Large model (Phase 15); the on-device check below needs no backend.
 
+**Deepfake check in the browser.** Same model file, thresholds and rules as on the phone; the clip is
+not uploaded. `webVideoFrames.ts` seeks in a hidden video element, `webFaceCropper.ts` finds the face
+and cuts it on a canvas, and `webOnnxModel.ts` runs models on `onnxruntime-web` (one WebAssembly
+thread). ML Kit has no browser version, so YuNet (`assets/models/face_yunet.onnx`, MIT) finds the
+face; its box has its own vertical shift in `faceCropBox`. Metro cannot bundle the runtime, so
+`scripts/copy-onnx-runtime.js` copies it to `public/ort` (not in git) before `npm run web` and
+`npm run web:build`. The runtime (12 MB) and the model (16 MB) are loaded at the first check.
+
 ### Deepfake check (Phase 15, on-device)
 
 The centre button of the bottom bar opens `/deepfake`. The user imports a clip of at most 10 s
@@ -155,7 +162,7 @@ and export: [`models/`](./models/README.md). The server (Large) model is not in 
 | | `mlKitFaceCropper.ts` | Largest face (ML Kit), square crop saved at 448 px (`expo-image-manipulator`), decoded with `jpeg-js` and averaged to 224 px |
 | | `expoTempFiles.ts` | Deletes frames, crops and the picker's video copy from the app cache |
 | | `expoPostMediaFiles.ts` | Working copies of a post's photo or video in the cache |
-| | `onnxFakeScorer.ts` | `assets/models/truesee_b0.onnx` (EfficientNet-B0 "B0-mix", FP32, 16 MB) on `onnxruntime-react-native` |
+| | `onnxFakeScorer.ts`, `nativeOnnxModel.ts` | `assets/models/truesee_b0.onnx` (EfficientNet-B0 "B0-mix", FP32, 16 MB) on `onnxruntime-react-native` |
 | presentation | `DeepfakeScreen.tsx` | Import, progress, verdict with score meter, recent checks |
 | | `PostDeepfakeCheck.tsx` | The DF Detect button and result tag on a post |
 

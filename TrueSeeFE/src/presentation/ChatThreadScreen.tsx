@@ -386,17 +386,16 @@ export function ChatThreadScreen({
         <View style={styles.headerIdentity}>
           <View style={styles.headerAvatarWrap}>
             <AvatarCircle url={headerAvatar} label={title} size={40} />
-            <View style={styles.headerOnline} />
           </View>
           <View style={styles.headerText}>
             <Text style={styles.headerTitle} numberOfLines={1}>
               {title}
             </Text>
-            <Text style={styles.headerSub}>
-              {conversation?.type === 'GROUP'
-                ? `${conversation.members.filter((m) => !m.leftAt).length} members`
-                : 'Active now'}
-            </Text>
+            {conversation?.type === 'GROUP' ? (
+              <Text style={styles.headerSub}>
+                {conversation.members.filter((m) => !m.leftAt).length} members
+              </Text>
+            ) : null}
           </View>
         </View>
         <View style={styles.headerActions}>
@@ -714,23 +713,12 @@ const createStyles = (colors: Palette) =>
       minWidth: 0,
     },
     headerAvatarWrap: { position: 'relative' },
-    headerOnline: {
-      position: 'absolute',
-      right: -1,
-      bottom: -1,
-      width: 12,
-      height: 12,
-      borderRadius: 6,
-      backgroundColor: colors.messengerOnline,
-      borderWidth: 2,
-      borderColor: colors.surface,
-    },
     headerText: { flex: 1, minWidth: 0 },
     headerTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
     headerSub: {
       fontSize: 12,
       fontWeight: '600',
-      color: colors.messengerOnline,
+      color: colors.slate,
       marginTop: 1,
     },
     headerActions: {

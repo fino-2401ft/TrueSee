@@ -9,7 +9,7 @@ import {
 } from '../../src/infrastructure/sqliteMessengerStore';
 import { createWebDatabase } from '../../src/infrastructure/webDatabase';
 import {
-  createWebStoryFiles,
+  createWebKeptFiles,
   type BrowserFiles,
 } from '../../src/infrastructure/webFiles';
 
@@ -314,13 +314,13 @@ describe('files kept by the browser', () => {
 
   it('keeps the file of a waiting story until it is discarded', async () => {
     const before = createPage();
-    const uri = await createWebStoryFiles(
+    const uri = await createWebKeptFiles(
       createWebDatabase(),
       before.files,
     ).keep(before.files.url(video), 'story-1');
 
     const after = createPage();
-    const files = createWebStoryFiles(createWebDatabase(), after.files);
+    const files = createWebKeptFiles(createWebDatabase(), after.files);
     const url = await files.open(uri);
     expect(await after.files.read(url!)).toEqual(video);
     expect(await files.open(uri)).toBe(url);

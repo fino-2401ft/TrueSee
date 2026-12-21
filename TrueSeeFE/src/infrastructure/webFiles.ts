@@ -10,14 +10,16 @@ export interface BrowserFiles {
 
 export const browserFiles: BrowserFiles = {
   async read(url) {
-    return (await fetch(url)).blob();
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Could not read ${url}.`);
+    return response.blob();
   },
   url: (file) => URL.createObjectURL(file),
   release: (url) => URL.revokeObjectURL(url),
 };
 
-/** Files of stories waiting for a connection, kept across page loads. */
-export function createWebStoryFiles(
+/** The app's own copies of files, kept across page loads. */
+export function createWebKeptFiles(
   db: WebDatabase,
   files: BrowserFiles,
 ): StoryFiles {

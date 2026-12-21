@@ -10,6 +10,8 @@ import { createExpoStoryFiles } from './expoStoryFiles';
 import { createExpoTempFiles } from './expoTempFiles';
 import { createExpoVideoFrames } from './expoVideoFrames';
 import { createMlKitFaceCropper } from './mlKitFaceCropper';
+import MODEL_ASSET from '../../assets/models/truesee_b0.onnx';
+import { createNativeOnnxModel } from './nativeOnnxModel';
 import { createOnnxFakeScorer } from './onnxFakeScorer';
 import { createSecureSessionStore } from './secureSessionStore';
 import { createSqliteMessengerStore } from './sqliteMessengerStore';
@@ -35,7 +37,7 @@ export function createPlatform(apiBaseUrl: string): AppPlatform {
     deepfake: {
       frames: createExpoVideoFrames(),
       faces: createMlKitFaceCropper(tempFiles),
-      scorer: createOnnxFakeScorer(),
+      scorer: createOnnxFakeScorer(createNativeOnnxModel(MODEL_ASSET)),
       tempFiles,
       postFiles: createExpoPostMediaFiles(),
     },

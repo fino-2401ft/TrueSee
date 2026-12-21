@@ -42,8 +42,8 @@ Each step ends with a report and waits for the owner.
 
 ## Step 6: Deepfake check (US6)
 
-- [ ] T050 Browser frames, face crop and ONNX scoring
-- [ ] T051 Compare scores with the mobile pipeline (FR-010)
+- [X] T050 Browser frames, face crop and ONNX scoring
+- [X] T051 Compare scores with the mobile pipeline (FR-010); results in plan.md
 
 ## Step 7: Release
 

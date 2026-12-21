@@ -14,7 +14,7 @@ Domain, application and most of presentation are reused. Browser differences sit
 | Upload | React Native file parts | `Blob` | Browsers cannot send `{ uri, type, name }` |
 | Calls | `@livekit/react-native` | `livekit-client` | The native SDK has no browser build |
 | Model | onnxruntime-react-native | onnxruntime-web | Same ONNX file |
-| Face detection | ML Kit | MediaPipe | Boxes differ, so scores must be compared |
+| Face detection | ML Kit | YuNet on onnxruntime-web | ML Kit has no browser version; YuNet is 233 KB and needs no second runtime, unlike MediaPipe. Boxes differ, so scores must be compared |
 | Push | FCM | none; Socket.IO while open | Web Push is out of scope |
 
 ## Backend changes (step 2)
@@ -34,7 +34,10 @@ Domain, application and most of presentation are reused. Browser differences sit
 | `react-dom` | 19.3.0 | Renders React in the browser; same version as `react` | MIT |
 | `react-native-web` | ~0.21.4 | React Native components in the browser; version set by Expo SDK 58 | MIT |
 | `@expo/metro-runtime` | ~58.0.17 | Metro web runtime, required by Expo Router | MIT |
+| `onnxruntime-web` | 1.24.3 | Runs the deepfake and face models in the browser; same version as on the phone | MIT |
 | `fake-indexeddb` | 6.2.9 (tests only) | Runs the local store tests on IndexedDB in Jest | Apache-2.0 |
+
+The YuNet model file (`face_detection_yunet_2023mar.onnx`, OpenCV Zoo, MIT) is in `assets/models`.
 
 Later steps list their own packages here before installing them.
 
@@ -47,12 +50,35 @@ Later steps list their own packages here before installing them.
 | III Stack | Pass | Amended in 2.0.0 |
 | IV Offline first | Open | Step 4 |
 | V Security | Open | Step 2; until then the session is kept in memory only |
-| VI Deepfake | Open | Step 6; unavailable until then, no fake results |
+| VI Deepfake | Pass | Same model and thresholds as the phone; scores compared below |
 | VII Tests first | Pass so far | Web platform tests |
 | VIII Quality | Pass | Type-check, lint, format |
 | IX Performance | Open | Bundle size and load time are measured in step 7 |
 | X Documentation | Pass | This folder, ARCHITECTURE.md, README.md |
 | XI Agent conduct | Pass | Dependencies and scope approved 2026-12-21 |
+
+## Browser and phone scores (T051, FR-010)
+
+Nine DFDC clips of 10 s, 1920x1080. Phone: Galaxy S23, `models/results/phone_latency_s23.json`.
+Browser: Edge on a Windows laptop, through the deepfake screen, 2026-12-22. A face was found in all
+16 frames everywhere.
+
+| Clip | Label | Phone | Browser |
+| --- | --- | --- | --- |
+| aevrfsexku | fake | 79% Fake | 83% Fake |
+| adohikbdaz | fake | 80% Fake | 85% Fake |
+| aczrgyricp | fake | 75% Fake | 85% Fake |
+| acxnxvbsxk | fake | 52% Uncertain | 67% Fake |
+| abqwwspghj | fake | 49% Uncertain | 68% Fake |
+| acqfdwsrhi | fake | 55% Uncertain | 57% Uncertain |
+| aapnvogymq | fake | 47% Uncertain | 40% Uncertain |
+| acifjvzvpm | fake | 8% Real | 8% Real |
+| aelfnikyqj | real | 3% Real | 3% Real |
+
+Seven of nine verdicts are the same. The other two go from Uncertain to Fake, which is their label;
+none goes between Real and Fake. The owner decided on 2026-12-22 to reuse the phone's model and
+thresholds without recalibration. Only one clip here is real, so this does not show how often the
+browser calls a real clip fake. A check took 7 to 11 s, against 15 to 26 s on the phone.
 
 ## Risks
 

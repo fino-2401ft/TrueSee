@@ -32,7 +32,6 @@ export const lightColors = {
   messengerBubble: '#2F80ED',
   messengerThreadBg: '#F5F7FA',
   messengerSearch: '#F0F3F7',
-  messengerOnline: '#31A24C',
   messengerCheck: '#2F80ED',
   messengerCheckMuted: '#A0AEC0',
   /** Auth glass world */
@@ -129,7 +128,6 @@ export const darkColors: Palette = {
   messengerBubble: '#2F80ED',
   messengerThreadBg: '#0E141B',
   messengerSearch: '#1F2933',
-  messengerOnline: '#3DBB5A',
   messengerCheck: '#3A87EE',
   messengerCheckMuted: '#64748B',
   authSky: '#0B1620',

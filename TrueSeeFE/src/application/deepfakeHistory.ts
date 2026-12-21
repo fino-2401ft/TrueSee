@@ -25,7 +25,8 @@ export interface HistoryStore {
 export interface KeptFiles {
   /** Copies a file into the app's own folder and returns the copy. */
   keep(uri: string, name: string): Promise<string>;
-  exists(uri: string): boolean;
+  /** An address to show the copy; null when it is gone. */
+  open(uri: string): Promise<string | null>;
   discard(uri: string): void;
 }
 
@@ -60,17 +61,25 @@ export function createDeepfakeHistory(deps: {
   const now = deps.now ?? (() => Date.now());
 
   async function read(userId: string): Promise<DeepfakeHistoryEntry[]> {
-    const entries = parse(await deps.store.getSyncState(userId, HISTORY_KEY));
-    return entries.map((e) =>
-      e.thumbnailUri && !deps.files.exists(e.thumbnailUri)
-        ? { ...e, thumbnailUri: null }
-        : e,
+    return parse(await deps.store.getSyncState(userId, HISTORY_KEY));
+  }
+
+  function withPictures(
+    entries: DeepfakeHistoryEntry[],
+  ): Promise<DeepfakeHistoryEntry[]> {
+    return Promise.all(
+      entries.map(async (e) => ({
+        ...e,
+        thumbnailUri: e.thumbnailUri
+          ? await deps.files.open(e.thumbnailUri).catch(() => null)
+          : null,
+      })),
     );
   }
 
   async function list(): Promise<DeepfakeHistoryEntry[]> {
     const userId = deps.getUserId();
-    return userId ? read(userId) : [];
+    return userId ? withPictures(await read(userId)) : [];
   }
 
   /** Adds a check and returns the new history. */
@@ -104,7 +113,7 @@ export function createDeepfakeHistory(deps: {
     for (const dropped of all.slice(DEEPFAKE_HISTORY_SIZE)) {
       if (dropped.thumbnailUri) deps.files.discard(dropped.thumbnailUri);
     }
-    return kept;
+    return withPictures(kept);
   }
 
   return { list, add };

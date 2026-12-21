@@ -99,6 +99,7 @@ export interface PixelRect {
  * models/infer.py). ML Kit's box is taller than wide, so using it directly
  * would stretch the face. These ratios, relative to the ML Kit box height,
  * give the matching square; measured on the same faces with both detectors.
+ * The browser's detector has the same side but its own shift.
  */
 const CROP_SIDE = 0.94;
 const CROP_SHIFT_UP = 0.055;
@@ -110,10 +111,11 @@ export function faceCropBox(
   face: PixelRect,
   imageWidth: number,
   imageHeight: number,
+  shiftUp = CROP_SHIFT_UP,
 ): PixelRect {
   const half = CROP_SIDE * face.height * (0.5 + CROP_MARGIN);
   const centreX = face.left + face.width / 2;
-  const centreY = face.top + face.height * (0.5 - CROP_SHIFT_UP);
+  const centreY = face.top + face.height * (0.5 - shiftUp);
   const left = Math.max(0, Math.round(centreX - half));
   const top = Math.max(0, Math.round(centreY - half));
   const right = Math.min(imageWidth, Math.round(centreX + half));
