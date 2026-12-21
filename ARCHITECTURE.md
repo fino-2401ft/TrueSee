@@ -209,6 +209,9 @@ only. Relative imports therefore use `.js` extensions, and Jest runs in native E
   the account signs in elsewhere. `FcmClient` sends data-only messages through FCM HTTP v1 with the
   service account in `FIREBASE_SERVICE_ACCOUNT` (optional; unset means no pushes). Payloads carry
   ids and the sender's name, never the message text.
+- **Android network client.** React Native waits for a connection without a limit and tries IPv6 first,
+  so on Wi-Fi with broken IPv6 pictures and requests hang. The local module
+  `TrueSeeFE/modules/truesee-network` tries IPv4 first and gives up on an address after 10 seconds.
 - **Android notifications** are drawn by the local Expo module `TrueSeeFE/modules/truesee-push`
   (Kotlin), so they also work while the app is closed: one notification per chat, likes and
   comments, incoming calls (ringtone, full screen over the lock screen, Answer / Decline) and
