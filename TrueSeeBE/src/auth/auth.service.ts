@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppError } from '../common/app-error.js';
 import { ErrorCode } from '../common/error-codes.js';
-import type { User } from '../generated/prisma/client.js';
+import type { SessionClientType, User } from '../generated/prisma/client.js';
 import { AuthRepository, DuplicateEmailError } from './auth.repository.js';
 import type { AuthResponseDto, UserDto } from './auth.dto.js';
 import type {
@@ -41,7 +41,10 @@ export class AuthService {
     private readonly limiter: SignInLimiterService,
   ) {}
 
-  async register(input: RegisterInput): Promise<AuthResponseDto> {
+  async register(
+    input: RegisterInput,
+    clientType: SessionClientType = 'MOBILE',
+  ): Promise<AuthResponseDto> {
     const email = normalizeEmail(input.email);
     if (await this.repository.findUserByEmail(email)) {
       throw emailAlreadyRegistered();
@@ -51,6 +54,7 @@ export class AuthService {
       const { user, tokens } = await this.sessions.createUserWithSession(
         email,
         passwordHash,
+        clientType,
       );
       return { user: toUserDto(user), tokens };
     } catch (error) {
@@ -61,7 +65,10 @@ export class AuthService {
     }
   }
 
-  async login(input: LoginInput): Promise<AuthResponseDto> {
+  async login(
+    input: LoginInput,
+    clientType: SessionClientType = 'MOBILE',
+  ): Promise<AuthResponseDto> {
     const email = normalizeEmail(input.email);
     await this.limiter.assertNotLocked(email);
 
@@ -79,12 +86,18 @@ export class AuthService {
     }
 
     await this.limiter.recordSuccess(email);
-    const tokens = await this.sessions.startSession(user.id);
+    const tokens = await this.sessions.startSession(user.id, clientType);
     return { user: toUserDto(user), tokens };
   }
 
-  refresh(input: RefreshInput): Promise<TokenPair> {
-    return this.sessions.refresh(input.refreshToken);
+  async refresh(input: RefreshInput): Promise<TokenPair> {
+    return (await this.sessions.refresh(input.refreshToken)).tokens;
+  }
+
+  /** A page that loads knows nobody yet, so this also returns the user. */
+  async refreshWeb(refreshToken: string): Promise<AuthResponseDto> {
+    const { userId, tokens } = await this.sessions.refresh(refreshToken, 'WEB');
+    return { user: await this.me(userId), tokens };
   }
 
   logout(sessionId: string): Promise<void> {

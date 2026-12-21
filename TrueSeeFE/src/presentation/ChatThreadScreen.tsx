@@ -20,6 +20,7 @@ import type { ChatMessage } from '../domain/message';
 import type { SendOutcome } from '../application/messengerThread';
 import { formatMessageClock } from './feedFormat';
 import { buildThreadRows, type ThreadRow } from './threadRows';
+import { CALLS_SUPPORTED } from './callSupport';
 import { AvatarCircle } from './AvatarCircle';
 import { useDeps } from './deps';
 import { useAuthStore } from './useAuthStore';
@@ -401,7 +402,8 @@ export function ChatThreadScreen({
               <Pressable
                 hitSlop={10}
                 accessibilityLabel="Voice call"
-                disabled={sending}
+                disabled={sending || !CALLS_SUPPORTED}
+                style={CALLS_SUPPORTED ? null : styles.unavailable}
                 onPress={() => void startCall('VOICE')}
               >
                 <Ionicons name="call" size={22} color={colors.messengerBlue} />
@@ -409,7 +411,8 @@ export function ChatThreadScreen({
               <Pressable
                 hitSlop={10}
                 accessibilityLabel="Video call"
-                disabled={sending}
+                disabled={sending || !CALLS_SUPPORTED}
+                style={CALLS_SUPPORTED ? null : styles.unavailable}
                 onPress={() => void startCall('VIDEO')}
               >
                 <Ionicons
@@ -472,11 +475,13 @@ export function ChatThreadScreen({
                   ) : null}
                   <Pressable
                     style={styles.callCard}
-                    disabled={sending}
+                    disabled={sending || !CALLS_SUPPORTED}
                     onPress={() => void startCall(call.mediaType)}
                     accessibilityRole="button"
                     accessibilityLabel={`${note.title}, ${note.detail}`}
-                    accessibilityHint="Calls again"
+                    accessibilityHint={
+                      CALLS_SUPPORTED ? 'Calls again' : undefined
+                    }
                   >
                     <View
                       style={[
@@ -769,6 +774,7 @@ const createStyles = (colors: Palette) =>
       fontSize: 11,
       color: colors.textHint,
     },
+    unavailable: { display: 'none' },
     callCard: {
       flexDirection: 'row',
       alignItems: 'center',

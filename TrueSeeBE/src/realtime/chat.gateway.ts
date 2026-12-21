@@ -10,19 +10,20 @@ import {
 } from '@nestjs/websockets';
 import { Namespace, Socket } from 'socket.io';
 import { SessionService } from '../auth/session.service.js';
+import type { CurrentSessionInfo } from '../common/current-session.decorator.js';
+import { AppConfigService } from '../config/config.module.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { MessagesService } from '../messages/messages.service.js';
 import {
   sendMessageSchema,
   type SendMessageInput,
 } from '../messages/messages.schemas.js';
+import { isOriginAllowed } from '../web/origins.js';
 
 type AuthedSocket = Socket & { userId?: string; sessionId?: string };
+type SocketData = Pick<CurrentSessionInfo, 'clientType'>;
 
-@WebSocketGateway({
-  namespace: '/chat',
-  cors: { origin: true, credentials: true },
-})
+@WebSocketGateway({ namespace: '/chat' })
 export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
   private readonly logger = new Logger(ChatGateway.name);
 
@@ -33,6 +34,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     private readonly sessions: SessionService,
     private readonly conversations: ConversationsService,
     private readonly messages: MessagesService,
+    private readonly config: AppConfigService,
   ) {
     // Messages sent over HTTP and over the socket both end up here.
     messages.setBroadcaster((message, memberIds) => {
@@ -51,6 +53,11 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
    */
   afterInit(server: Namespace): void {
     server.use((client: AuthedSocket, next) => {
+      const { origin, host } = client.handshake.headers;
+      if (!isOriginAllowed(origin, host, this.config.get('WEB_ORIGINS'))) {
+        next(new Error('ORIGIN_NOT_ALLOWED'));
+        return;
+      }
       this.authenticate(client).then(
         () => next(),
         (err: unknown) => {
@@ -70,6 +77,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     const session = await this.sessions.authenticate(token);
     client.userId = session.userId;
     client.sessionId = session.sessionId;
+    (client.data as SocketData).clientType = session.clientType;
   }
 
   async handleConnection(client: AuthedSocket): Promise<void> {
@@ -191,9 +199,12 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     this.server.to(`user:${userId}`).emit(event, payload);
   }
 
-  /** True when at least one socket is in `user:{userId}` (FR-008 peer availability). */
-  async isUserConnected(userId: string): Promise<boolean> {
+  /**
+   * True when a phone of the user is connected. The web app cannot take calls
+   * yet, so a browser alone does not count.
+   */
+  async canAnswerCalls(userId: string): Promise<boolean> {
     const sockets = await this.server.in(`user:${userId}`).fetchSockets();
-    return sockets.length > 0;
+    return sockets.some((s) => (s.data as SocketData).clientType === 'MOBILE');
   }
 }

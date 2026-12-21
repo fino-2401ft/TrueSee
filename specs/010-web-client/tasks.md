@@ -14,15 +14,16 @@ Each step ends with a report and waits for the owner.
 
 ## Step 2: Sessions on two devices (US2)
 
-- [ ] T010 Integration tests: phone and web sessions side by side, same type replaced, push token kept (FR-002, FR-003)
-- [ ] T011 `AuthSession.clientType` and migration
-- [ ] T012 Refresh cookie and CSRF protection, with tests (FR-004)
-- [ ] T013 CORS allowlist for REST and Socket.IO, with tests (FR-005)
-- [ ] T014 Web session store and refresh with one tab at a time (FR-007)
-- [ ] T015 Serve the web build from NestJS
+- [X] T010 Integration tests: phone and web sessions side by side, same type replaced, push token kept (FR-002, FR-003)
+- [X] T011 `AuthSession.clientType` and migration
+- [X] T012 Refresh cookie and CSRF protection, with tests (FR-004)
+- [X] T013 CORS allowlist for REST and Socket.IO, with tests (FR-005)
+- [X] T014 Web session store and refresh with one tab at a time (FR-007)
+- [X] T015 Serve the web build from NestJS
 
 ## Step 3: Social features (US3)
 
+- [ ] T030 IndexedDB store with the same tests as the SQLite contract (FR-006); moved from step 4, because the feed and stories read it
 - [ ] T020 Browser media picker and Blob upload
 - [ ] T021 Shared confirm and notice dialogs (`Alert.alert` shows nothing on the web)
 - [ ] T022 Wide layout with a side bar
@@ -30,7 +31,6 @@ Each step ends with a report and waits for the owner.
 
 ## Step 4: Chat and offline (US4)
 
-- [ ] T030 IndexedDB store with the same tests as the SQLite contract (FR-006)
 - [ ] T031 One tab drains the queue (FR-007)
 - [ ] T032 `conversation:read` event and client handling (FR-008)
 - [ ] T033 End-to-end check: offline message, two devices, no duplicate (SC-003)

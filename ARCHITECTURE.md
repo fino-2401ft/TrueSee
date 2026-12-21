@@ -78,8 +78,16 @@ file over the plain one when it bundles for the browser:
 
 Import a phone-only module only in a file that has a `.web` version, or in one that is reached only
 through `platform.ts`. Adapters without a browser version yet use `notOnWebYet`, which throws a
-clear error. Signing in from the browser needs step 2 (sessions, cookie, CORS); see
-[`specs/010-web-client`](./specs/010-web-client/plan.md).
+clear error. Progress: [`specs/010-web-client`](./specs/010-web-client/tasks.md).
+
+**Session in the browser.** The refresh token is only in the cookie `truesee_refresh` (HttpOnly,
+Secure, SameSite=Strict, path `/api/v1/auth/web`). The access token is only in memory, so a page load
+starts with a refresh. All tabs share one server session: a Web Lock lets one tab refresh at a time,
+and a BroadcastChannel gives the new access token to the others.
+
+**Serving.** With `WEB_DIST_DIR` set, NestJS also serves the exported web app, on the same origin as
+the API. Other origins must be listed in `WEB_ORIGINS`; REST (CORS) and the `/chat` socket both check
+that list.
 
 ## Backend: modules
 
@@ -87,12 +95,15 @@ Infrastructure: `AppConfigModule`, `LoggingModule`, `DatabaseModule`, `HealthMod
 global exception filter. Features: `AuthModule` (Phase 2), `UsersModule` and avatar-only
 `UploadsModule` (Phase 3). Controllers stay thin; logic lives in services. A global
 `AccessTokenGuard` denies by default; only routes marked `@Public()` skip it
-(`GET /health`, `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`).
+(`GET /health`, `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`,
+and their `/auth/web/*` versions, which require the header `X-TrueSee-Web`).
 
 ### Auth session model (Phase 2)
 
 - Opaque access and refresh tokens (32 random bytes, base64url). Only SHA-256 hashes are stored.
-- One active session per user: register/login supersedes earlier sessions (`SUPERSEDED`).
+- One active phone session and one active web session per user (`AuthSession.clientType`):
+  register/login supersedes earlier sessions of the same type (`SUPERSEDED`). Push tokens belong to
+  the phone session.
 - Refresh rotates both hashes on the same row; replaying an old refresh fails.
 - Logout revokes the session immediately (`LOGOUT`). The mobile app keeps local credentials until
   the server confirms logout (or reports the session already dead); offline logout is blocked.

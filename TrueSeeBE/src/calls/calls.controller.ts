@@ -57,7 +57,7 @@ export class CallsController {
     body: StartCallInput,
   ): Promise<CallTokenDto> {
     return this.calls.start(session.userId, body, this.emit, (userId) =>
-      this.chatGateway.isUserConnected(userId),
+      this.chatGateway.canAnswerCalls(userId),
     );
   }
 

@@ -18,7 +18,6 @@ import { createListFollowing } from '../src/application/listFollowing';
 import { createPostsUseCases } from '../src/application/posts';
 import { createRecommendationsUseCases } from '../src/application/recommendations';
 import { createPostsSync } from '../src/application/postsSync';
-import { createAuthApi } from '../src/infrastructure/authApi';
 import {
   createAccessTokenProvider,
   createAuthorizedFetch,
@@ -58,6 +57,7 @@ import { createNativePushBridge } from '../src/infrastructure/nativePushBridge';
 import { createPushRegistration } from '../src/application/pushRegistration';
 import { readConfig } from '../src/infrastructure/config';
 import { DepsProvider, type AppDeps } from '../src/presentation/deps';
+import { CALLS_SUPPORTED } from '../src/presentation/callSupport';
 import { IncomingCallHost } from '../src/presentation/IncomingCallHost';
 import type { ProfileSharePage } from '../src/domain/notification';
 import { LoadingScreen } from '../src/presentation/LoadingScreen';
@@ -78,9 +78,9 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     return { misconfigured: config.variable };
   }
   const authStore = createAuthStore();
-  const platform = createPlatform();
-  const { sessionStore, localStore, mediaPicker, mediaUploader } = platform;
-  const authApi = createAuthApi(config.config.apiBaseUrl);
+  const platform = createPlatform(config.config.apiBaseUrl);
+  const { authApi, sessionStore, localStore, mediaPicker, mediaUploader } =
+    platform;
   const usersApi = createUsersApi(config.config.apiBaseUrl);
   const followsApi = createFollowsApi(config.config.apiBaseUrl);
   const postsApi = createPostsApi(config.config.apiBaseUrl);
@@ -224,7 +224,11 @@ function buildDeps(): AppDeps | { misconfigured: string } {
 
   return {
     authStore,
-    restoreSession: createRestoreSession(sessionStore, authStore),
+    restoreSession: createRestoreSession(
+      sessionStore,
+      authStore,
+      platform.restoreTimeoutMs,
+    ),
     register: createRegister(authApi, sessionStore, authStore),
     signIn: createSignIn(authApi, sessionStore, authStore),
     signOut: createSignOut(authorizedFetch, sessionStore, authStore, (token) =>
@@ -393,7 +397,7 @@ function RootNavigator({ deps }: { deps: AppDeps }): React.JSX.Element {
     <ThemeProvider value={navigationTheme}>
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false, animation: 'fade' }} />
-      {status === 'signedIn' ? <IncomingCallHost /> : null}
+      {status === 'signedIn' && CALLS_SUPPORTED ? <IncomingCallHost /> : null}
     </ThemeProvider>
   );
 }

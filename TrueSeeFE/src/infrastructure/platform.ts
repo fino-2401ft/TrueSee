@@ -1,5 +1,6 @@
 import { registerGlobals } from '@livekit/react-native';
 import type { AppPlatform } from './platformTypes';
+import { createAuthApi } from './authApi';
 import { createCloudinaryUploader } from './cloudinaryUpload';
 import { createExpoKeptFiles } from './expoKeptFiles';
 import { createExpoMediaPicker } from './expoMediaPicker';
@@ -18,10 +19,12 @@ export function preparePlatform(): void {
 }
 
 /** Android and iOS. The browser version is platform.web.ts. */
-export function createPlatform(): AppPlatform {
+export function createPlatform(apiBaseUrl: string): AppPlatform {
   const tempFiles = createExpoTempFiles();
   return {
+    authApi: createAuthApi(apiBaseUrl),
     sessionStore: createSecureSessionStore(),
+    restoreTimeoutMs: 3_000,
     localStore: createSqliteMessengerStore(),
     mediaPicker: createExpoMediaPicker(),
     mediaUploader: createCloudinaryUploader(),

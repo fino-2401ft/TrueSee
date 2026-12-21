@@ -7,6 +7,8 @@ export interface TokenPair {
   accessTokenExpiresAt: string;
   refreshToken: string;
   refreshTokenExpiresAt: string;
+  /** Web only: whose session the refresh cookie belongs to. */
+  userId?: string;
 }
 
 export interface AuthResponse {
@@ -33,7 +35,7 @@ export interface AuthApi {
   me(accessToken: string): Promise<AuthApiResult<AuthUser>>;
 }
 
-type FetchLike = (
+export type FetchLike = (
   url: string,
   init: RequestInit,
 ) => Promise<Pick<Response, 'status' | 'ok' | 'headers' | 'json' | 'text'>>;
@@ -64,7 +66,7 @@ async function parseError(
   };
 }
 
-async function requestJson<T>(
+export async function requestJson<T>(
   fetchImpl: FetchLike,
   url: string,
   init: RequestInit,

@@ -1,9 +1,11 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
+import type { SessionClientType } from '../generated/prisma/client.js';
 
 export interface CurrentSessionInfo {
   sessionId: string;
   userId: string;
+  clientType: SessionClientType;
 }
 
 export type AuthenticatedRequest = Request & {

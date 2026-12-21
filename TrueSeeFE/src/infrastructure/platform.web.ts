@@ -1,6 +1,8 @@
 import type { AppPlatform } from './platformTypes';
-import { createMemorySessionStore } from './memorySessionStore';
+import { AUTH_TIMEOUT_MS } from './authApi';
 import { notOnWebYet } from './notOnWebYet';
+import { createWebAuthApi } from './webAuthApi';
+import { createBrowserSessionStore } from './webSessionStore';
 
 /** Runs once, before the first screen. The browser needs no setup. */
 export function preparePlatform(): void {}
@@ -9,10 +11,13 @@ export function preparePlatform(): void {}
  * The browser. Parts still marked notOnWebYet are added step by step, see
  * specs/010-web-client/tasks.md.
  */
-export function createPlatform(): AppPlatform {
+export function createPlatform(apiBaseUrl: string): AppPlatform {
+  const authApi = createWebAuthApi(apiBaseUrl, window.localStorage);
   return {
-    // Tokens must not reach localStorage, where any script can read them.
-    sessionStore: createMemorySessionStore(),
+    authApi,
+    sessionStore: createBrowserSessionStore(() => authApi.restore()),
+    // The session comes from the server, not from this device.
+    restoreTimeoutMs: AUTH_TIMEOUT_MS + 1_000,
     localStore: notOnWebYet('Local storage'),
     mediaPicker: notOnWebYet('Choosing media'),
     mediaUploader: notOnWebYet('Uploading media'),

@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { AppError } from '../common/app-error.js';
 import type { CurrentSessionInfo } from '../common/current-session.decorator.js';
 import { ErrorCode } from '../common/error-codes.js';
-import type { User } from '../generated/prisma/client.js';
+import type { SessionClientType, User } from '../generated/prisma/client.js';
 import { AppConfigService } from '../config/config.module.js';
 import { AuthRepository, type SessionTokenData } from './auth.repository.js';
 import { generateToken, hashToken } from './tokens.js';
@@ -55,20 +55,25 @@ export class SessionService {
   async createUserWithSession(
     email: string,
     passwordHash: string,
+    clientType: SessionClientType = 'MOBILE',
   ): Promise<{ user: User; tokens: TokenPair }> {
     const { pair, data } = this.issue(new Date());
     const user = await this.repository.createUserWithSession(
       email,
       passwordHash,
       data,
+      clientType,
     );
     return { user, tokens: pair };
   }
 
-  /** Starts a new session, superseding any active ones for the user. */
-  async startSession(userId: string): Promise<TokenPair> {
+  /** Starts a new session, superseding the user's one of the same type. */
+  async startSession(
+    userId: string,
+    clientType: SessionClientType = 'MOBILE',
+  ): Promise<TokenPair> {
     const { pair, data } = this.issue(new Date());
-    await this.repository.replaceSessions(userId, data);
+    await this.repository.replaceSessions(userId, data, clientType);
     return pair;
   }
 
@@ -80,14 +85,22 @@ export class SessionService {
     if (!session) {
       throw unauthenticated();
     }
-    return { sessionId: session.id, userId: session.userId };
+    return {
+      sessionId: session.id,
+      userId: session.userId,
+      clientType: session.clientType,
+    };
   }
 
-  async refresh(refreshToken: string): Promise<TokenPair> {
+  async refresh(
+    refreshToken: string,
+    clientType: SessionClientType = 'MOBILE',
+  ): Promise<{ userId: string; tokens: TokenPair }> {
     const now = new Date();
     const oldHash = hashToken(refreshToken);
     const session = await this.repository.findActiveSessionByRefreshHash(
       oldHash,
+      clientType,
       now,
     );
     if (!session) {
@@ -98,7 +111,7 @@ export class SessionService {
     if (!rotated) {
       throw invalidRefreshToken();
     }
-    return pair;
+    return { userId: session.userId, tokens: pair };
   }
 
   revoke(sessionId: string): Promise<void> {

@@ -10,6 +10,20 @@ const intInRange = (
 
 const optionalNonEmpty = z.string().trim().min(1).optional();
 
+const originList = z
+  .string()
+  .default('')
+  .transform((value) =>
+    value
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  )
+  .refine(
+    (origins) => origins.every((o) => /^https?:\/\/[^\s/*]+$/.test(o)),
+    'must be a comma-separated list of origins like https://app.example.com',
+  );
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test']),
@@ -44,6 +58,8 @@ const envSchema = z
       });
       return z.NEVER;
     }),
+    WEB_ORIGINS: originList,
+    WEB_DIST_DIR: optionalNonEmpty,
     LOG_FORMAT: z.enum(['pretty', 'json']).optional(),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])

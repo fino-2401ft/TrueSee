@@ -7,9 +7,10 @@ import { AuthService } from './auth.service.js';
 import { PasswordService } from './password.service.js';
 import { SessionService } from './session.service.js';
 import { SignInLimiterService } from './sign-in-limiter.service.js';
+import { WebAuthController } from './web-auth.controller.js';
 
 @Module({
-  controllers: [AuthController],
+  controllers: [AuthController, WebAuthController],
   providers: [
     AuthRepository,
     AuthService,

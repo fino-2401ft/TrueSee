@@ -247,8 +247,13 @@ npm run web              # development server in the browser
 npm run web:build        # static files in TrueSeeFE/dist
 ```
 
-So far only the sign-in and sign-up screens open. Signing in does not work in the browser yet, because
-the API does not accept requests from web pages. Progress: [`specs/010-web-client/tasks.md`](./specs/010-web-client/tasks.md).
+`npm run web` needs `WEB_ORIGINS=http://localhost:8081` in `TrueSeeBE/.env`, and calls the API on port
+3000 of the same computer. To let the backend serve the built web app itself, set
+`WEB_DIST_DIR=../TrueSeeFE/dist` and open `http://localhost:3000`. Use Edge, Chrome or Firefox for
+local work: Safari refuses the sign-in cookie without HTTPS.
+
+Signing in and out works, next to the session on the phone. The feed, chat, calls and the deepfake
+check do not work in the browser yet. Progress: [`specs/010-web-client/tasks.md`](./specs/010-web-client/tasks.md).
 
 ## 5. Quality checks
 

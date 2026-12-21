@@ -7,6 +7,8 @@ export interface SessionStore {
   save(session: StoredSession): Promise<void>;
   load(): Promise<StoredSession | null>;
   clear(): Promise<void>;
+  /** Web only: runs the task while no other tab runs one. */
+  exclusive?<T>(task: () => Promise<T>): Promise<T>;
 }
 
 type SecureStoreModule = typeof import('expo-secure-store');
