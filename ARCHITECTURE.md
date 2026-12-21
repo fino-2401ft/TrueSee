@@ -74,7 +74,8 @@ file over the plain one when it bundles for the browser:
 | --- | --- |
 | `src/infrastructure/platform.ts` | `platform.web.ts`: every adapter that differs, behind `AppPlatform` (`platformTypes.ts`) |
 | `src/infrastructure/pushNotifications.ts` | `pushNotifications.web.ts`: no pushes and no permission prompt |
-| `src/presentation/CallScreen.tsx` | `.web.tsx`: says that this needs the phone app |
+| `src/presentation/callMedia.tsx` | `.web.tsx`: the same LiveKit parts from `@livekit/components-react`; `CallScreen.tsx` is shared |
+| `src/infrastructure/nativePushBridge.ts` | `.web.ts`: rings through the page, also in a hidden tab |
 | `src/presentation/AppFrame.tsx` | `AppFrame.web.tsx`: side bar from 900 px, content up to 720 px wide |
 | `src/presentation/dialogs.ts` | `dialogs.web.ts`: browser dialogs, because `Alert.alert` shows nothing there |
 
@@ -305,3 +306,10 @@ Feature docs: `specs/007-voice-video-calls/`.
 - Mobile: LiveKit RN client on Expo **dev client** (not Expo Go); entry from DM header;
   `IncomingCallHost`; per-DM call history. Finished and missed calls also appear between the messages
   of the chat (`src/presentation/threadRows.ts`). No group calls.
+- A call rings on the member's phone and in every open tab. `call:accepted` and `call:rejected` stop
+  the others; after an answer in the browser a `CALL_TAKEN` push also stops a phone whose app is
+  closed. App versions from before this push ignore it and ring until the call times out.
+- The room token stays in memory, never in the page address. The call screen asks
+  `GET /calls/:id/token` when it has none and each time the socket connects, so an answer that was
+  missed offline still shows. Closing or reloading the page hangs up.
+- In the browser, calls need HTTPS (or `localhost`), because camera and microphone do.

@@ -74,13 +74,15 @@ export function AppFrame({
   children: ReactNode;
 }): React.JSX.Element {
   const styles = useThemedStyles(createStyles);
-  const sideNav = useSideNav();
+  // A call takes the whole window; leaving its screen would hang up.
+  const inCall = usePathname().startsWith('/call/');
+  const sideNav = useSideNav() && !inCall;
   // The same tree at every width: resizing must not restart the screens.
   return (
     <View style={styles.frame}>
       {sideNav ? <SideNav /> : null}
       <View style={styles.main}>
-        <View style={styles.content}>{children}</View>
+        <View style={[styles.content, inCall && styles.wide]}>{children}</View>
       </View>
     </View>
   );
@@ -119,4 +121,5 @@ const createStyles = (colors: Palette) =>
     labelActive: { fontWeight: '700' },
     main: { flex: 1, alignItems: 'center' },
     content: { flex: 1, width: '100%', maxWidth: CONTENT_MAX_WIDTH },
+    wide: { maxWidth: '100%' },
   });

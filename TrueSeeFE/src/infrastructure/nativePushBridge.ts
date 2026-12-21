@@ -23,6 +23,7 @@ declare class TrueSeePushModule extends NativeModule<{
 export function createNativePushBridge(apiBaseUrl: string): PushBridge {
   const native = requireOptionalNativeModule<TrueSeePushModule>('TrueSeePush');
   return {
+    notifiesCalls: true,
     setAccount: (userId) => native?.setAccount(userId, apiBaseUrl),
     setActiveConversation: (id) => native?.setActiveConversation(id),
     takeAction: () => native?.takeAction() ?? null,

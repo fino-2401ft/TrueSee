@@ -57,7 +57,6 @@ import { createNativePushBridge } from '../src/infrastructure/nativePushBridge';
 import { createPushRegistration } from '../src/application/pushRegistration';
 import { readConfig } from '../src/infrastructure/config';
 import { DepsProvider, type AppDeps } from '../src/presentation/deps';
-import { CALLS_SUPPORTED } from '../src/presentation/callSupport';
 import { IncomingCallHost } from '../src/presentation/IncomingCallHost';
 import type { ProfileSharePage } from '../src/domain/notification';
 import { LoadingScreen } from '../src/presentation/LoadingScreen';
@@ -335,6 +334,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     startCall: (conversationId, mediaType) =>
       calls.start(conversationId, mediaType),
     acceptCall: (callId) => calls.accept(callId),
+    joinCall: (callId) => calls.join(callId),
     rejectCall: (callId) => calls.reject(callId),
     endCall: (callId) => calls.end(callId),
     markCallConnected: (callId) => calls.markConnected(callId),
@@ -411,7 +411,7 @@ function RootNavigator({ deps }: { deps: AppDeps }): React.JSX.Element {
     <ThemeProvider value={navigationTheme}>
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false, animation: 'fade' }} />
-      {status === 'signedIn' && CALLS_SUPPORTED ? <IncomingCallHost /> : null}
+      {status === 'signedIn' ? <IncomingCallHost /> : null}
     </ThemeProvider>
   );
 }

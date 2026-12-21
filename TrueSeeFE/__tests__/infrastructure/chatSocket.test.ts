@@ -64,13 +64,15 @@ describe('chat socket', () => {
 
   it('tells screens to catch up after a reconnect, not at first', () => {
     const socket = open();
+    const onConnect = jest.fn();
     const onReconnect = jest.fn();
-    socket.subscribe({ onReconnect });
+    socket.subscribe({ onConnect, onReconnect });
     fake.receive('connect');
     expect(onReconnect).not.toHaveBeenCalled();
     fake.receive('disconnect');
     fake.receive('connect');
     expect(onReconnect).toHaveBeenCalledTimes(1);
+    expect(onConnect).toHaveBeenCalledTimes(2);
   });
 
   it('passes on that a chat was read on another device', () => {

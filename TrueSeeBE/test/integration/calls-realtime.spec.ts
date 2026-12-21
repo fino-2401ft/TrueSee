@@ -147,6 +147,23 @@ describe('calls over HTTP and Socket.IO', () => {
     expect((await ended).status).toBe(CallStatus.ENDED);
   });
 
+  it('stops ringing on the other devices once one has answered', async () => {
+    const first = await connect(callee);
+    const second = openSocket(callee.token);
+    await next(second, 'connect');
+    const devices = [first, second];
+    const ringing = devices.map((s) => next<CallDto>(s, 'call:incoming'));
+    const started = await post(caller, '', startBody()).expect(201);
+    const { id } = (started.body as CallTokenDto).call;
+    await Promise.all(ringing);
+
+    const answered = devices.map((s) => next<CallDto>(s, 'call:accepted'));
+    await post(callee, `/${id}/accept`).expect(201);
+    expect((await Promise.all(answered)).map((c) => c.id)).toEqual([id, id]);
+    await post(callee, `/${id}/accept`).expect(400);
+    second.disconnect();
+  });
+
   it('lets only one of accept and cancel win', async () => {
     await connect(callee);
     const started = await post(caller, '', startBody()).expect(201);

@@ -16,6 +16,8 @@ export type ChatSocketHandlers = {
   onReceipt?: (payload: ReceiptPayload) => void;
   /** This member read a chat, here or on their other device. */
   onConversationRead?: (payload: { conversationId: string }) => void;
+  /** Connected, for the first time or again. */
+  onConnect?: () => void;
   /** Connected again: events may have been missed in between. */
   onReconnect?: () => void;
   onCallIncoming?: (call: CallRecord) => void;
@@ -99,6 +101,7 @@ export function createChatSocket(
         for (const conversationId of joined) {
           next.emit('conversation:join', { conversationId });
         }
+        notify((h) => h.onConnect?.());
         if (connectedBefore) notify((h) => h.onReconnect?.());
         connectedBefore = true;
       });

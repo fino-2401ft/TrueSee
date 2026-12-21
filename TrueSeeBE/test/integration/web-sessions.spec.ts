@@ -225,15 +225,21 @@ describe('web and phone sessions', () => {
     }
   });
 
-  it('does not count a browser as able to answer a call', async () => {
+  it('counts a phone or a browser as able to answer a call', async () => {
     const phone = await signUpOnPhone();
     const web = await signInOnWeb(phone.credentials);
     const gateway = app.get(ChatGateway);
-    const browser = await connect(web.token);
-    expect(await gateway.canAnswerCalls(phone.user.id)).toBe(false);
-    const mobile = await connect(phone.tokens.accessToken);
-    expect(await gateway.canAnswerCalls(phone.user.id)).toBe(true);
-    browser.disconnect();
-    mobile.disconnect();
+    for (const token of [web.token, phone.tokens.accessToken]) {
+      expect(await gateway.canAnswerCalls(phone.user.id)).toBe(false);
+      const socket = await connect(token);
+      expect(await gateway.canAnswerCalls(phone.user.id)).toBe(true);
+      const left = new Promise<void>((resolve) => {
+        gateway.server.sockets
+          .get(socket.id ?? '')
+          ?.on('disconnect', () => resolve());
+      });
+      socket.disconnect();
+      await left;
+    }
   });
 });

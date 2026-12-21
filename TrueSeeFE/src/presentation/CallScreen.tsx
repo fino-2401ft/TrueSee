@@ -9,22 +9,23 @@ import {
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  AudioSession,
-  LiveKitRoom,
-  VideoTrack,
-  isTrackReference,
-  useLocalParticipant,
-  useRemoteParticipants,
-  useTracks,
-} from '@livekit/react-native';
 import { Track } from 'livekit-client';
 import {
   JOIN_GIVE_UP_MS,
   PEER_LOST_MS,
   RING_GIVE_UP_MS,
   callEndedLabel,
+  type CallTokenPayload,
 } from '../domain/call';
+import {
+  CallVideo,
+  LiveKitRoom,
+  isTrackReference,
+  startCallAudio,
+  useLocalParticipant,
+  useRemoteParticipants,
+  useTracks,
+} from './callMedia';
 import { useDeps } from './deps';
 import { lightColors as colors, space, type } from '../theme/tokens';
 
@@ -77,11 +78,7 @@ function CallRoomBody({
       {isVideo ? (
         <View style={[styles.remoteStage, { minHeight: height * 0.55 }]}>
           {remoteCameras[0] && isTrackReference(remoteCameras[0]) ? (
-            <VideoTrack
-              trackRef={remoteCameras[0]}
-              style={styles.remoteVideo}
-              zOrder={0}
-            />
+            <CallVideo trackRef={remoteCameras[0]} />
           ) : (
             <View style={styles.placeholder}>
               <Ionicons name="person" size={64} color="#9CA3AF" />
@@ -90,13 +87,7 @@ function CallRoomBody({
           )}
           {localCamera && isTrackReference(localCamera) ? (
             <View style={styles.localPip}>
-              {/* Android draws video surfaces in zOrder, not in view order. */}
-              <VideoTrack
-                trackRef={localCamera}
-                style={styles.localVideo}
-                zOrder={1}
-                mirror
-              />
+              <CallVideo trackRef={localCamera} mine />
             </View>
           ) : null}
         </View>
@@ -160,8 +151,6 @@ export function CallScreen(): React.JSX.Element {
   const router = useRouter();
   const params = useLocalSearchParams<{
     id: string;
-    token?: string;
-    url?: string;
     media?: string;
     peer?: string;
     role?: string;
@@ -172,17 +161,16 @@ export function CallScreen(): React.JSX.Element {
     ? decodeURIComponent(String(params.peer))
     : 'Peer';
   const role = params.role === 'caller' ? 'caller' : 'callee';
-  const [token] = useState(params.token ? String(params.token) : '');
-  const [livekitUrl] = useState(params.url ? String(params.url) : '');
-  const [phase, setPhase] = useState<Phase>(() => {
-    if (!token || !livekitUrl) return 'error';
-    return role === 'caller' ? 'ringing' : 'connecting';
-  });
+  const [room, setRoom] = useState<CallTokenPayload | null>(null);
+  const [phase, setPhase] = useState<Phase>(
+    role === 'caller' ? 'ringing' : 'connecting',
+  );
   const [notice, setNotice] = useState('');
   const [peerPresent, setPeerPresent] = useState(false);
   const focused = useIsFocused();
   const overRef = useRef(false);
-  useKeepAwake();
+  // The browser can refuse this; the call goes on without it.
+  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
 
   /** Shows why the call is over; leaving the room stops camera and mic. */
   const showOver = useCallback((next: 'ended' | 'error', label: string) => {
@@ -203,9 +191,33 @@ export function CallScreen(): React.JSX.Element {
   );
 
   useEffect(() => {
-    void AudioSession.startAudioSession();
+    let cancelled = false;
+    void deps.joinCall(callId).then((result) => {
+      if (cancelled) return;
+      if (result.kind !== 'ok') {
+        showOver(
+          'error',
+          result.kind === 'error'
+            ? result.message
+            : 'Could not join the call. Check your connection and try again.',
+        );
+        return;
+      }
+      setRoom(result.data);
+      // On a page opened again the call can already be answered.
+      if (result.data.call.status !== 'RINGING') {
+        setPhase((cur) => (cur === 'ringing' ? 'connecting' : cur));
+      }
+    });
     return () => {
-      void AudioSession.stopAudioSession();
+      cancelled = true;
+    };
+  }, [callId, deps, showOver]);
+
+  useEffect(() => {
+    const stopAudio = startCallAudio();
+    return () => {
+      stopAudio();
       // Answered on a locked phone: lock the rest of the app again.
       deps.push.showOverLockScreen(false);
     };
@@ -213,6 +225,17 @@ export function CallScreen(): React.JSX.Element {
 
   useEffect(() => {
     return deps.subscribeChatSocket({
+      // An answer or a refusal is lost while the socket is not connected.
+      onConnect: () => {
+        void deps.joinCall(callId).then((result) => {
+          if (result.kind === 'ok' && result.data.call.status !== 'RINGING') {
+            setPhase((cur) => (cur === 'ringing' ? 'connecting' : cur));
+          }
+          if (result.kind === 'error' && result.code === 'CALL_INVALID_STATE') {
+            showOver('ended', callEndedLabel('ENDED', role));
+          }
+        });
+      },
       onCallAccepted: (call) => {
         if (call.id !== callId) return;
         setPhase((cur) => (cur === 'ringing' ? 'connecting' : cur));
@@ -262,15 +285,17 @@ export function CallScreen(): React.JSX.Element {
   }, [endCall]);
   useEffect(() => () => endOnLeave.current(), []);
 
+  const leave = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/messenger');
+  }, [router]);
+
   // Only the visible screen may navigate: a new call can open on top of it.
   useEffect(() => {
     if (phase !== 'ended' || !focused) return;
-    const timer = setTimeout(() => {
-      if (router.canGoBack()) router.back();
-      else router.replace('/messenger');
-    }, ENDED_NOTICE_MS);
+    const timer = setTimeout(leave, ENDED_NOTICE_MS);
     return () => clearTimeout(timer);
-  }, [focused, phase, router]);
+  }, [focused, leave, phase]);
 
   const onDisconnected = useCallback(() => endCall(), [endCall]);
   const onError = useCallback(
@@ -281,7 +306,9 @@ export function CallScreen(): React.JSX.Element {
       endCall(
         denied
           ? 'Camera or microphone permission was denied. Enable it in Settings and try again.'
-          : 'Could not connect the call. Check your connection and try again.',
+          : err.name === 'NotFoundError'
+            ? 'No microphone or camera was found.'
+            : 'Could not connect the call. Check your connection and try again.',
         'error',
       );
     },
@@ -308,7 +335,7 @@ export function CallScreen(): React.JSX.Element {
     return (
       <View style={styles.center}>
         <Text style={styles.errorText}>{notice || 'Call unavailable'}</Text>
-        <Pressable onPress={() => router.back()} style={styles.backLink}>
+        <Pressable onPress={leave} style={styles.backLink}>
           <Text style={styles.backLinkText}>Go back</Text>
         </Pressable>
       </View>
@@ -320,23 +347,25 @@ export function CallScreen(): React.JSX.Element {
       <View style={styles.topBar}>
         <Text style={styles.statusLabel}>{statusText(phase, peerName)}</Text>
       </View>
-      <LiveKitRoom
-        serverUrl={livekitUrl}
-        token={token}
-        connect
-        audio
-        video={isVideo}
-        options={roomOptions}
-        onDisconnected={onDisconnected}
-        onError={onError}
-      >
-        <CallRoomBody
-          isVideo={isVideo}
-          peerName={peerName}
-          onEnd={() => endCall()}
-          onPeerPresence={onPeerPresence}
-        />
-      </LiveKitRoom>
+      {room ? (
+        <LiveKitRoom
+          serverUrl={room.livekitUrl}
+          token={room.token}
+          connect
+          audio
+          video={isVideo}
+          options={roomOptions}
+          onDisconnected={onDisconnected}
+          onError={onError}
+        >
+          <CallRoomBody
+            isVideo={isVideo}
+            peerName={peerName}
+            onEnd={() => endCall()}
+            onPeerPresence={onPeerPresence}
+          />
+        </LiveKitRoom>
+      ) : null}
     </View>
   );
 }
@@ -368,7 +397,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#111827',
   },
-  remoteVideo: { width: '100%', height: '100%' },
   localPip: {
     position: 'absolute',
     right: 12,
@@ -380,7 +408,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#fff',
   },
-  localVideo: { width: '100%', height: '100%' },
   placeholder: {
     flex: 1,
     alignItems: 'center',

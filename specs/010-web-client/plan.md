@@ -12,7 +12,7 @@ Domain, application and most of presentation are reused. Browser differences sit
 | Session | SecureStore | HttpOnly cookie + memory | Scripts cannot read the refresh token |
 | Local data | expo-sqlite | IndexedDB | expo-sqlite on the web needs cross-origin isolation headers, which complicate loading Cloudinary media |
 | Upload | React Native file parts | `Blob` | Browsers cannot send `{ uri, type, name }` |
-| Calls | `@livekit/react-native` | `livekit-client` | The native SDK has no browser build |
+| Calls | `@livekit/react-native` | `@livekit/components-react` | The native SDK has no browser build, and takes its hooks from this package |
 | Model | onnxruntime-react-native | onnxruntime-web | Same ONNX file |
 | Face detection | ML Kit | YuNet on onnxruntime-web | ML Kit has no browser version; YuNet is 233 KB and needs no second runtime, unlike MediaPipe. Boxes differ, so scores must be compared |
 | Push | FCM | none; Socket.IO while open | Web Push is out of scope |
@@ -35,6 +35,7 @@ Domain, application and most of presentation are reused. Browser differences sit
 | `react-native-web` | ~0.21.4 | React Native components in the browser; version set by Expo SDK 58 | MIT |
 | `@expo/metro-runtime` | ~58.0.17 | Metro web runtime, required by Expo Router | MIT |
 | `onnxruntime-web` | 1.24.3 | Runs the deepfake and face models in the browser; same version as on the phone | MIT |
+| `@livekit/components-react` | 2.9.26 | Call room and video in the browser; already installed by `@livekit/react-native` | Apache-2.0 |
 | `fake-indexeddb` | 6.2.9 (tests only) | Runs the local store tests on IndexedDB in Jest | Apache-2.0 |
 
 The YuNet model file (`face_detection_yunet_2023mar.onnx`, OpenCV Zoo, MIT) is in `assets/models`.
@@ -84,7 +85,5 @@ browser calls a real clip fake. A check took 7 to 11 s, against 15 to 26 s on th
 
 - **Session change touches the live app.** Existing rows become `MOBILE`, so signed-in phones stay
   signed in.
-- **A web-only member looks reachable for calls** once the socket connects. Before step 5 the server
-  must not count web sockets as able to answer.
 - **The host may sleep when idle**, so the first page load can be slow when the server serves the
   web files.

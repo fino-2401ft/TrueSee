@@ -386,6 +386,17 @@ describe('CallsService', () => {
       expect(pushedKinds()).toEqual(['CALL', 'CALL']);
     });
 
+    it('stops the ringing phone when the browser answers or declines', async () => {
+      const answered = await startCall();
+      await service.accept(calleeId, answered, emit, 'WEB');
+      expect(pushedKinds()).toEqual(['CALL', 'CALL_TAKEN']);
+      await service.end(callerId, answered, emit);
+
+      push.notify.mockClear();
+      await service.reject(calleeId, await startCall(), emit, 'WEB');
+      expect(pushedKinds()).toEqual(['CALL', 'CALL_TAKEN']);
+    });
+
     it('declines with the pushed token, once, and with no other token', async () => {
       const id = await startCall();
       const { declineToken } = push.notify.mock.calls[0]?.[0] as {

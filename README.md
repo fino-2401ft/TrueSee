@@ -254,8 +254,9 @@ local work: Safari refuses the sign-in cookie without HTTPS.
 
 Signing in, the feed, posts, comments, stories, profiles, search, notifications and chat work, in step
 with the phone. Posts, stories and messages written offline are sent later if the page stays open. The
-deepfake check runs in the browser with the phone's model, and the clip is not uploaded. Calls are not
-available in the browser yet. Progress: [`specs/010-web-client/tasks.md`](./specs/010-web-client/tasks.md).
+deepfake check runs in the browser with the phone's model, and the clip is not uploaded. Voice and video
+calls work between browsers and phones while the page is open; they need the `LIVEKIT_*` settings, and
+HTTPS outside `localhost`. Progress: [`specs/010-web-client/tasks.md`](./specs/010-web-client/tasks.md).
 
 ## 5. Quality checks
 

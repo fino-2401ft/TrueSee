@@ -6,6 +6,7 @@ import {
   ConversationType,
   type Call,
   type CallMediaType,
+  type SessionClientType,
 } from '../generated/prisma/client.js';
 import { AppError } from '../common/app-error.js';
 import { ErrorCode } from '../common/error-codes.js';
@@ -219,6 +220,18 @@ export class CallsService {
     };
   }
 
+  /**
+   * Stops the ringing on the callee's phone after an answer in the browser. A
+   * closed app gets no socket event; the phone that answers stops by itself.
+   */
+  private stopRingingPhone(
+    call: CallWithUsers,
+    answeredOn: SessionClientType,
+  ): void {
+    if (answeredOn !== 'WEB') return;
+    void this.push.notify({ kind: 'CALL_TAKEN', ...this.pushDetails(call) });
+  }
+
   /** Stops the ringing on the callee's phone and leaves a missed call there. */
   private pushMissed(call: CallWithUsers): void {
     void this.push.notify({ kind: 'CALL_MISSED', ...this.pushDetails(call) });
@@ -337,6 +350,7 @@ export class CallsService {
     userId: string,
     callId: string,
     emit: (event: string, userId: string, payload: unknown) => void,
+    answeredOn: SessionClientType = 'MOBILE',
   ): Promise<CallTokenDto> {
     this.requireLiveKit();
     const call = await this.repository.findById(callId);
@@ -370,6 +384,7 @@ export class CallsService {
     const dto = this.toDto(updated);
     emit('call:accepted', call.callerId, dto);
     emit('call:accepted', call.calleeId, dto);
+    this.stopRingingPhone(updated, answeredOn);
     const tokens = await this.createLiveKitToken(updated, userId);
     return { call: dto, token: tokens.token, livekitUrl: tokens.livekitUrl };
   }
@@ -378,6 +393,7 @@ export class CallsService {
     userId: string,
     callId: string,
     emit: (event: string, userId: string, payload: unknown) => void,
+    answeredOn: SessionClientType = 'MOBILE',
   ): Promise<CallDto> {
     const call = await this.repository.findById(callId);
     if (!call) {
@@ -410,6 +426,7 @@ export class CallsService {
     const dto = this.toDto(updated);
     emit('call:rejected', call.callerId, dto);
     emit('call:rejected', call.calleeId, dto);
+    this.stopRingingPhone(updated, answeredOn);
     void this.rooms.close(updated.livekitRoomName);
     return dto;
   }
