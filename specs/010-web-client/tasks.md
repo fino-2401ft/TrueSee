@@ -1,0 +1,52 @@
+# Tasks: Web Client
+
+Each step ends with a report and waits for the owner.
+
+## Step 1: Web shell (US1)
+
+- [X] T001 Amend `prd.md` (1.4) and the constitution (2.0.0)
+- [X] T002 Add `react-dom`, `react-native-web` and `@expo/metro-runtime`
+- [X] T003 Move native adapters behind `AppPlatform` (FR-001)
+- [X] T004 Add `platform.web.ts`, `pushNotifications.web.ts` and `CallScreen.web.tsx` (FR-009)
+- [X] T005 Limit the width of the sign-in and sign-up forms
+- [X] T006 Test that the web platform loads without native modules
+- [ ] T007 Install the Android app from this branch and check sign-in, chat, a call and the deepfake check
+
+## Step 2: Sessions on two devices (US2)
+
+- [ ] T010 Integration tests: phone and web sessions side by side, same type replaced, push token kept (FR-002, FR-003)
+- [ ] T011 `AuthSession.clientType` and migration
+- [ ] T012 Refresh cookie and CSRF protection, with tests (FR-004)
+- [ ] T013 CORS allowlist for REST and Socket.IO, with tests (FR-005)
+- [ ] T014 Web session store and refresh with one tab at a time (FR-007)
+- [ ] T015 Serve the web build from NestJS
+
+## Step 3: Social features (US3)
+
+- [ ] T020 Browser media picker and Blob upload
+- [ ] T021 Shared confirm and notice dialogs (`Alert.alert` shows nothing on the web)
+- [ ] T022 Wide layout with a side bar
+- [ ] T023 Check feed, posts, comments, profiles, search, stories and notifications
+
+## Step 4: Chat and offline (US4)
+
+- [ ] T030 IndexedDB store with the same tests as the SQLite contract (FR-006)
+- [ ] T031 One tab drains the queue (FR-007)
+- [ ] T032 `conversation:read` event and client handling (FR-008)
+- [ ] T033 End-to-end check: offline message, two devices, no duplicate (SC-003)
+
+## Step 5: Calls (US5)
+
+- [ ] T040 Browser call screen with `livekit-client`
+- [ ] T041 Stop ringing on the other device; test both directions
+
+## Step 6: Deepfake check (US6)
+
+- [ ] T050 Browser frames, face crop and ONNX scoring
+- [ ] T051 Compare scores with the mobile pipeline (FR-010)
+
+## Step 7: Release
+
+- [ ] T060 Web build in CI and Playwright smoke tests (SC-001)
+- [ ] T061 Browser matrix, bundle size and load time (SC-004)
+- [ ] T062 Deploy and update the documentation

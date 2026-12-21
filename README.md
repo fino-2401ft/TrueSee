@@ -79,6 +79,7 @@ Built using **Spec-Driven Development (SDD)** (`specs/` + `.specify/`), covering
 | **Spec 007: Voice/Video Calls** | [`specs/007-voice-video-calls/spec.md`](./specs/007-voice-video-calls/spec.md) | 1-1 LiveKit WebRTC calls, short-lived Room JWT (`15m`), 20s ring timeout, call history. |
 | **Spec 008: Catch-Up & FCM** | [`specs/008-catchup-social-fcm/spec.md`](./specs/008-catchup-social-fcm/spec.md) | Cursor catch-up sync, user search, stories, and native Android FCM push (`truesee-push`). |
 | **Spec 009: Hybrid Recommendations** | [`specs/009-hybrid-recommendations/spec.md`](./specs/009-hybrid-recommendations/spec.md) | Adaptive real-time `For You` feed + `People You May Know` discovery + `seed-recommendations.ts`. |
+| **Spec 010: Web Client** | [`specs/010-web-client/spec.md`](./specs/010-web-client/spec.md) | In progress: browser version from the same Expo code. |
 | **AI Collaboration Log** | [`docs/AI_COLLABORATION_LOG.md`](./docs/AI_COLLABORATION_LOG.md) | Evidence-backed log of constraints, rejected AI code, defect fixes, and CI verification. |
 | **Automated CI Pipeline** | [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) | Parallel `backend` (`postgres:18-alpine`, migrations ×2, unit + integration tests) & `mobile` jobs. |
 | **Fastlane Release Pipeline** | [`.github/workflows/release-android.yml`](./.github/workflows/release-android.yml) | Signed APK/AAB build via Fastlane, `apksigner` verification, and GitHub Releases publishing. |
@@ -235,6 +236,19 @@ npm run android          # builds and installs the development build
 
 `npm ci` applies the native patches in `TrueSeeFE/patches/` automatically. After changing `.env`,
 restart the bundler (`npm start`) so updated `EXPO_PUBLIC_*` values are inlined.
+
+## 4b. Web version (in progress)
+
+The web app is built from the same code as the mobile app (`TrueSeeFE/`):
+
+```powershell
+cd TrueSeeFE
+npm run web              # development server in the browser
+npm run web:build        # static files in TrueSeeFE/dist
+```
+
+So far only the sign-in and sign-up screens open. Signing in does not work in the browser yet, because
+the API does not accept requests from web pages. Progress: [`specs/010-web-client/tasks.md`](./specs/010-web-client/tasks.md).
 
 ## 5. Quality checks
 
