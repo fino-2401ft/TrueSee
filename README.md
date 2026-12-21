@@ -17,7 +17,7 @@
 
 **TrueSee** is a cross-platform mobile social networking and messaging application (**React Native 0.88 + Expo SDK 58 + NestJS 12 + PostgreSQL 18**) built around three engineering pillars: **privacy-preserving on-device deepfake awareness**, **Offline-First SQLite WAL synchronization**, and **real-time Adaptive Hybrid Filtering recommendations** — deployed continuously to **Render PaaS** with signed Android APKs published automatically via **Fastlane & GitHub Actions**.
 
-> **Quick Links:** [Download Latest Signed APK (`milestone-3`)](https://github.com/fino-2401ft/TrueSee/releases/latest) · [Live Render Health Probe](https://truesee.onrender.com/api/v1/health) · [Adaptive Hybrid Recommendations](#adaptive-hybrid-filtering-recommendation-system) · [CI/CD & Cloud Pipeline](#6-automated-android-release-fastlane-cicd--cloud-deployment) · [Benchmark Results](#quantitative-on-device-deepfake-benchmarks)
+> **Quick Links:** [Download Latest Signed APK (`milestone-4`)](https://github.com/fino-2401ft/TrueSee/releases/latest) · [Live Render Health Probe](https://truesee.onrender.com/api/v1/health) · [Adaptive Hybrid Recommendations](#adaptive-hybrid-filtering-recommendation-system) · [CI/CD & Cloud Pipeline](#6-automated-android-release-fastlane-cicd--cloud-deployment) · [Benchmark Results](#quantitative-on-device-deepfake-benchmarks)
 
 ---
 
@@ -78,7 +78,8 @@ Built using **Spec-Driven Development (SDD)** (`specs/` + `.specify/`), covering
 | **Spec 006: Messenger & Group** | [`specs/006-messenger-group-chat/spec.md`](./specs/006-messenger-group-chat/spec.md) | Direct & group chat, Socket.IO `/chat`, delivery/read receipts, offline SQLite queue. |
 | **Spec 007: Voice/Video Calls** | [`specs/007-voice-video-calls/spec.md`](./specs/007-voice-video-calls/spec.md) | 1-1 LiveKit WebRTC calls, short-lived Room JWT (`15m`), 20s ring timeout, call history. |
 | **Spec 008: Catch-Up & FCM** | [`specs/008-catchup-social-fcm/spec.md`](./specs/008-catchup-social-fcm/spec.md) | Cursor catch-up sync, user search, stories, and native Android FCM push (`truesee-push`). |
-| **Hybrid Recommendations** | [`TrueSeeBE/src/recommendations/`](./TrueSeeBE/src/recommendations/) | Adaptive real-time `For You` feed + `People You May Know` discovery + `seed-recommendations.ts`. |
+| **Spec 009: Hybrid Recommendations** | [`specs/009-hybrid-recommendations/spec.md`](./specs/009-hybrid-recommendations/spec.md) | Adaptive real-time `For You` feed + `People You May Know` discovery + `seed-recommendations.ts`. |
+| **AI Collaboration Log** | [`docs/AI_COLLABORATION_LOG.md`](./docs/AI_COLLABORATION_LOG.md) | Evidence-backed log of constraints, rejected AI code, defect fixes, and CI verification. |
 | **Automated CI Pipeline** | [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) | Parallel `backend` (`postgres:18-alpine`, migrations ×2, unit + integration tests) & `mobile` jobs. |
 | **Fastlane Release Pipeline** | [`.github/workflows/release-android.yml`](./.github/workflows/release-android.yml) | Signed APK/AAB build via Fastlane, `apksigner` verification, and GitHub Releases publishing. |
 
@@ -102,6 +103,7 @@ TrueSee/
 │   └── release-android.yml        # Fastlane signed APK/AAB release & GitHub Releases
 ├── docker-compose.yml             # Local PostgreSQL 18 (truesee + truesee_test)
 ├── docs/
+│   ├── AI_COLLABORATION_LOG.md    # Verified AI delegation, audits, fixes & CI evidence
 │   ├── figures/                   # Architecture & CI/CD diagrams
 │   └── screenshots/               # 12 real Android device screenshots
 ├── models/                        # Training, calibration, DFDC eval & ONNX export
@@ -261,7 +263,7 @@ Pushing a tag matching `milestone-*` or `v*` (or running manually via **Actions 
 2. Sets up Ruby & Fastlane **after** the JS quality gate (so `vendor/bundle/` gems are never linted by ESLint).
 3. Normalizes `EXPO_PUBLIC_API_BASE_URL` (trimming trailing `/` or `/health`), sets `EXPO_PUBLIC_APP_ENV=development` (matching `src/infrastructure/config.ts`), and runs `npx expo prebuild --platform android --no-install` — our inline config plugin inside [`TrueSeeFE/app.config.ts`](./TrueSeeFE/app.config.ts) (`injectReleaseSigning` / `withReleaseSigning`) injects `signingConfigs.release` reading `MYAPP_UPLOAD_*` Gradle properties while local builds fall back to `debug.keystore`.
 4. Decodes the PKCS12 keystore from GitHub Secrets, builds and signs `TrueSee_<tag>_Android.apk` (and optional `.aab`) via [`TrueSeeFE/fastlane/Fastfile`](./TrueSeeFE/fastlane/Fastfile).
-5. Verifies the APK signature with `apksigner verify --verbose`, uploads artifacts, publishes directly to **[GitHub Releases (`milestone-3`)](https://github.com/fino-2401ft/TrueSee/releases/latest)**, and deletes all temporary sensitive files (`if: always()`).
+5. Verifies the APK signature with `apksigner verify --verbose`, uploads artifacts, publishes directly to **[GitHub Releases (`milestone-4`)](https://github.com/fino-2401ft/TrueSee/releases/latest)**, and deletes all temporary sensitive files (`if: always()`).
 
 Backend continuous deployment runs on **Render PaaS** (`https://truesee.onrender.com/api/v1/health` → `{"status":"ok","database":"up"}`) with fail-fast Zod startup validation and PostgreSQL 18.
 
