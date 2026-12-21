@@ -35,7 +35,8 @@ export type PushPayload = PushBase &
         declineToken: string;
       }
     | {
-        kind: 'CALL_MISSED';
+        /** `CALL_TAKEN`: answered or declined in the browser. */
+        kind: 'CALL_MISSED' | 'CALL_TAKEN';
         callId: string;
         conversationId: string;
         mediaType: string;
@@ -73,7 +74,9 @@ export class PushService {
           const result = await this.fcm.send(
             token,
             data,
-            payload.kind === 'CALL' ? CALL_TTL_SECONDS : DAY_SECONDS,
+            payload.kind === 'CALL' || payload.kind === 'CALL_TAKEN'
+              ? CALL_TTL_SECONDS
+              : DAY_SECONDS,
           );
           if (result === 'unregistered') {
             await this.devices.deleteByToken(token);

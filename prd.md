@@ -3,13 +3,15 @@
 **Phiên bản:** 1.4  
 **Trạng thái:** As-Built Sync (Đồng bộ với bản bàn giao Milestone 4 --- giữ nguyên lịch sử Baseline v1.3)  
 **Ngôn ngữ:** Tiếng Việt  
-**Định hướng:** Ứng dụng mobile mạng xã hội và nhắn tin, làm theo từng phase nhỏ. Nhận dạng deepfake dùng mô hình pretrained on-device (`truesee_b0.onnx`, đã triển khai) và tùy chọn server Large (Planned); clip tối đa 10 giây. Đã mở rộng thêm Stories 24h (`Spec 008`), Adaptive Hybrid Recommendations (`Spec 009`), Fastlane Android CI/CD và Render Cloud.
+**Định hướng:** Ứng dụng đa nền tảng (Android, iOS và web) mạng xã hội và nhắn tin, làm theo từng phase nhỏ. Nhận dạng deepfake dùng mô hình pretrained on-device (`truesee_b0.onnx`, đã triển khai) và tùy chọn server Large (Planned); clip tối đa 10 giây. Đã mở rộng thêm Stories 24h (`Spec 008`), Adaptive Hybrid Recommendations (`Spec 009`), Fastlane Android CI/CD và Render Cloud.
 
 ### Thay đổi so với 1.3 (Đồng bộ thực tế triển khai)
 
 - Mở rộng phạm vi có kiểm soát sau các phase nền tảng: bổ sung **Stories 24h** (`Spec 008`) và **Adaptive Hybrid Filtering Recommendations (`For You` & `People You May Know`)** (`Spec 009`), cùng pipeline **Fastlane Android CI/CD** & triển khai backend **Render Cloud**.
 - Cập nhật trạng thái Phase 15 Deepfake: **On-device Small (`truesee_b0.onnx`, EfficientNet-B0 B0-mix FP32) đã hoàn thành & kiểm định**; **Server Large giữ trạng thái Planned / Deferred** theo [`docs/deepfake-model-strategy.md`](./docs/deepfake-model-strategy.md) (chưa có module/endpoint server Large trong `TrueSeeBE/src/`).
 - Đồng bộ mô hình dữ liệu mục 8.1 khớp 100% với `TrueSeeBE/prisma/schema.prisma` (21 models), bổ sung danh sách REST endpoints thực tế tại mục 10.1 và cập nhật trạng thái `[x]` / `[ ] (Planned)` tại mục 13.
+- Thêm phiên bản web (Phase 17), làm từ chính code mobile bằng Expo Web, dùng chung backend và tài khoản.
+- Mỗi tài khoản có tối đa một phiên trên điện thoại và một phiên trên web cùng lúc.
 
 ### Thay đổi so với 1.2
 
@@ -23,7 +25,7 @@
 
 ### Thay đổi kế thừa từ 1.0
 
-- Chỉ làm mobile. Không làm phiên bản web.
+- Chỉ làm mobile. Không làm phiên bản web. *(Đã thay đổi ở bản 1.4.)*
 - Quan hệ người dùng là theo dõi một chiều, không cần duyệt.
 - Quyền riêng tư được cấu hình riêng cho từng bài viết: `PUBLIC` (mặc định) hoặc `FOLLOWERS`.
 - Đăng bài viết cũng lưu offline và tự đồng bộ khi có mạng.
@@ -57,7 +59,7 @@
 
 Ứng dụng theo hướng **offline-capable** cho đăng bài và nhắn tin. Người dùng vẫn xem dữ liệu đã lưu trên máy, soạn bài và soạn tin khi offline. Tải bảng tin mới, nhận tin từ người khác và gọi điện cần Internet.
 
-Sản phẩm chỉ có ứng dụng mobile iOS và Android. Không xây dựng phiên bản web.
+Sản phẩm có ứng dụng mobile iOS và Android, và phiên bản web cho người dùng đã đăng nhập (Phase 17). Tất cả dùng chung một code base và một backend.
 
 ### 1.2. Nguyên tắc phạm vi
 
@@ -112,13 +114,14 @@ Cursor Agent phải tuân thủ stack sau, trừ khi repository hiện tại đ�
 | --- | --- |
 | Mobile app | React Native + TypeScript |
 | Mobile tooling | Expo Development Build (không dùng Expo Go nếu native module không tương thích) |
+| Web app | Expo Web (react-native-web), chung code với mobile |
 | Backend | NestJS + TypeScript |
 | API | REST API |
 | Realtime | Socket.IO |
 | Database phía server | PostgreSQL |
 | ORM | Prisma |
 | Lưu media | Cloudinary |
-| Local database | SQLite |
+| Local database | SQLite; IndexedDB trên web |
 | Video/voice call | LiveKit + WebRTC, chỉ ở phase gọi |
 | Deepfake inference fallback | Backend inference service, chỉ ở phase 15 và chỉ khi người dùng đồng ý upload |
 | Push notification | Firebase Cloud Messaging (FCM), chỉ ở phase thông báo |
@@ -128,7 +131,7 @@ Cursor Agent phải tuân thủ stack sau, trừ khi repository hiện tại đ�
 | Testing | Jest; Detox cho E2E mobile khi môi trường cho phép |
 | CI | GitHub Actions |
 
-Không thêm ứng dụng web, Next.js, React web hay trang quản trị web.
+Không tạo code base web riêng (Next.js, React web) và không làm trang quản trị web.
 
 ### 3.1. Quy tắc sử dụng dịch vụ
 
@@ -139,7 +142,7 @@ Không thêm ứng dụng web, Next.js, React web hay trang quản trị web.
 - Cloudinary lưu ảnh và video được tải lên. Không dùng Cloudinary để truyền luồng cuộc gọi.
 - LiveKit chỉ phụ trách cuộc gọi thoại/video. Không tự xây dựng giao thức WebRTC từ đầu. Không tích hợp LiveKit trước phase gọi.
 - Không lưu password dạng plain text.
-- Không lưu access token hoặc refresh token trong SQLite dạng không mã hóa. Dùng SecureStore, Keychain hoặc Keystore qua giải pháp phù hợp với Expo.
+- Không lưu access token hoặc refresh token trong SQLite dạng không mã hóa. Dùng SecureStore, Keychain hoặc Keystore qua giải pháp phù hợp với Expo. Trên web, refresh token nằm trong cookie HttpOnly và access token chỉ nằm trong bộ nhớ.
 - Không triển khai mã hóa đầu cuối. Kênh vận chuyển dùng HTTPS và kết nối realtime bảo vệ bằng session. Server vẫn đọc được nội dung để lưu, đồng bộ và kiểm tra quyền.
 
 ------------------------------------------------------------------------
@@ -191,7 +194,7 @@ Phase 14 không được bắt đầu trước khi phase 11 đạt tiêu chí th
 
 ### 4.3. Ngoài phạm vi
 
-- Ứng dụng web, trang marketing, hoặc trang quản trị web.
+- Trang marketing, trang quản trị web, hoặc trang web xem được khi chưa đăng nhập.
 - Mã hóa đầu cuối (E2EE) cho tin nhắn, bài viết, media hoặc cuộc gọi.
 - Kết bạn hai chiều, lời mời kết bạn, hoặc duyệt người theo dõi.
 - Gọi nhóm, livestream, hội nghị nhiều người.
@@ -1322,7 +1325,7 @@ Phase 14:
 
 Phase 15: một màn chọn clip và xem kết quả phân tích. Không đưa màn này vào navigation ở các phase trước.
 
-Không có route web.
+Phiên bản web dùng lại các màn hình trên, với bố cục cho màn hình rộng.
 
 ### 11.2. Trạng thái giao diện bắt buộc
 
@@ -1503,6 +1506,16 @@ Phase 14 chưa được bắt đầu khi phase 11 chưa được xác nhận.
 - [x] **Stories 24h (`specs/008-catchup-social-fcm/`):** đăng ảnh/video (kể cả offline), lượt xem (`StoryView`), thả cảm xúc (`StoryReaction`).
 - [x] **Adaptive Hybrid Filtering (`specs/009-hybrid-recommendations/`):** bảng tin `For You` (`GET /api/v1/recommendations/feed`, `α = min(0.65, signals/20)`, `cold_start` ↔ `hybrid`, lọc quyền `FOLLOWERS` trực tiếp trong SQL) và `People You May Know` (`GET /api/v1/recommendations/users`), kèm seed demo `npm run prisma:seed:demo`.
 
+### Phase 17 --- Phiên bản web
+
+- [ ] Web và app Android build được từ cùng một code base.
+- [ ] Đăng nhập trên web không làm điện thoại bị đăng xuất.
+- [ ] Token không nằm trong localStorage, sessionStorage hoặc IndexedDB.
+- [ ] Bài viết và tin nhắn tạo trên một thiết bị hiện trên thiết bị kia; gửi khi offline không tạo bản trùng.
+- [ ] Trạng thái đã đọc đồng bộ giữa web và điện thoại.
+- [ ] Gọi 1-1 được giữa web và điện thoại.
+- [ ] Kiểm tra deepfake Small chạy trong trình duyệt, có so sánh điểm với bản mobile.
+
 ------------------------------------------------------------------------
 
 ## 14. Kế hoạch triển khai
@@ -1660,6 +1673,20 @@ Chỉ bắt đầu khi được yêu cầu riêng, sau các phase nền tảng.
 
 **Xong khi:** có bản build kiểm thử và tài liệu triển khai local.
 
+### Phase 17 --- Phiên bản web
+
+Chủ dự án yêu cầu làm trước khi Phase 15 (model Large) và Phase 16 hoàn tất. Chia thành bảy bước, mỗi bước dừng để xác nhận:
+
+1. Khung web và tách phần native.
+2. Backend đa thiết bị: phiên mobile và phiên web, cookie, CORS.
+3. Mạng xã hội trên web.
+4. Chat, offline và đồng bộ trạng thái đã đọc.
+5. Gọi thoại và video.
+6. Deepfake trong trình duyệt.
+7. Triển khai và kiểm thử trên nhiều trình duyệt.
+
+Chi tiết: `specs/010-web-client/`.
+
 ------------------------------------------------------------------------
 
 ## 15. Hướng dẫn dành cho Cursor Agent
@@ -1667,7 +1694,7 @@ Chỉ bắt đầu khi được yêu cầu riêng, sau các phase nền tảng.
 1. Đọc hết PRD trước khi sửa code.
 2. Chỉ triển khai một phase. Không làm trước endpoint, bảng, màn hình hoặc dependency của phase sau.
 3. Không triển khai deepfake, LiveKit, FCM hoặc chat nhóm khi phase hiện tại chưa tới đó.
-4. Không làm ứng dụng web.
+4. Phiên bản web chỉ làm trong Phase 17, từ code `TrueSeeFE`. Không tạo dự án web riêng.
 5. Không làm mã hóa đầu cuối.
 6. Trước khi code một phase, đọc repository và báo cáo công nghệ, cấu trúc, phần đã có, phần còn thiếu so với phase đó, và xung đột với PRD. Chưa sửa file trong bước báo cáo này nếu người dùng chưa bảo triển khai.
 7. Không xóa hoặc viết lại code đang có nếu chưa chứng minh cần thiết.
@@ -1696,7 +1723,8 @@ Implement only the next uncompleted phase. Do not implement later phases
 in the same change. In particular, do not start group chat, push
 notifications, LiveKit calls, or on-device deepfake detection early.
 
-There is no web client and no end-to-end encryption.
+The web client (Phase 17) is built from the same Expo code. There is no
+end-to-end encryption.
 
 Before editing, inspect the repository and report:
 1. Current structure and technologies.
@@ -1750,7 +1778,7 @@ Wait for approval before implementing the next phase.
 
 Các câu hỏi mở của bản 1.0 được chốt như sau:
 
-1. **Có làm web trong phạm vi hiện tại không?** Không. Chỉ mobile iOS và Android.
+1. **Có làm web trong phạm vi hiện tại không?** Có, từ bản 1.4 (Phase 17), bằng Expo Web trên cùng code base.
 2. **Quan hệ người dùng là gì?** Theo dõi một chiều, có hiệu lực ngay, không duyệt. Không làm kết bạn.
 3. **Ai được xem bài?** Mỗi bài có visibility riêng: `PUBLIC` là mặc định, mọi người đã đăng nhập được xem; `FOLLOWERS` chỉ tác giả và người đang theo dõi tác giả được xem. Tên, avatar và bio vẫn hiện. Một tài khoản có thể có cả hai loại bài.
 4. **Cuộc gọi có làm ngay không?** Không. Làm sau khi chat offline 1-1 đạt tiêu chí thoát và được xác nhận.
@@ -1762,7 +1790,7 @@ Các câu hỏi mở của bản 1.0 được chốt như sau:
 Giả định còn lại:
 
 - PostgreSQL là database server duy nhất.
-- SQLite là database local trên mobile.
+- SQLite là database local trên mobile; web dùng IndexedDB.
 - Cloudinary lưu ảnh và video tải lên.
 - LiveKit chỉ dùng ở phase gọi 1-1.
 - Người xem bài và người chat đều đã đăng nhập. Không có khách xem công khai qua web.
@@ -1788,7 +1816,7 @@ Chưa cần chốt trước khi làm các phase đầu:
 
 **Cuộc gọi đứng sau chat offline.** Phase gọi chỉ mở khi chat 1-1 offline đã đạt tiêu chí và người dùng xác nhận. Chat nhóm làm trước cuộc gọi, và không gồm gọi nhóm.
 
-**Không có web và không có mã hóa đầu cuối.**
+**Web dùng chung code và backend với mobile.** Không có mã hóa đầu cuối.
 
 **Video tải lên dài tối đa 30 giây.** Giới hạn này không áp vào cuộc gọi.
 

@@ -108,6 +108,7 @@ export function LoginScreen({
                 autoComplete="email"
                 autoCorrect={false}
                 placeholder="ID or Email"
+                onSubmitEditing={() => void onSubmit()}
               />
 
               <AuthField
@@ -138,6 +139,7 @@ export function LoginScreen({
                 secureTextEntry={!showPassword}
                 autoComplete="password"
                 placeholder="Passkey"
+                onSubmitEditing={() => void onSubmit()}
               />
             </View>
 

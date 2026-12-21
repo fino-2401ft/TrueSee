@@ -79,6 +79,7 @@ Built using **Spec-Driven Development (SDD)** (`specs/` + `.specify/`), covering
 | **Spec 007: Voice/Video Calls** | [`specs/007-voice-video-calls/spec.md`](./specs/007-voice-video-calls/spec.md) | 1-1 LiveKit WebRTC calls, short-lived Room JWT (`15m`), 20s ring timeout, call history. |
 | **Spec 008: Catch-Up & FCM** | [`specs/008-catchup-social-fcm/spec.md`](./specs/008-catchup-social-fcm/spec.md) | Cursor catch-up sync, user search, stories, and native Android FCM push (`truesee-push`). |
 | **Spec 009: Hybrid Recommendations** | [`specs/009-hybrid-recommendations/spec.md`](./specs/009-hybrid-recommendations/spec.md) | Adaptive real-time `For You` feed + `People You May Know` discovery + `seed-recommendations.ts`. |
+| **Spec 010: Web Client** | [`specs/010-web-client/spec.md`](./specs/010-web-client/spec.md) | In progress: browser version from the same Expo code. |
 | **AI Collaboration Log** | [`docs/AI_COLLABORATION_LOG.md`](./docs/AI_COLLABORATION_LOG.md) | Evidence-backed log of constraints, rejected AI code, defect fixes, and CI verification. |
 | **Automated CI Pipeline** | [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) | Parallel `backend` (`postgres:18-alpine`, migrations ×2, unit + integration tests) & `mobile` jobs. |
 | **Fastlane Release Pipeline** | [`.github/workflows/release-android.yml`](./.github/workflows/release-android.yml) | Signed APK/AAB build via Fastlane, `apksigner` verification, and GitHub Releases publishing. |
@@ -119,6 +120,7 @@ TrueSee/
     ├── app.config.ts              # Dynamic Expo config + inline release signing plugin
     ├── assets/models/             # On-device EfficientNet-B0 ONNX model (truesee_b0.onnx)
     ├── fastlane/                  # Fastfile & Appfile (build_release_apk / build_release_aab)
+    ├── modules/truesee-network/   # Local native Android module (IPv4 first, connect timeout)
     ├── modules/truesee-push/      # Local native Android module (FCM background calls/messages)
     └── src/
         ├── domain/                # Pure business types & rules (0 UI/SDK imports)
@@ -235,6 +237,49 @@ npm run android          # builds and installs the development build
 
 `npm ci` applies the native patches in `TrueSeeFE/patches/` automatically. After changing `.env`,
 restart the bundler (`npm start`) so updated `EXPO_PUBLIC_*` values are inlined.
+
+## 4b. Web version
+
+The web app is built from the same code as the mobile app (`TrueSeeFE/`):
+
+```powershell
+cd TrueSeeFE
+npm run web              # development server in the browser
+npm run web:build        # static files in TrueSeeFE/dist
+```
+
+`npm run web` needs `WEB_ORIGINS=http://localhost:8081` in `TrueSeeBE/.env`, and calls the API on port
+3000 of the same computer. To let the backend serve the built web app itself, set
+`WEB_DIST_DIR=../TrueSeeFE/dist` and open `http://localhost:3000`. Use Edge, Chrome or Firefox for
+local work: Safari refuses the sign-in cookie without HTTPS.
+
+Signing in, the feed, posts, comments, stories, profiles, search, notifications and chat work, in step
+with the phone. Posts, stories and messages written offline are sent later if the page stays open. The
+deepfake check runs in the browser with the phone's model, and the clip is not uploaded. Voice and video
+calls work between browsers and phones while the page is open; they need the `LIVEKIT_*` settings, and
+HTTPS outside `localhost`. Progress: [`specs/010-web-client/tasks.md`](./specs/010-web-client/tasks.md).
+
+**Browser tests.** With the backend on port 3000 serving the built web app, run
+`npx playwright install` once and then `npm run test:e2e` in `TrueSeeFE/`. They cover sign-up, posts,
+chat and the deepfake screen in Chromium, Firefox and WebKit (the engine of Safari). They create
+accounts, so use a local database. `E2E_BACKEND_PORT` sets another port, and `E2E_CLIP=<file>` also
+checks a real clip.
+
+**Putting it online: Vercel for the web app, Render for the API (not done yet).**
+[`TrueSeeFE/vercel.json`](./TrueSeeFE/vercel.json) holds all web settings. Vercel passes `/api` on to
+Render, so the sign-in cookie belongs to the web address. The chat socket goes straight to Render.
+
+1. Tell the team, then deploy this backend on Render and run `npm run prisma:migrate`. Migration
+   `20261222000000_session_client_type` only adds a column; phones stay signed in.
+2. In Vercel, import the repository and set **Root Directory** to `TrueSeeFE`. Leave the other build
+   settings as they are; no environment variables are needed.
+3. On Render, set `WEB_ORIGINS=https://<your-app>.vercel.app` (no `/` at the end; separate several
+   with commas). Without it chat and incoming calls do not work. Preview deployments have other
+   addresses, so use the production address.
+4. Publish a new APK: older ones keep ringing after a call is answered in the browser.
+
+If the API moves, change its address in both places in `vercel.json`. The backend can also serve the web
+app itself: build it and set `WEB_DIST_DIR=../TrueSeeFE/dist`.
 
 ## 5. Quality checks
 

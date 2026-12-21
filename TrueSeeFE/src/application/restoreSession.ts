@@ -6,13 +6,14 @@ const RESTORE_TIMEOUT_MS = 3_000;
 export function createRestoreSession(
   sessionStore: SessionStore,
   authStore: AuthStore,
+  timeoutMs = RESTORE_TIMEOUT_MS,
 ) {
   return async function restoreSession(): Promise<void> {
     authStore.getState().setRestoring();
     const timed = Promise.race([
       sessionStore.load(),
       new Promise<null>((resolve) =>
-        setTimeout(() => resolve(null), RESTORE_TIMEOUT_MS),
+        setTimeout(() => resolve(null), timeoutMs),
       ),
     ]);
     const session = await timed;

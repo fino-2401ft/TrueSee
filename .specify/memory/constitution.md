@@ -1,32 +1,27 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 1.1.0 → 1.2.0 (MINOR)
-Bump rationale: Owner-confirmed dual-model deepfake path — Small on-device (offline) + Large
-on server (online) with explicit user model choice; default Small; Large requires consent.
-Approved 2026-12-06.
+Version change: 1.2.0 → 2.0.0 (MAJOR)
+Bump rationale: the approved stack is redefined. The web client, prohibited until now, becomes
+an approved target built from the same Expo code base. Approved by the owner 2026-12-21.
 
 Modified principles:
-- VI. Privacy & Responsible Deepfake Detection: dual pretrained models + user picker;
-  clip max 10 s; consent/retention/verdict rules retained; history stores model/routing id.
+- III. Approved Technology Stack: Expo Web added; a separate web code base stays prohibited.
+- IV. Offline-First Data Integrity: IndexedDB is the browser counterpart of SQLite.
+- V. Security by Default: browser token storage rule (HttpOnly cookie + memory).
 
 Added sections: none
 Removed sections: none
 
 Affected artifacts:
-- docs/deepfake-model-strategy.md: decision record + pretrained shortlist + calibration /
-  fine-tune rules for Phase 15 kickoff.
-- prd.md: already locked to max 10 s; no amend required for this sync.
-- ARCHITECTURE.md: Phase 15 deferral + strategy pointer.
+- prd.md 1.4: web client in scope, Roadmap Phase 17.
+- specs/010-web-client/: spec, plan and tasks.
+- ARCHITECTURE.md, README.md: web build and platform files.
 
 Follow-up TODOs:
 - TODO(SOCIAL_SCOPE): confirm reporting/moderation vs likes/comments scope.
-- TODO(DF_STACK): at Roadmap Phase 15 start, lock exact EfficientNet-B0 (Small) + Large
-  checkpoints, on-device runtime, inference-service language, and thresholds per
-  docs/deepfake-model-strategy.md.
-- TODO(DEPLOY_TARGET): decide demo hosting target in Roadmap Phase 16.
-- Resolved: TODO(PRD_SYNC) — constitution now matches PRD deepfake clip/routing rules.
-- Resolved: TODO(CLIENT_LIBS) — Zustand + Expo Router recorded in ARCHITECTURE.md.
+- TODO(SCOPE_SYNC): stories and recommendations are implemented but still listed as out of
+  scope here and in prd.md 4.3; the owner decides whether to amend.
 -->
 
 # TrueSee Constitution
@@ -35,7 +30,7 @@ Follow-up TODOs:
 
 ### I. Phase-Gated, Spec-Driven Delivery (NON-NEGOTIABLE)
 
-TrueSee is delivered as a sequence of Roadmap Phases (1–16, defined in `prd.md` section 14).
+TrueSee is delivered as a sequence of Roadmap Phases (1–17, defined in `prd.md` section 14).
 "Roadmap Phase" always refers to these product phases, never to Spec Kit planning steps.
 
 - Exactly one Roadmap Phase MUST be in progress at any time. Work on Phase N+1 MUST NOT begin
@@ -79,11 +74,11 @@ rewriting earlier modules.
 ### III. Approved Technology Stack & Dependency Discipline
 
 - The approved stack is fixed: React Native + TypeScript with Expo Development Build (iOS and
-Android); NestJS + TypeScript; REST (`/api/v1`) + Socket.IO; PostgreSQL via Prisma; SQLite on
-device; Cloudinary for uploaded media; LiveKit + WebRTC (Roadmap Phase 14 only); FCM (Roadmap
+Android) and Expo Web for the browser, from one code base (`TrueSeeFE`); NestJS + TypeScript; REST (`/api/v1`) + Socket.IO; PostgreSQL via Prisma; SQLite on
+device and IndexedDB in the browser; Cloudinary for uploaded media; LiveKit + WebRTC (Roadmap Phase 14 only); FCM (Roadmap
 Phase 13 only); a separate inference service for deepfake server analysis (Roadmap Phase 15
 only); Jest (Detox for E2E where feasible); GitHub Actions for CI.
-- Prohibited: any web client (React web, Next.js, web admin), Firebase Realtime Database or
+- Prohibited: a separate web code base (Next.js or a second React app), a web admin, Firebase Realtime Database or
 Firestore as a data store, a second server database, custom WebRTC signaling protocols,
 end-to-end encryption.
 - Exactly one state-management library and one navigation solution MUST be used app-wide,
@@ -97,7 +92,8 @@ Rationale: stack churn is irreversible cost; the owner approves every hard-to-re
 
 ### IV. Offline-First Data Integrity (NON-NEGOTIABLE)
 
-- User-created posts and messages MUST be persisted to SQLite before the send action is
+- User-created posts and messages MUST be persisted to local storage (SQLite; IndexedDB in the
+browser) before the send action is
 acknowledged in the UI, and MUST survive force-close and restart.
 - Every create operation MUST carry a client-generated UUID (`clientPostId`, `clientMessageId`)
 and the server MUST enforce uniqueness (`(authorId, clientPostId)`, `(senderId, clientMessageId)`); a retry MUST return the existing record, never a duplicate.
@@ -129,7 +125,9 @@ detail, profile posts, likes, comments, and media URLs; conversation membership 
 operation; ownership on every edit/delete. Client-side hiding alone is a defect.
 - Passwords MUST be hashed with Argon2 or bcrypt. Login MUST be rate-limited.
 - Access/refresh tokens MUST be stored only in OS secure storage (Expo SecureStore /
-Keychain / Keystore), never in plain SQLite, AsyncStorage, or logs.
+Keychain / Keystore), never in plain SQLite, AsyncStorage, or logs. In the browser the refresh
+token MUST be an HttpOnly, Secure, SameSite cookie and the access token MUST stay in memory;
+neither may be written to localStorage, sessionStorage, or IndexedDB.
 - All server input MUST be validated with DTO/schema validation; uploads MUST be validated by
 MIME sniffing, size, and duration on both client and server.
 - Secrets (Cloudinary, LiveKit, FCM, database, JWT) MUST live only in server environment
@@ -269,7 +267,7 @@ Rationale: AI agents are fast but overconfident; these rules keep the owner in c
 
 ## Product Scope & Technical Constraints
 
-**Product**: TrueSee is a mobile-only (iOS and Android) social network and messaging app for the
+**Product**: TrueSee is a social network and messaging app (iOS, Android and web) for the
 general public, with on-demand deepfake detection for videos. Built solo by the owner with AI
 coding agents as a university capstone (DACN); the goal is a working, demonstrable prototype.
 
@@ -285,7 +283,7 @@ by tapping a **DF CHECK** button on a feed post's video. Routing, consent, reten
 result rules are defined in Principle VI. Model selection follows
 `docs/deepfake-model-strategy.md` (dual pretrained Small/Large + user choice + calibration;
 no from-scratch training).
-- Out of scope: web client or web admin, end-to-end encryption, group calls, livestream, stories
+- Out of scope: web admin, public web pages without sign-in, end-to-end encryption, group calls, livestream, stories
 or reels, recommendation algorithms, uploaded videos > 30 s, model training in the app,
 labeling accounts as fake, any deepfake work before Roadmap Phase 15, publishing detection
 results on posts, fabricated detection scores.
@@ -345,4 +343,4 @@ Tracking, an owner approval, and a removal deadline (a specific Roadmap Phase).
 - **PRD synchronization**: when this constitution and `prd.md` diverge, `prd.md` MUST be amended
 before the affected Roadmap Phase begins.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-22 | **Last Amended**: 2026-12-06
+**Version**: 2.0.0 | **Ratified**: 2026-11-22 | **Last Amended**: 2026-12-21

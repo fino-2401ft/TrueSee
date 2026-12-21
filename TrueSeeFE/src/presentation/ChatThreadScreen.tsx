@@ -20,11 +20,13 @@ import type { ChatMessage } from '../domain/message';
 import type { SendOutcome } from '../application/messengerThread';
 import { formatMessageClock } from './feedFormat';
 import { buildThreadRows, type ThreadRow } from './threadRows';
+import { isSendKey } from './enterToSend';
 import { AvatarCircle } from './AvatarCircle';
 import { useDeps } from './deps';
 import { useAuthStore } from './useAuthStore';
 import { type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
+import { goBack } from './goBack';
 
 function statusLabel(message: ChatMessage): string {
   switch (message.localStatus) {
@@ -146,19 +148,31 @@ export function ChatThreadScreen({
     return () => clearTimeout(timer);
   }, [refreshCalls]);
 
-  // Whatever arrived while the app was in the background.
+  /** A chat in a hidden browser tab is open, but nobody is reading it. */
+  const markRead = useCallback(async () => {
+    if (AppState.currentState === 'background') return;
+    await deps.markConversationRead(conversationId);
+  }, [conversationId, deps]);
+
+  // Whatever arrived while the app was in the background or disconnected.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return;
+    const refresh = (): void => {
       void refreshCalls();
       void deps.loadMessages(conversationId).then((result) => {
         if (result.kind !== 'ok') return;
         result.data.forEach(mergeMessage);
-        void deps.markConversationRead(conversationId);
+        void markRead();
       });
+    };
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
     });
-    return () => sub.remove();
-  }, [conversationId, deps, mergeMessage, refreshCalls]);
+    const unsubscribe = deps.subscribeChatSocket({ onReconnect: refresh });
+    return () => {
+      sub.remove();
+      unsubscribe();
+    };
+  }, [conversationId, deps, markRead, mergeMessage, refreshCalls]);
 
   useEffect(() => {
     let cancelled = false;
@@ -167,7 +181,7 @@ export function ChatThreadScreen({
       const conv = await deps.getConversation(conversationId);
       if (cancelled) return;
       if (conv.kind === 'ok') setConversation(conv.data);
-      await deps.markConversationRead(conversationId);
+      await markRead();
       const hist = await deps.loadMessages(conversationId);
       if (cancelled) return;
       if (hist.kind === 'ok' || hist.kind === 'offline') {
@@ -190,7 +204,7 @@ export function ChatThreadScreen({
         });
         if (message.senderId !== myId) {
           void deps.ackMessageDelivered(message.id);
-          void deps.markConversationRead(conversationId);
+          void markRead();
         }
       },
       onMessageSent: (message) => {
@@ -225,7 +239,7 @@ export function ChatThreadScreen({
       unsubscribe();
       deps.leaveChatConversation(conversationId);
     };
-  }, [conversationId, deps, mergeCall, mergeMessage, myId]);
+  }, [conversationId, deps, markRead, mergeCall, mergeMessage, myId]);
 
   // Messages sent or abandoned by background sync while this screen is open.
   useEffect(() => {
@@ -337,8 +351,6 @@ export function ChatThreadScreen({
       pathname: '/call/[id]',
       params: {
         id: result.data.call.id,
-        token: result.data.token,
-        url: result.data.livekitUrl,
         media: mediaType,
         peer: encodeURIComponent(peerLabel),
         role: 'caller',
@@ -358,7 +370,7 @@ export function ChatThreadScreen({
     <View style={styles.screen}>
       <View style={styles.header}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => goBack(router, '/messenger')}
           hitSlop={12}
           style={styles.backBtn}
         >
@@ -371,17 +383,16 @@ export function ChatThreadScreen({
         <View style={styles.headerIdentity}>
           <View style={styles.headerAvatarWrap}>
             <AvatarCircle url={headerAvatar} label={title} size={40} />
-            <View style={styles.headerOnline} />
           </View>
           <View style={styles.headerText}>
             <Text style={styles.headerTitle} numberOfLines={1}>
               {title}
             </Text>
-            <Text style={styles.headerSub}>
-              {conversation?.type === 'GROUP'
-                ? `${conversation.members.filter((m) => !m.leftAt).length} members`
-                : 'Active now'}
-            </Text>
+            {conversation?.type === 'GROUP' ? (
+              <Text style={styles.headerSub}>
+                {conversation.members.filter((m) => !m.leftAt).length} members
+              </Text>
+            ) : null}
           </View>
         </View>
         <View style={styles.headerActions}>
@@ -476,7 +487,7 @@ export function ChatThreadScreen({
                     onPress={() => void startCall(call.mediaType)}
                     accessibilityRole="button"
                     accessibilityLabel={`${note.title}, ${note.detail}`}
-                    accessibilityHint="Calls again"
+                    accessibilityHint={'Calls again'}
                   >
                     <View
                       style={[
@@ -631,6 +642,9 @@ export function ChatThreadScreen({
             placeholderTextColor={colors.textPlaceholder}
             style={styles.input}
             multiline
+            onKeyPress={(event) => {
+              if (isSendKey(event)) void onSend();
+            }}
           />
           <Pressable hitSlop={8} accessibilityLabel="Emoji">
             <Ionicons
@@ -644,6 +658,8 @@ export function ChatThreadScreen({
           <Pressable
             onPress={() => void onSend()}
             disabled={sending}
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
             style={[styles.sendBtn, sending && styles.sendDisabled]}
           >
             <Ionicons name="send" size={18} color={colors.white} />
@@ -653,6 +669,8 @@ export function ChatThreadScreen({
             onPress={() => void onThumbsUp()}
             hitSlop={8}
             disabled={sending}
+            accessibilityRole="button"
+            accessibilityLabel="Send a thumbs up"
           >
             <Ionicons name="thumbs-up" size={26} color={colors.messengerBlue} />
           </Pressable>
@@ -688,23 +706,12 @@ const createStyles = (colors: Palette) =>
       minWidth: 0,
     },
     headerAvatarWrap: { position: 'relative' },
-    headerOnline: {
-      position: 'absolute',
-      right: -1,
-      bottom: -1,
-      width: 12,
-      height: 12,
-      borderRadius: 6,
-      backgroundColor: colors.messengerOnline,
-      borderWidth: 2,
-      borderColor: colors.surface,
-    },
     headerText: { flex: 1, minWidth: 0 },
     headerTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
     headerSub: {
       fontSize: 12,
       fontWeight: '600',
-      color: colors.messengerOnline,
+      color: colors.slate,
       marginTop: 1,
     },
     headerActions: {

@@ -19,6 +19,11 @@ async function rotateSession(
   deps: AuthorizedFetchDeps,
   session: StoredSession,
 ): Promise<StoredSession | null> {
+  // Another browser tab may have refreshed while this one waited.
+  const current = await deps.sessionStore.load();
+  if (!current) return null;
+  if (current.accessToken !== session.accessToken) return current;
+
   const result = await deps.authApi.refresh(session.refreshToken);
   if (!result.ok) {
     if (result.error.kind === 'api' && result.error.status === 401) {
@@ -28,6 +33,10 @@ async function rotateSession(
     return null;
   }
   const tokens: TokenPair = result.data;
+  if (tokens.userId && tokens.userId !== session.user.id) {
+    await deps.sessionStore.clear();
+    return null;
+  }
   const next: StoredSession = {
     ...session,
     accessToken: tokens.accessToken,
@@ -44,7 +53,11 @@ function singleFlightRefresh(
   session: StoredSession,
 ): Promise<StoredSession | null> {
   if (!refreshInFlight) {
-    refreshInFlight = rotateSession(deps, session).finally(() => {
+    const rotate = () => rotateSession(deps, session);
+    const { sessionStore } = deps;
+    refreshInFlight = (
+      sessionStore.exclusive ? sessionStore.exclusive(rotate) : rotate()
+    ).finally(() => {
       refreshInFlight = null;
     });
   }

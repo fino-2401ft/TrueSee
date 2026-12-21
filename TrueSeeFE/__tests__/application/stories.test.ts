@@ -49,7 +49,7 @@ function setup(picked: MediaPickResult = { kind: 'cancelled' }) {
         kept.add(`kept:${name}`);
         return Promise.resolve(`kept:${name}`);
       },
-      exists: (uri) => kept.has(uri),
+      open: (uri) => Promise.resolve(kept.has(uri) ? uri : null),
       discard: (uri) => kept.delete(uri),
     },
     connectivity: net.connectivity,

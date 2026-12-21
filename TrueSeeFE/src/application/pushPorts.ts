@@ -16,6 +16,8 @@ export interface PushBridgeHandlers {
 
 /** The phone's notifications, which also work while the app is closed. */
 export interface PushBridge {
+  /** A notification rings for a call while the app is hidden. */
+  readonly notifiesCalls: boolean;
   /** Pushes for anyone but this user are dropped; null when signed out. */
   setAccount(userId: string | null): void;
   /** The chat on screen gets no notifications. */

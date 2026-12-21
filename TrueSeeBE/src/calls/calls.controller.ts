@@ -57,7 +57,7 @@ export class CallsController {
     body: StartCallInput,
   ): Promise<CallTokenDto> {
     return this.calls.start(session.userId, body, this.emit, (userId) =>
-      this.chatGateway.isUserConnected(userId),
+      this.chatGateway.canAnswerCalls(userId),
     );
   }
 
@@ -83,7 +83,7 @@ export class CallsController {
     @CurrentSession() session: CurrentSessionInfo,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<CallTokenDto> {
-    return this.calls.accept(session.userId, id, this.emit);
+    return this.calls.accept(session.userId, id, this.emit, session.clientType);
   }
 
   @Post(':id/reject')
@@ -94,7 +94,7 @@ export class CallsController {
     @CurrentSession() session: CurrentSessionInfo,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<CallDto> {
-    return this.calls.reject(session.userId, id, this.emit);
+    return this.calls.reject(session.userId, id, this.emit, session.clientType);
   }
 
   @Public()

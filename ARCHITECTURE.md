@@ -73,18 +73,57 @@ produces a `HealthOutcome` (a domain type), `domain/connectionState.ts` maps it 
 `ConnectionState`, `application/checkBackendStatus.ts` adds single-flight behaviour, and
 `presentation/AppShellScreen.tsx` renders it.
 
+### Web client (Phase 17, in progress)
+
+The web app is the same Expo project, built with `npm run web:build`. Metro picks a `.web.ts(x)`
+file over the plain one when it bundles for the browser:
+
+| Phone | Browser |
+| --- | --- |
+| `src/infrastructure/platform.ts` | `platform.web.ts`: every adapter that differs, behind `AppPlatform` (`platformTypes.ts`) |
+| `src/infrastructure/pushNotifications.ts` | `pushNotifications.web.ts`: no pushes and no permission prompt |
+| `src/presentation/callMedia.tsx` | `.web.tsx`: the same LiveKit parts from `@livekit/components-react`; `CallScreen.tsx` is shared |
+| `src/infrastructure/nativePushBridge.ts` | `.web.ts`: rings through the page, also in a hidden tab |
+| `src/presentation/AppFrame.tsx` | `AppFrame.web.tsx`: side bar from 900 px, content up to 720 px wide |
+| `src/presentation/dialogs.ts` | `dialogs.web.ts`: browser dialogs, because `Alert.alert` shows nothing there |
+
+Import a phone-only module only in a file that has a `.web` version, or in one that is reached only
+through `platform.ts`. Progress: [`specs/010-web-client`](./specs/010-web-client/tasks.md).
+
+**Session in the browser.** The refresh token is only in the cookie `truesee_refresh` (HttpOnly,
+Secure, SameSite=Strict, path `/api/v1/auth/web`). The access token is only in memory, so a page load
+starts with a refresh. All tabs share one server session: a Web Lock lets one tab refresh at a time,
+and a BroadcastChannel gives the new access token to the others.
+
+**Local data in the browser.** `indexedDbStore.ts` does what `sqliteMessengerStore.ts` does, and
+`__tests__/infrastructure/localStore.test.ts` runs the same tests on both; change them together. Files
+of waiting posts and stories are stored as Blobs, since a `blob:` address ends with the page.
+
+**Several tabs.** Tabs share one queue, so `Tabs` (`src/application/tabs.ts`) lets one of them drain it
+at a time and tells the others what was sent. A chat in a hidden tab is not marked read. When a member
+reads a chat, the server sends `conversation:read` to their other device.
+
+**Serving.** With `WEB_DIST_DIR` set, NestJS also serves the exported web app, on the same origin as
+the API. Other origins must be listed in `WEB_ORIGINS`; REST (CORS) and the `/chat` socket both check
+that list. On Vercel (`TrueSeeFE/vercel.json`) the page and `/api` still share one address, because
+Vercel passes `/api` on to Render. The socket connects to `EXPO_PUBLIC_SOCKET_ORIGIN`, set in the build
+command, so the web address must be in `WEB_ORIGINS`.
+
 ## Backend: modules
 
 Infrastructure: `AppConfigModule`, `LoggingModule`, `DatabaseModule`, `HealthModule`, plus a
 global exception filter. Features: `AuthModule` (Phase 2), `UsersModule` and avatar-only
 `UploadsModule` (Phase 3). Controllers stay thin; logic lives in services. A global
 `AccessTokenGuard` denies by default; only routes marked `@Public()` skip it
-(`GET /health`, `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`).
+(`GET /health`, `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`,
+and their `/auth/web/*` versions, which require the header `X-TrueSee-Web`).
 
 ### Auth session model (Phase 2)
 
 - Opaque access and refresh tokens (32 random bytes, base64url). Only SHA-256 hashes are stored.
-- One active session per user: register/login supersedes earlier sessions (`SUPERSEDED`).
+- One active phone session and one active web session per user (`AuthSession.clientType`):
+  register/login supersedes earlier sessions of the same type (`SUPERSEDED`). Push tokens belong to
+  the phone session.
 - Refresh rotates both hashes on the same row; replaying an old refresh fails.
 - Logout revokes the session immediately (`LOGOUT`). The mobile app keeps local credentials until
   the server confirms logout (or reports the session already dead); offline logout is blocked.
@@ -106,6 +145,14 @@ Later phases added Follows, Posts (with media), Conversations/Messages, Realtime
 Notifications/Devices and Calls modules (see the layout above). **Planned**: a backend deepfake
 module for the Large model (Phase 15); the on-device check below needs no backend.
 
+**Deepfake check in the browser.** Same model file, thresholds and rules as on the phone; the clip is
+not uploaded. `webVideoFrames.ts` seeks in a hidden video element, `webFaceCropper.ts` finds the face
+and cuts it on a canvas, and `webOnnxModel.ts` runs models on `onnxruntime-web` (one WebAssembly
+thread). ML Kit has no browser version, so YuNet (`assets/models/face_yunet.onnx`, MIT) finds the
+face; its box has its own vertical shift in `faceCropBox`. Metro cannot bundle the runtime, so
+`scripts/copy-onnx-runtime.js` copies it to `public/ort` (not in git) before `npm run web` and
+`npm run web:build`. The runtime (12 MB) and the model (16 MB) are loaded at the first check.
+
 ### Deepfake check (Phase 15, on-device)
 
 The centre button of the bottom bar opens `/deepfake`. The user imports a clip of at most 10 s
@@ -126,7 +173,7 @@ and export: [`models/`](./models/README.md). The server (Large) model is not in 
 | | `mlKitFaceCropper.ts` | Largest face (ML Kit), square crop saved at 448 px (`expo-image-manipulator`), decoded with `jpeg-js` and averaged to 224 px |
 | | `expoTempFiles.ts` | Deletes frames, crops and the picker's video copy from the app cache |
 | | `expoPostMediaFiles.ts` | Working copies of a post's photo or video in the cache |
-| | `onnxFakeScorer.ts` | `assets/models/truesee_b0.onnx` (EfficientNet-B0 "B0-mix", FP32, 16 MB) on `onnxruntime-react-native` |
+| | `onnxFakeScorer.ts`, `nativeOnnxModel.ts` | `assets/models/truesee_b0.onnx` (EfficientNet-B0 "B0-mix", FP32, 16 MB) on `onnxruntime-react-native` |
 | presentation | `DeepfakeScreen.tsx` | Import, progress, verdict with score meter, recent checks |
 | | `PostDeepfakeCheck.tsx` | The DF Detect button and result tag on a post |
 
@@ -172,6 +219,9 @@ only. Relative imports therefore use `.js` extensions, and Jest runs in native E
   the account signs in elsewhere. `FcmClient` sends data-only messages through FCM HTTP v1 with the
   service account in `FIREBASE_SERVICE_ACCOUNT` (optional; unset means no pushes). Payloads carry
   ids and the sender's name, never the message text.
+- **Android network client.** React Native waits for a connection without a limit and tries IPv6 first,
+  so on Wi-Fi with broken IPv6 pictures and requests hang. The local module
+  `TrueSeeFE/modules/truesee-network` tries IPv4 first and gives up on an address after 10 seconds.
 - **Android notifications** are drawn by the local Expo module `TrueSeeFE/modules/truesee-push`
   (Kotlin), so they also work while the app is closed: one notification per chat, likes and
   comments, incoming calls (ringtone, full screen over the lock screen, Answer / Decline) and
@@ -269,6 +319,13 @@ Feature docs: `specs/007-voice-video-calls/`.
 - Mobile: LiveKit RN client on Expo **dev client** (not Expo Go); entry from DM header;
   `IncomingCallHost`; per-DM call history. Finished and missed calls also appear between the messages
   of the chat (`src/presentation/threadRows.ts`). No group calls.
+- A call rings on the member's phone and in every open tab. `call:accepted` and `call:rejected` stop
+  the others; after an answer in the browser a `CALL_TAKEN` push also stops a phone whose app is
+  closed. App versions from before this push ignore it and ring until the call times out.
+- The room token stays in memory, never in the page address. The call screen asks
+  `GET /calls/:id/token` when it has none and each time the socket connects, so an answer that was
+  missed offline still shows. Closing or reloading the page hangs up.
+- In the browser, calls need HTTPS (or `localhost`), because camera and microphone do.
 
 ## Adaptive Hybrid Recommendations (Spec 009)
 

@@ -3,6 +3,7 @@ import { PrismaService } from '../database/prisma.service.js';
 import {
   Prisma,
   type AuthSession,
+  type SessionClientType,
   type SessionRevokedReason,
   type User,
 } from '../generated/prisma/client.js';
@@ -38,11 +39,14 @@ export class AuthRepository {
     email: string,
     passwordHash: string,
     session: SessionTokenData,
+    clientType: SessionClientType,
   ): Promise<User> {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const user = await tx.user.create({ data: { email, passwordHash } });
-        await tx.authSession.create({ data: { userId: user.id, ...session } });
+        await tx.authSession.create({
+          data: { userId: user.id, clientType, ...session },
+        });
         return user;
       });
     } catch (error) {
@@ -57,20 +61,26 @@ export class AuthRepository {
   }
 
   /**
-   * Revokes every active session of the user (SUPERSEDED) and creates a new
-   * one. The old device also stops getting pushes; the new one registers.
+   * Revokes the user's active session of the same type (SUPERSEDED) and
+   * creates a new one. A replaced phone also stops getting pushes; the new one
+   * registers.
    */
   async replaceSessions(
     userId: string,
     session: SessionTokenData,
+    clientType: SessionClientType,
   ): Promise<void> {
     await this.prisma.$transaction([
       this.prisma.authSession.updateMany({
-        where: { userId, revokedAt: null },
+        where: { userId, clientType, revokedAt: null },
         data: { revokedAt: new Date(), revokedReason: 'SUPERSEDED' },
       }),
-      this.prisma.authSession.create({ data: { userId, ...session } }),
-      this.prisma.devicePushToken.deleteMany({ where: { userId } }),
+      this.prisma.authSession.create({
+        data: { userId, clientType, ...session },
+      }),
+      ...(clientType === 'MOBILE'
+        ? [this.prisma.devicePushToken.deleteMany({ where: { userId } })]
+        : []),
     ]);
   }
 
@@ -85,11 +95,13 @@ export class AuthRepository {
 
   findActiveSessionByRefreshHash(
     refreshTokenHash: string,
+    clientType: SessionClientType,
     now: Date,
   ): Promise<AuthSession | null> {
     return this.prisma.authSession.findFirst({
       where: {
         refreshTokenHash,
+        clientType,
         revokedAt: null,
         refreshExpiresAt: { gt: now },
       },
@@ -117,7 +129,7 @@ export class AuthRepository {
     return result.count === 1;
   }
 
-  /** A user has one active session, so its push tokens end with it. */
+  /** A user has one phone session, so the push tokens end with it. */
   async revokeSession(
     sessionId: string,
     reason: SessionRevokedReason,
@@ -125,7 +137,11 @@ export class AuthRepository {
     await this.prisma.$transaction([
       this.prisma.devicePushToken.deleteMany({
         where: {
-          user: { sessions: { some: { id: sessionId, revokedAt: null } } },
+          user: {
+            sessions: {
+              some: { id: sessionId, clientType: 'MOBILE', revokedAt: null },
+            },
+          },
         },
       }),
       this.prisma.authSession.updateMany({

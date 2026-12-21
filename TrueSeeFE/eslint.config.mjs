@@ -9,9 +9,13 @@ export default tseslint.config(
     ignores: [
       'node_modules/',
       '.expo/',
+      'dist/',
       'android/',
       'ios/',
       'coverage/',
+      'public/',
+      'scripts/',
+      'e2e/https-proxy.mjs',
       'eslint.config.mjs',
       'jest.config.js',
       'babel.config.js',

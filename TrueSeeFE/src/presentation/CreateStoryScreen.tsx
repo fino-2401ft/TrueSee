@@ -25,6 +25,7 @@ import {
 import { lightColors as colors, type } from '../theme/tokens';
 import { StoryMedia } from './StoryMedia';
 import { useDeps } from './deps';
+import { showNotice } from './dialogs';
 
 export function CreateStoryScreen(): React.JSX.Element {
   const deps = useDeps();
@@ -55,11 +56,11 @@ export function CreateStoryScreen(): React.JSX.Element {
     const result = await deps.stories.share(draft, { caption, location });
     setSharing(false);
     if (result.kind === 'ok') {
-      if (result.data.syncStatus && Platform.OS === 'android') {
-        ToastAndroid.show(
-          'You are offline. Your story will be shared once you are back online.',
-          ToastAndroid.LONG,
-        );
+      if (result.data.syncStatus) {
+        const later = 'Your story will be shared once you are back online.';
+        if (Platform.OS === 'android') {
+          ToastAndroid.show(`You are offline. ${later}`, ToastAndroid.LONG);
+        } else showNotice('You are offline', later);
       }
       close();
     } else if (result.kind === 'rejected') router.replace('/login');

@@ -22,6 +22,7 @@ describe('parseEnv', () => {
       env: {
         NODE_ENV: 'development',
         PORT: 3000,
+        WEB_ORIGINS: [],
         HOST: '0.0.0.0',
         DATABASE_URL: valid.DATABASE_URL,
         DB_CONNECT_TIMEOUT_MS: 30000,

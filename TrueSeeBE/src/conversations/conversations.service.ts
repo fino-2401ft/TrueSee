@@ -46,9 +46,21 @@ function directKeyFor(a: string, b: string): string {
   return a < b ? `${a}:${b}` : `${b}:${a}`;
 }
 
+export type ReadBroadcaster = (
+  userId: string,
+  event: { conversationId: string; readAt: string },
+) => void;
+
 @Injectable()
 export class ConversationsService {
+  private broadcastRead?: ReadBroadcaster;
+
   constructor(private readonly repository: ConversationsRepository) {}
+
+  /** The realtime gateway sets this; it depends on this service. */
+  setReadBroadcaster(broadcast: ReadBroadcaster): void {
+    this.broadcastRead = broadcast;
+  }
 
   private mapMembers(
     conversation: ConversationWithMembers,
@@ -391,12 +403,19 @@ export class ConversationsService {
       const last = await this.repository.lastMessage(conversationId);
       if (last) upToCreatedAt = last.createdAt;
     }
-    await this.repository.markRead({
+    const readAt = new Date();
+    const hadUnread = await this.repository.markRead({
       conversationId,
       userId: viewerId,
-      readAt: new Date(),
+      readAt,
       upToCreatedAt,
     });
+    if (hadUnread) {
+      this.broadcastRead?.(viewerId, {
+        conversationId,
+        readAt: readAt.toISOString(),
+      });
+    }
   }
 
   listEligiblePeers(viewerId: string): Promise<

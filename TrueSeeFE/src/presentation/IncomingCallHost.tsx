@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   AppState,
   Modal,
   Pressable,
@@ -15,6 +14,7 @@ import { incomingCallFrom, type IncomingCall } from '../application/pushPorts';
 import { pushHref } from '../application/pushRouting';
 import { RING_GIVE_UP_MS, type CallRecord } from '../domain/call';
 import { useDeps } from './deps';
+import { showNotice } from './dialogs';
 import { useAuthStore } from './useAuthStore';
 import { space, type } from '../theme/tokens';
 
@@ -42,12 +42,6 @@ export function IncomingCallHost(): React.JSX.Element | null {
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(AppState.currentState === 'active');
 
-  // Mounted only while signed in, so the socket never outlives the account.
-  useEffect(() => {
-    deps.connectChatSocket();
-    return () => deps.disconnectChatSocket();
-  }, [deps]);
-
   const clear = useCallback((callId: string) => {
     setIncoming((cur) => (cur?.id === callId ? null : cur));
   }, []);
@@ -57,6 +51,8 @@ export function IncomingCallHost(): React.JSX.Element | null {
       onCallIncoming: (call) => {
         if (call.calleeId === me?.id) setIncoming(fromRecord(call));
       },
+      // Answered on this member's other device.
+      onCallAccepted: (call) => clear(call.id),
       onCallEnded: (call) => clear(call.id),
       onCallRejected: (call) => clear(call.id),
     });
@@ -94,7 +90,7 @@ export function IncomingCallHost(): React.JSX.Element | null {
   }, [incomingId, push]);
 
   useEffect(() => {
-    if (!incomingId || !visible) return;
+    if (!incomingId || (!visible && push.notifiesCalls)) return;
     push.cancelCallNotification(incomingId);
     push.startRingtone();
     Vibration.vibrate([0, 800, 1200], true);
@@ -107,13 +103,15 @@ export function IncomingCallHost(): React.JSX.Element | null {
   const answer = useCallback(
     async (target: IncomingCall) => {
       setBusy(true);
+      // Set first: "accepted" can arrive before the answer to this request.
+      answeredId.current = target.id;
       const result = await deps.acceptCall(target.id);
       setBusy(false);
-      if (result.kind === 'ok') answeredId.current = target.id;
       clear(target.id);
       if (result.kind !== 'ok') {
+        answeredId.current = null;
         push.showOverLockScreen(false);
-        Alert.alert(
+        showNotice(
           'Could not answer',
           result.kind === 'error'
             ? result.message
@@ -125,8 +123,6 @@ export function IncomingCallHost(): React.JSX.Element | null {
         pathname: '/call/[id]',
         params: {
           id: target.id,
-          token: result.data.token,
-          url: result.data.livekitUrl,
           media: target.mediaType,
           peer: encodeURIComponent(target.callerName),
           role: 'callee',

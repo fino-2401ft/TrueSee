@@ -11,8 +11,8 @@ import type { SqliteMessengerStore } from '../infrastructure/sqliteMessengerStor
 import type { PostItem, PostMediaType } from '../domain/post';
 import type { Connectivity } from './connectivity';
 import type { UploadPostMedia } from './postMediaUpload';
-import { createEmitter } from './syncEvents';
 import { createSyncRunner } from './syncRunner';
+import { singleTab, type Tabs } from './tabs';
 
 export type PostsSyncStore = Pick<
   SqliteMessengerStore,
@@ -62,8 +62,9 @@ export function createPostsSync(
   connectivity: Connectivity,
   uploadPostMedia: UploadPostMedia,
   now?: () => number,
+  tabs: Tabs = singleTab,
 ) {
-  const events = createEmitter<QueuedPostEvent>();
+  const events = tabs.emitter<QueuedPostEvent>('posts');
 
   /** Uploads attachments not yet uploaded, saving each URL as it lands. */
   async function resolveMedia(
@@ -104,6 +105,7 @@ export function createPostsSync(
     connectivity,
     getUserId,
     now,
+    tabs,
     handler: {
       opTypes: ['POST_CREATE', 'POST_UPDATE', 'POST_DELETE'],
       async send(userId, item): Promise<AuthorizedOutcome<unknown>> {

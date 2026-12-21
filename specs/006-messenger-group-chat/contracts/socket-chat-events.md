@@ -21,7 +21,7 @@ Server MUST verify membership before `join`.
 
 | Event | Payload | Behavior |
 | --- | --- | --- |
-| `conversation:join` | `{ conversationId }` | Join room if member; optionally trigger mark-read side effect or client calls REST `/read` |
+| `conversation:join` | `{ conversationId }` | Join room if member. Does not mark the chat read (a socket also joins again after a lost connection); the client calls REST `/read` |
 | `conversation:leave` | `{ conversationId }` | Leave room |
 | `message:send` | Same fields as REST `SendMessageRequest` + `conversationId` | Persist; emit `message:sent` to sender; `message:new` to room; **MUST** also be achievable via REST |
 | `message:delivered` | `{ messageId }` | Upsert delivery receipt; notify sender (`message:receipt`) |
@@ -34,6 +34,7 @@ Server MUST verify membership before `join`.
 | `message:new` | `Message` DTO | New message in a joined conversation (or push list preview via `user:` room) |
 | `message:sent` | `Message` DTO | Ack to sender after persist (maps UI **sent**) |
 | `message:receipt` | `{ messageId, conversationId, type: "delivered"\|"read", userId, at, readSummary? }` | Delivery/read updates for senders |
+| `conversation:read` | `{ conversationId, readAt }` | To the `user:` room of the member who read something new, so their other device updates its unread count |
 | `conversation:updated` | `ConversationSummary` fragment | Title/members/lastMessage/unread changes |
 | `error` | `{ code, message, clientMessageId? }` | Send/join failures |
 

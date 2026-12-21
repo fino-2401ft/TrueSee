@@ -232,6 +232,7 @@ export function RegisterScreen({
                 secureTextEntry={!showConfirm}
                 autoComplete="new-password"
                 placeholder="Confirm Password"
+                onSubmitEditing={() => void onSubmit()}
               />
             </View>
 

@@ -1,4 +1,5 @@
 import type { StoredSession } from '../domain/auth';
+import { createMemorySessionStore } from './memorySessionStore';
 
 export const SESSION_KEY = 'truesee.auth.session';
 
@@ -6,6 +7,8 @@ export interface SessionStore {
   save(session: StoredSession): Promise<void>;
   load(): Promise<StoredSession | null>;
   clear(): Promise<void>;
+  /** Web only: runs the task while no other tab runs one. */
+  exclusive?<T>(task: () => Promise<T>): Promise<T>;
 }
 
 type SecureStoreModule = typeof import('expo-secure-store');
@@ -32,23 +35,6 @@ function tryLoadSecureStore(): SecureStoreModule | null {
   } catch {
     return null;
   }
-}
-
-function createMemorySessionStore(): SessionStore {
-  let memory: StoredSession | null = null;
-  return {
-    save(session) {
-      memory = session;
-      return Promise.resolve();
-    },
-    load() {
-      return Promise.resolve(memory);
-    },
-    clear() {
-      memory = null;
-      return Promise.resolve();
-    },
-  };
 }
 
 function createNativeSecureSessionStore(

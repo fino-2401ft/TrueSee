@@ -33,7 +33,7 @@ function setup() {
         files.add(copy);
         return Promise.resolve(copy);
       },
-      exists: (uri) => files.has(uri),
+      open: (uri) => Promise.resolve(files.has(uri) ? uri : null),
       discard: (uri) => files.delete(uri),
     },
     getUserId: () => userId,

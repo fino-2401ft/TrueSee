@@ -1,4 +1,5 @@
 import { Redirect, Stack } from 'expo-router';
+import { AppFrame } from '../../src/presentation/AppFrame';
 import { useDeps } from '../../src/presentation/deps';
 import { useAuthStore } from '../../src/presentation/useAuthStore';
 
@@ -8,5 +9,9 @@ export default function AppLayout(): React.JSX.Element {
   if (status !== 'signedIn') {
     return <Redirect href="/login" />;
   }
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <AppFrame>
+      <Stack screenOptions={{ headerShown: false }} />
+    </AppFrame>
+  );
 }

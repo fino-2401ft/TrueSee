@@ -230,6 +230,9 @@ const createStyles = (colors: Palette) =>
       bottom: 0,
     },
     card: {
+      width: '100%',
+      maxWidth: 720,
+      alignSelf: 'center',
       backgroundColor: colors.surface,
       borderRadius: 28,
       maxHeight: '92%',

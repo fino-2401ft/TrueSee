@@ -16,6 +16,11 @@ enum SessionRevokedReason {
   SUPERSEDED
 }
 
+enum SessionClientType {
+  MOBILE
+  WEB
+}
+
 model User {
   id                   String        @id @default(uuid()) @db.Uuid
   email                String        @unique
@@ -86,6 +91,8 @@ model AuthSession {
   accessTokenHash  String                @unique
   accessExpiresAt  DateTime              @db.Timestamptz(6)
   refreshTokenHash String                @unique
+  /// A user has at most one active session of each type.
+  clientType       SessionClientType     @default(MOBILE)
   refreshExpiresAt DateTime              @db.Timestamptz(6)
   createdAt        DateTime              @default(now()) @db.Timestamptz(6)
   rotatedAt        DateTime?             @db.Timestamptz(6)

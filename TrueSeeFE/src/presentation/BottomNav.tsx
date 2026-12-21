@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import truseeEye from '../../assets/truesee_eye.png';
 import { space, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
+import { useSideNav } from './AppFrame';
 
 type NavKey = 'home' | 'messenger' | 'deepfake' | 'notifications' | 'profile';
 
@@ -11,10 +12,13 @@ interface BottomNavProps {
   active: NavKey;
 }
 
-export function BottomNav({ active }: BottomNavProps): React.JSX.Element {
+export function BottomNav({
+  active,
+}: BottomNavProps): React.JSX.Element | null {
   const colors = useColors();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  if (useSideNav()) return null;
 
   return (
     <View style={styles.wrap}>

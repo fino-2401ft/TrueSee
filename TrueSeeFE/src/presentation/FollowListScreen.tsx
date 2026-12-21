@@ -12,6 +12,7 @@ import type { FollowListItem } from '../domain/follow';
 import { space, type, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AvatarCircle } from './AvatarCircle';
+import { goBack } from './goBack';
 
 type LoadOutcome =
   | { kind: 'ok'; page: { items: FollowListItem[]; nextCursor: string | null } }
@@ -76,7 +77,7 @@ export function FollowListScreen({
 
   return (
     <View style={styles.screen}>
-      <Pressable onPress={() => router.back()} style={styles.back}>
+      <Pressable onPress={() => goBack(router, '/home')} style={styles.back}>
         <Text style={styles.link}>Back</Text>
       </Pressable>
       <Text style={styles.title}>{title}</Text>

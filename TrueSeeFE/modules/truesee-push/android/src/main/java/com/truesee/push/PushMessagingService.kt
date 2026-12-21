@@ -14,6 +14,7 @@ class PushMessagingService : FirebaseMessagingService() {
     when (data["kind"]) {
       "CALL" -> onCall(data)
       "CALL_MISSED" -> onCallMissed(data)
+      "CALL_TAKEN" -> stopRinging(data)
       "MESSAGE" -> if (!isOnScreen(data)) PushNotifier.showMessage(this, data)
       "LIKE", "COMMENT" -> PushNotifier.showActivity(this, data)
     }
@@ -34,10 +35,16 @@ class PushMessagingService : FirebaseMessagingService() {
   }
 
   private fun onCallMissed(data: Map<String, String>) {
+    if (data["callId"] == null) return
+    stopRinging(data)
+    if (!isOnScreen(data)) PushNotifier.showMissedCall(this, data)
+  }
+
+  /** The call is over, or was answered in the browser. */
+  private fun stopRinging(data: Map<String, String>) {
     val callId = data["callId"] ?: return
     PushState.lastEndedCallId = callId
     PushNotifier.cancelCall(this, callId)
     PushState.emit?.invoke("onCallEnded", data)
-    if (!isOnScreen(data)) PushNotifier.showMissedCall(this, data)
   }
 }

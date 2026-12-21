@@ -14,6 +14,7 @@ import { AvatarCircle } from './AvatarCircle';
 import { useDeps } from './deps';
 import { space, type, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
+import { goBack } from './goBack';
 
 export function NewChatScreen(): React.JSX.Element {
   const colors = useColors();
@@ -53,7 +54,7 @@ export function NewChatScreen(): React.JSX.Element {
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
+        <Pressable onPress={() => goBack(router, '/messenger')} hitSlop={12}>
           <Ionicons name="chevron-back" size={26} color={colors.ink} />
         </Pressable>
         <Text style={styles.title}>New chat</Text>

@@ -52,13 +52,14 @@ function postForm(
 }
 
 /**
- * Upload a data-URI / remote URL string, or an RN local file, to Cloudinary.
+ * Upload a data-URI / remote URL string, an RN local file, or (in the browser)
+ * a Blob to Cloudinary.
  * Prefer `data:<mime>;base64,...` for images on Android — `content://` string
  * URIs in FormData often fail.
  */
 export async function uploadImageToCloudinary(
   signature: UploadSignature,
-  fileValue: string | LocalUploadFile,
+  fileValue: string | LocalUploadFile | Blob,
 ): Promise<CloudinaryUploadResult> {
   const form = new FormData();
   if (typeof fileValue === 'string') {

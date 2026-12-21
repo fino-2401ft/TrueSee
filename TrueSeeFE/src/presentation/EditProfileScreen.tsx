@@ -19,6 +19,7 @@ import type { AuthUser } from '../domain/auth';
 import { space, type, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AvatarCircle } from './AvatarCircle';
+import { goBack } from './goBack';
 
 interface EditProfileScreenProps {
   user: AuthUser | null;
@@ -87,7 +88,7 @@ export function EditProfileScreen({
     });
     setPending(false);
     if (result.kind === 'ok') {
-      router.back();
+      goBack(router, '/profile');
       return;
     }
     if (result.kind === 'sessionExpired') {
@@ -140,7 +141,7 @@ export function EditProfileScreen({
       <View style={styles.topBar}>
         <Pressable
           style={styles.cancelRow}
-          onPress={() => router.back()}
+          onPress={() => goBack(router, '/profile')}
           accessibilityRole="button"
         >
           <Ionicons

@@ -14,19 +14,25 @@ export type ChatSocketHandlers = {
   onMessageNew?: (message: ChatMessage) => void;
   onMessageSent?: (message: ChatMessage) => void;
   onReceipt?: (payload: ReceiptPayload) => void;
+  /** This member read a chat, here or on their other device. */
+  onConversationRead?: (payload: { conversationId: string }) => void;
+  /** Connected, for the first time or again. */
+  onConnect?: () => void;
+  /** Connected again: events may have been missed in between. */
+  onReconnect?: () => void;
   onCallIncoming?: (call: CallRecord) => void;
   onCallAccepted?: (call: CallRecord) => void;
   onCallRejected?: (call: CallRecord) => void;
   onCallEnded?: (call: CallRecord) => void;
 };
 
-function socketBaseUrl(apiBaseUrl: string): string {
-  // apiBaseUrl ends with /api/v1 — socket is on same host, namespace /chat
+function socketBaseUrl(serverUrl: string): string {
+  // The socket is at the root of the server, not under /api/v1.
   try {
-    const u = new URL(apiBaseUrl);
+    const u = new URL(serverUrl);
     return `${u.protocol}//${u.host}`;
   } catch {
-    return apiBaseUrl.replace(/\/api\/v1\/?$/, '');
+    return serverUrl.replace(/\/api\/v1\/?$/, '');
   }
 }
 
@@ -44,7 +50,7 @@ const RETRY_MIN_MS = 2_000;
 const RETRY_MAX_MS = 30_000;
 
 export function createChatSocket(
-  apiBaseUrl: string,
+  serverUrl: string,
   getAccessToken: () => Promise<string | null>,
 ): ChatSocketClient {
   let socket: Socket | null = null;
@@ -76,7 +82,7 @@ export function createChatSocket(
     },
     connect() {
       if (socket) return;
-      const next = io(`${socketBaseUrl(apiBaseUrl)}/chat`, {
+      const next = io(`${socketBaseUrl(serverUrl)}/chat`, {
         // Called on every (re)connect: access tokens are short-lived.
         auth: (send) => {
           getAccessToken().then(
@@ -88,12 +94,16 @@ export function createChatSocket(
         forceNew: true,
       });
       socket = next;
+      let connectedBefore = false;
       next.on('connect', () => {
         retryMs = RETRY_MIN_MS;
         // The server forgets room membership when a connection drops.
         for (const conversationId of joined) {
           next.emit('conversation:join', { conversationId });
         }
+        notify((h) => h.onConnect?.());
+        if (connectedBefore) notify((h) => h.onReconnect?.());
+        connectedBefore = true;
       });
       next.on('connect_error', () => retryAfterRefusal(next));
       next.on('disconnect', () => retryAfterRefusal(next));
@@ -105,6 +115,9 @@ export function createChatSocket(
       });
       next.on('message:receipt', (payload: ReceiptPayload) => {
         notify((h) => h.onReceipt?.(payload));
+      });
+      next.on('conversation:read', (payload: { conversationId: string }) => {
+        notify((h) => h.onConversationRead?.(payload));
       });
       next.on('call:incoming', (call: CallRecord) => {
         notify((h) => h.onCallIncoming?.(call));

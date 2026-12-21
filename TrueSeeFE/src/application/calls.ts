@@ -55,6 +55,16 @@ export function createCallsUseCases(
   authorizedFetch: AuthFetch,
   callsApi: CallsApi,
 ) {
+  /** Room tokens of calls just started or answered; never put in a URL. */
+  const tokens = new Map<string, CallTokenPayload>();
+
+  function remember(
+    outcome: CallOutcome<CallTokenPayload>,
+  ): CallOutcome<CallTokenPayload> {
+    if (outcome.kind === 'ok') tokens.set(outcome.data.call.id, outcome.data);
+    return outcome;
+  }
+
   return {
     async start(
       conversationId: string,
@@ -63,14 +73,25 @@ export function createCallsUseCases(
       const result = await authorizedFetch((token) =>
         callsApi.start(token, { conversationId, mediaType }),
       );
-      return mapResult(result, 'Could not start call.');
+      return remember(mapResult(result, 'Could not start call.'));
     },
 
     async accept(callId: string): Promise<CallOutcome<CallTokenPayload>> {
       const result = await authorizedFetch((token) =>
         callsApi.accept(token, callId),
       );
-      return mapResult(result, 'Could not accept call.');
+      return remember(mapResult(result, 'Could not accept call.'));
+    },
+
+    /** What the call screen needs; asks the server when the page is opened again. */
+    async join(callId: string): Promise<CallOutcome<CallTokenPayload>> {
+      const data = tokens.get(callId);
+      tokens.delete(callId);
+      if (data) return { kind: 'ok', data };
+      const result = await authorizedFetch((token) =>
+        callsApi.token(token, callId),
+      );
+      return mapResult(result, 'Could not join call.');
     },
 
     async reject(callId: string): Promise<CallOutcome<CallRecord>> {

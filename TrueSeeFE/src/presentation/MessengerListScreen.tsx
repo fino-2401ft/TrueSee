@@ -122,6 +122,8 @@ export function MessengerListScreen(): React.JSX.Element {
       }, 0);
       const unsubscribe = deps.subscribeChatSocket({
         onMessageNew: () => void load(),
+        onConversationRead: () => void load(),
+        onReconnect: () => void load(),
       });
       return () => {
         clearTimeout(t);
@@ -200,7 +202,6 @@ export function MessengerListScreen(): React.JSX.Element {
             >
               <View style={styles.storyAvatarWrap}>
                 <AvatarCircle url={peer.avatarUrl} label={label} size={58} />
-                <View style={styles.onlineDot} />
               </View>
               <Text style={styles.storyName} numberOfLines={1}>
                 {label}
@@ -265,7 +266,6 @@ export function MessengerListScreen(): React.JSX.Element {
                     label={title}
                     size={52}
                   />
-                  <View style={styles.cardOnline} />
                 </View>
                 <View style={styles.cardBody}>
                   <View style={styles.cardTop}>
@@ -357,17 +357,6 @@ const createStyles = (colors: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    onlineDot: {
-      position: 'absolute',
-      right: 2,
-      bottom: 2,
-      width: 14,
-      height: 14,
-      borderRadius: 7,
-      backgroundColor: colors.messengerOnline,
-      borderWidth: 2,
-      borderColor: colors.surface,
-    },
     storyName: {
       fontSize: 11,
       color: colors.slate,
@@ -403,17 +392,6 @@ const createStyles = (colors: Palette) =>
       borderColor: colors.cardBorder,
     },
     cardAvatarWrap: { position: 'relative' },
-    cardOnline: {
-      position: 'absolute',
-      right: 0,
-      bottom: 0,
-      width: 13,
-      height: 13,
-      borderRadius: 7,
-      backgroundColor: colors.messengerOnline,
-      borderWidth: 2,
-      borderColor: colors.surface,
-    },
     cardBody: { flex: 1, justifyContent: 'center', gap: 4 },
     cardTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
     cardTitle: {

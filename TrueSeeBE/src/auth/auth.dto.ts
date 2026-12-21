@@ -80,6 +80,25 @@ export class TokenPairDto {
   refreshTokenExpiresAt: string;
 }
 
+export class WebTokensDto {
+  @ApiProperty()
+  accessToken: string;
+
+  @ApiProperty({ format: 'date-time' })
+  accessTokenExpiresAt: string;
+}
+
+export class WebAuthResponseDto {
+  @ApiProperty({ type: UserDto })
+  user: UserDto;
+
+  @ApiProperty({
+    type: WebTokensDto,
+    description: 'The refresh token is only in the HttpOnly cookie',
+  })
+  tokens: WebTokensDto;
+}
+
 export class AuthResponseDto {
   @ApiProperty({ type: UserDto })
   user: UserDto;

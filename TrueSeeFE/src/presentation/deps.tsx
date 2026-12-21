@@ -164,6 +164,7 @@ export interface AppDeps {
     mediaType: CallMediaType,
   ) => ReturnType<ReturnType<typeof createCallsUseCases>['start']>;
   acceptCall: ReturnType<typeof createCallsUseCases>['accept'];
+  joinCall: ReturnType<typeof createCallsUseCases>['join'];
   rejectCall: ReturnType<typeof createCallsUseCases>['reject'];
   endCall: ReturnType<typeof createCallsUseCases>['end'];
   markCallConnected: ReturnType<typeof createCallsUseCases>['markConnected'];

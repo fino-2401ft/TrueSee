@@ -70,7 +70,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     operationId: 'login',
-    summary: 'Sign in; supersedes any other active session',
+    summary: 'Sign in; supersedes the other phone session, not the web',
   })
   @ApiBody({ type: LoginRequestDto })
   @ApiOkResponse({ type: AuthResponseDto })

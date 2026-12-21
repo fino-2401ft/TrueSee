@@ -10,6 +10,7 @@ import {
   SYNC_MAX_SERVER_ATTEMPTS,
 } from '../domain/syncPolicy';
 import type { Connectivity } from './connectivity';
+import { singleTab, type Tabs } from './tabs';
 
 /** Safety net: re-check the queue this often while sync is running. */
 export const SYNC_HEARTBEAT_MS = 30_000;
@@ -47,6 +48,8 @@ export interface SyncRunnerDeps {
   /** Pull server changes after a reconnect (not on every heartbeat). */
   catchUp?: (userId: string) => Promise<void>;
   now?: () => number;
+  /** Browser tabs share one queue; only one of them may drain it. */
+  tabs?: Pick<Tabs, 'exclusive'>;
 }
 
 export interface FlushReport {
@@ -85,11 +88,18 @@ function failureReason(outcome: AuthorizedOutcome<unknown> | null): string {
  */
 export function createSyncRunner(deps: SyncRunnerDeps) {
   const now = deps.now ?? (() => Date.now());
+  const tabs = deps.tabs ?? singleTab;
   let running: Promise<FlushReport> | null = null;
   let rerun = false;
   let rerunCatchUp = false;
 
-  async function flushOnce(options: FlushOptions): Promise<FlushReport> {
+  function flushOnce(options: FlushOptions): Promise<FlushReport> {
+    return tabs.exclusive(`sync.${deps.handler.opTypes[0]}`, () =>
+      drain(options),
+    );
+  }
+
+  async function drain(options: FlushOptions): Promise<FlushReport> {
     const userId = deps.getUserId();
     if (!userId) return EMPTY_REPORT;
     if (!(await deps.connectivity.isOnline())) return EMPTY_REPORT;

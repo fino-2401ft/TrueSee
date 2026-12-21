@@ -10,19 +10,18 @@ import {
 } from '@nestjs/websockets';
 import { Namespace, Socket } from 'socket.io';
 import { SessionService } from '../auth/session.service.js';
+import { AppConfigService } from '../config/config.module.js';
 import { ConversationsService } from '../conversations/conversations.service.js';
 import { MessagesService } from '../messages/messages.service.js';
 import {
   sendMessageSchema,
   type SendMessageInput,
 } from '../messages/messages.schemas.js';
+import { isOriginAllowed } from '../web/origins.js';
 
 type AuthedSocket = Socket & { userId?: string; sessionId?: string };
 
-@WebSocketGateway({
-  namespace: '/chat',
-  cors: { origin: true, credentials: true },
-})
+@WebSocketGateway({ namespace: '/chat' })
 export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
   private readonly logger = new Logger(ChatGateway.name);
 
@@ -33,6 +32,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     private readonly sessions: SessionService,
     private readonly conversations: ConversationsService,
     private readonly messages: MessagesService,
+    private readonly config: AppConfigService,
   ) {
     // Messages sent over HTTP and over the socket both end up here.
     messages.setBroadcaster((message, memberIds) => {
@@ -43,6 +43,10 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
         ])
         .emit('message:new', message);
     });
+    // The member's other device updates its unread count.
+    conversations.setReadBroadcaster((userId, event) =>
+      this.emitToUser(userId, 'conversation:read', event),
+    );
   }
 
   /**
@@ -51,6 +55,11 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
    */
   afterInit(server: Namespace): void {
     server.use((client: AuthedSocket, next) => {
+      const { origin, host } = client.handshake.headers;
+      if (!isOriginAllowed(origin, host, this.config.get('WEB_ORIGINS'))) {
+        next(new Error('ORIGIN_NOT_ALLOWED'));
+        return;
+      }
       this.authenticate(client).then(
         () => next(),
         (err: unknown) => {
@@ -88,7 +97,8 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
         client.userId,
       );
       await client.join(`conversation:${body.conversationId}`);
-      await this.conversations.markRead(client.userId, body.conversationId, {});
+      // Joining is not reading: a socket also joins again after a lost
+      // connection, when nobody may be looking at the chat.
       return { ok: true };
     } catch {
       return { ok: false };
@@ -191,8 +201,8 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
     this.server.to(`user:${userId}`).emit(event, payload);
   }
 
-  /** True when at least one socket is in `user:{userId}` (FR-008 peer availability). */
-  async isUserConnected(userId: string): Promise<boolean> {
+  /** True when the user has the app open on a phone or in a browser. */
+  async canAnswerCalls(userId: string): Promise<boolean> {
     const sockets = await this.server.in(`user:${userId}`).fetchSockets();
     return sockets.length > 0;
   }

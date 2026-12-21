@@ -2,10 +2,15 @@ export type AppEnv = 'development' | 'test';
 
 export interface AppConfig {
   apiBaseUrl: string;
+  /** Any address on the server that keeps the chat socket. */
+  socketUrl: string;
   appEnv: AppEnv;
 }
 
-export type ConfigVariable = 'EXPO_PUBLIC_API_BASE_URL' | 'EXPO_PUBLIC_APP_ENV';
+export type ConfigVariable =
+  | 'EXPO_PUBLIC_API_BASE_URL'
+  | 'EXPO_PUBLIC_APP_ENV'
+  | 'EXPO_PUBLIC_SOCKET_ORIGIN';
 
 export type ConfigResult =
   { ok: true; config: AppConfig } | { ok: false; variable: ConfigVariable };
@@ -23,7 +28,7 @@ export function validateConfig(raw: RawConfig): ConfigResult {
   if (appEnv !== 'development' && appEnv !== 'test') {
     return { ok: false, variable: 'EXPO_PUBLIC_APP_ENV' };
   }
-  return { ok: true, config: { apiBaseUrl, appEnv } };
+  return { ok: true, config: { apiBaseUrl, socketUrl: apiBaseUrl, appEnv } };
 }
 
 export function readConfig(): ConfigResult {
