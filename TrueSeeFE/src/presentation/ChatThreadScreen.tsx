@@ -26,6 +26,7 @@ import { useDeps } from './deps';
 import { useAuthStore } from './useAuthStore';
 import { type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
+import { goBack } from './goBack';
 
 function statusLabel(message: ChatMessage): string {
   switch (message.localStatus) {
@@ -359,7 +360,7 @@ export function ChatThreadScreen({
     <View style={styles.screen}>
       <View style={styles.header}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => goBack(router, '/messenger')}
           hitSlop={12}
           style={styles.backBtn}
         >

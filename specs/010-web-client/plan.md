@@ -34,6 +34,7 @@ Domain, application and most of presentation are reused. Browser differences sit
 | `react-dom` | 19.3.0 | Renders React in the browser; same version as `react` | MIT |
 | `react-native-web` | ~0.21.4 | React Native components in the browser; version set by Expo SDK 58 | MIT |
 | `@expo/metro-runtime` | ~58.0.17 | Metro web runtime, required by Expo Router | MIT |
+| `fake-indexeddb` | 6.2.9 (tests only) | Runs the local store tests on IndexedDB in Jest | Apache-2.0 |
 
 Later steps list their own packages here before installing them.
 

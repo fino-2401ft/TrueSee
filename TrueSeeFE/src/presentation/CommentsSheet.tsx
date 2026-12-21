@@ -451,6 +451,9 @@ const createStyles = (colors: Palette) =>
       backgroundColor: 'rgba(15, 23, 42, 0.35)',
     },
     sheet: {
+      width: '100%',
+      maxWidth: 720,
+      alignSelf: 'center',
       backgroundColor: colors.surface,
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,

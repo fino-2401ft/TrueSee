@@ -23,11 +23,11 @@ Each step ends with a report and waits for the owner.
 
 ## Step 3: Social features (US3)
 
-- [ ] T030 IndexedDB store with the same tests as the SQLite contract (FR-006); moved from step 4, because the feed and stories read it
-- [ ] T020 Browser media picker and Blob upload
-- [ ] T021 Shared confirm and notice dialogs (`Alert.alert` shows nothing on the web)
-- [ ] T022 Wide layout with a side bar
-- [ ] T023 Check feed, posts, comments, profiles, search, stories and notifications
+- [X] T030 IndexedDB store with the same tests as the SQLite contract (FR-006); moved from step 4, because the feed and stories read it
+- [X] T020 Browser media picker and Blob upload
+- [X] T021 Shared confirm and notice dialogs (`Alert.alert` shows nothing on the web)
+- [X] T022 Wide layout with a side bar
+- [X] T023 Check feed, posts, comments, profiles, search, stories and notifications
 
 ## Step 4: Chat and offline (US4)
 

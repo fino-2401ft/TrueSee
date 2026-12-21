@@ -51,9 +51,9 @@ describe('web platform', () => {
   });
 
   it('fails clearly for parts that have no web version yet', () => {
-    const { localStore } = createPlatform(API);
-    expect(() => localStore.listLocalPosts('user')).toThrow(
-      'Local storage is not available on the web yet (listLocalPosts).',
+    const { deepfake } = createPlatform(API);
+    expect(() => deepfake.scorer.score([])).toThrow(
+      'The deepfake model is not available on the web yet (score).',
     );
   });
 

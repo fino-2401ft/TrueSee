@@ -30,7 +30,8 @@ export type StoryQueueStore = Pick<
 export interface StoryFiles {
   /** Copies a file into the app's own storage and returns its new URI. */
   keep(uri: string, name: string): Promise<string>;
-  exists(uri: string): boolean;
+  /** An address to show or upload the kept file; null when it is gone. */
+  open(uri: string): Promise<string | null>;
   discard(uri: string): void;
 }
 
@@ -64,12 +65,12 @@ function parse(item: SyncQueueItem): QueuedStory {
   return JSON.parse(item.payloadJson) as QueuedStory;
 }
 
-function toStory(item: SyncQueueItem): Story {
+function toStory(item: SyncQueueItem, mediaUrl: string): Story {
   const queued = parse(item);
   return {
     id: item.id,
     mediaType: queued.mediaType,
-    mediaUrl: queued.localUri,
+    mediaUrl,
     durationSeconds: queued.durationSeconds ?? null,
     caption: queued.caption ?? null,
     location: queued.location ?? null,
@@ -106,10 +107,11 @@ export function createStoryQueue(deps: StoryQueueDeps) {
         const queued = parse(item);
         let mediaUrl = queued.remoteUrl;
         if (!mediaUrl) {
-          if (!files.exists(queued.localUri)) return MEDIA_MISSING;
+          const uri = await files.open(queued.localUri);
+          if (!uri) return MEDIA_MISSING;
           const uploaded = await uploadMedia({
             mediaType: queued.mediaType,
-            uri: queued.localUri,
+            uri,
           });
           if (uploaded.kind !== 'ok') return uploaded;
           mediaUrl = uploaded.data;
@@ -142,6 +144,11 @@ export function createStoryQueue(deps: StoryQueueDeps) {
       },
     },
   });
+
+  async function show(item: SyncQueueItem): Promise<Story> {
+    const { localUri } = parse(item);
+    return toStory(item, (await files.open(localUri)) ?? localUri);
+  }
 
   function find(userId: string, id: string): Promise<SyncQueueItem | null> {
     return store
@@ -176,13 +183,13 @@ export function createStoryQueue(deps: StoryQueueDeps) {
         createdAt: new Date().toISOString(),
       };
       await store.enqueue(item);
-      return toStory(item);
+      return show(item);
     },
 
     /** Stories not on the server yet, oldest first. */
     async list(userId: string): Promise<Story[]> {
       const items = await store.listQueueByType(userId, 'STORY_CREATE');
-      return items.map(toStory);
+      return Promise.all(items.map(show));
     },
 
     /** False when the story is not waiting (any more). */

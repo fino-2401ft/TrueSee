@@ -13,6 +13,7 @@ import { space, type, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AuthAtmosphere } from './AuthAtmosphere';
 import { AuthBrandMark } from './AuthBrandMark';
+import { goBack } from './goBack';
 
 interface SettingsScreenProps {
   user: AuthUser | null;
@@ -46,7 +47,7 @@ export function SettingsScreen({
       <View style={styles.container}>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.back()}
+          onPress={() => goBack(router, '/profile')}
           style={styles.back}
         >
           <Text style={styles.backText}>Back</Text>

@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, StyleSheet, View } from 'react-native';
+import {
+  Animated,
+  Image,
+  StyleSheet,
+  View,
+  type ImageLoadEvent,
+} from 'react-native';
 import { useEventListener } from 'expo';
 import { VideoView, useVideoPlayer, type VideoPlayer } from 'expo-video';
 import { STORY_IMAGE_MS, type StoryMediaType } from '../domain/story';
@@ -18,6 +24,19 @@ interface StoryMediaProps {
 
 /** Wider pictures would lose too much when cropped to a tall screen. */
 const CROP_MAX_RATIO = 0.8;
+
+/** Width by height of a loaded photo; the browser reports it on the target. */
+function ratioOf(event: ImageLoadEvent['nativeEvent']): number {
+  const loaded = event as {
+    source?: { width: number; height: number };
+    target?: { naturalWidth: number; naturalHeight: number };
+  };
+  if (loaded.source) return loaded.source.width / loaded.source.height;
+  if (loaded.target) {
+    return loaded.target.naturalWidth / loaded.target.naturalHeight;
+  }
+  return 0;
+}
 
 function StoryPhoto({
   uri,
@@ -64,8 +83,7 @@ function StoryPhoto({
         style={styles.fill}
         resizeMode={crop ? 'cover' : 'contain'}
         onLoad={(event) => {
-          const { width, height } = event.nativeEvent.source;
-          setCrop(width / height <= CROP_MAX_RATIO);
+          setCrop(ratioOf(event.nativeEvent) <= CROP_MAX_RATIO);
           setLoaded(true);
           onReady?.();
         }}

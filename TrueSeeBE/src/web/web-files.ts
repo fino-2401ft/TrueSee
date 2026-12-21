@@ -28,7 +28,8 @@ export function serveWebFiles(app: NestExpressApplication, dir: string): void {
   });
   app.use((request: Request, response: Response, next: NextFunction) => {
     const isPage =
-      request.method === 'GET' &&
+      // The web app asks for HEAD / to see whether it is online.
+      ['GET', 'HEAD'].includes(request.method) &&
       !SERVER_PATHS.test(request.path) &&
       !extname(request.path);
     if (!isPage) return next();

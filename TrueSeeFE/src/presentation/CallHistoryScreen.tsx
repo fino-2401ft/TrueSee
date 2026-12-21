@@ -15,6 +15,7 @@ import { useDeps } from './deps';
 import { useAuthStore } from './useAuthStore';
 import { space, type, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
+import { goBack } from './goBack';
 
 function peerName(call: CallRecord, myId: string | null): string {
   const peer = call.callerId === myId ? call.callee : call.caller;
@@ -96,7 +97,7 @@ export function CallHistoryScreen(): React.JSX.Element {
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
+        <Pressable onPress={() => goBack(router, '/messenger')} hitSlop={12}>
           <Ionicons
             name="chevron-back"
             size={28}

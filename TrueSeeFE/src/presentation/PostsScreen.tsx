@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -26,6 +25,7 @@ import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AuthBrandMark } from './AuthBrandMark';
 import { AvatarCircle } from './AvatarCircle';
 import { BottomNav } from './BottomNav';
+import { showNotice } from './dialogs';
 import { CommentsSheet } from './CommentsSheet';
 import { CreatePostDialog } from './CreatePostDialog';
 import { PostDeepfakeCheck } from './PostDeepfakeCheck';
@@ -642,7 +642,7 @@ export function PostsScreen({
               setDraftVideo(picked.data);
               setDraftMediaUrls([]);
             } else if (picked.kind === 'error') {
-              Alert.alert('Video not added', picked.message);
+              showNotice('Video not added', picked.message);
             }
           })();
         }}

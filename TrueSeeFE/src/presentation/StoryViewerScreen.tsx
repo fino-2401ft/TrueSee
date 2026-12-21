@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   Image,
   Keyboard,
@@ -32,6 +31,7 @@ import {
 import { lightColors as colors, type } from '../theme/tokens';
 import { AvatarCircle } from './AvatarCircle';
 import { StoryMedia } from './StoryMedia';
+import { confirmDelete } from './dialogs';
 import { useDeps } from './deps';
 import { formatCount, formatRelativeTime } from './feedFormat';
 import { useAuthStore } from './useAuthStore';
@@ -294,25 +294,17 @@ export function StoryViewerScreen(): React.JSX.Element {
     void deps.stories.retry(id);
   }
 
-  function confirmDelete(): void {
+  async function askToDelete(): Promise<void> {
     if (!story) return;
-    const resume = (): void => setStopped(false);
     setStopped(true);
-    Alert.alert(
+    const agreed = await confirmDelete(
       'Delete this story?',
       story.syncStatus
         ? 'It has not been shared yet.'
         : 'It will be removed for everyone.',
-      [
-        { text: 'Cancel', style: 'cancel', onPress: resume },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => void deleteStory(story.id),
-        },
-      ],
-      { cancelable: true, onDismiss: resume },
     );
+    if (agreed) await deleteStory(story.id);
+    else setStopped(false);
   }
 
   if (!story || !group || !position) {
@@ -490,7 +482,7 @@ export function StoryViewerScreen(): React.JSX.Element {
               <RoundButton
                 icon="trash-outline"
                 label="Delete story"
-                onPress={confirmDelete}
+                onPress={() => void askToDelete()}
               />
             </View>
           ) : (

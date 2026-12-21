@@ -15,6 +15,9 @@ export function createExpoKeptFiles(folderName: string) {
     exists(uri: string): boolean {
       return new File(uri).exists;
     },
+    open(uri: string): Promise<string | null> {
+      return Promise.resolve(new File(uri).exists ? uri : null);
+    },
     discard(uri: string): void {
       if (!uri.startsWith(folder().uri)) return;
       try {

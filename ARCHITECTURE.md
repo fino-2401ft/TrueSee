@@ -74,7 +74,9 @@ file over the plain one when it bundles for the browser:
 | --- | --- |
 | `src/infrastructure/platform.ts` | `platform.web.ts`: every adapter that differs, behind `AppPlatform` (`platformTypes.ts`) |
 | `src/infrastructure/pushNotifications.ts` | `pushNotifications.web.ts`: no pushes and no permission prompt |
-| `src/presentation/CallScreen.tsx` | `CallScreen.web.tsx`: says that calls need the phone app |
+| `src/presentation/CallScreen.tsx`, `DeepfakeScreen.tsx` | `.web.tsx`: say that this needs the phone app; `PostDeepfakeCheck.web.tsx` hides the button |
+| `src/presentation/AppFrame.tsx` | `AppFrame.web.tsx`: side bar from 900 px, content up to 720 px wide |
+| `src/presentation/dialogs.ts` | `dialogs.web.ts`: browser dialogs, because `Alert.alert` shows nothing there |
 
 Import a phone-only module only in a file that has a `.web` version, or in one that is reached only
 through `platform.ts`. Adapters without a browser version yet use `notOnWebYet`, which throws a
@@ -84,6 +86,10 @@ clear error. Progress: [`specs/010-web-client`](./specs/010-web-client/tasks.md)
 Secure, SameSite=Strict, path `/api/v1/auth/web`). The access token is only in memory, so a page load
 starts with a refresh. All tabs share one server session: a Web Lock lets one tab refresh at a time,
 and a BroadcastChannel gives the new access token to the others.
+
+**Local data in the browser.** `indexedDbStore.ts` does what `sqliteMessengerStore.ts` does, and
+`__tests__/infrastructure/localStore.test.ts` runs the same tests on both; change them together. Files
+of waiting posts and stories are stored as Blobs, since a `blob:` address ends with the page.
 
 **Serving.** With `WEB_DIST_DIR` set, NestJS also serves the exported web app, on the same origin as
 the API. Other origins must be listed in `WEB_ORIGINS`; REST (CORS) and the `/chat` socket both check

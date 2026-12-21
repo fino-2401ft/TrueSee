@@ -43,6 +43,11 @@ describe('web files', () => {
     },
   );
 
+  it('answers the web app when it checks its connection', async () => {
+    const res = await request(app.getHttpServer() as App).head('/');
+    expect(res.status).toBe(200);
+  });
+
   it('lets browsers keep files whose name changes with their content', async () => {
     const res = await get('/_expo/static/js/entry-1.js');
     expect(res.status).toBe(200);

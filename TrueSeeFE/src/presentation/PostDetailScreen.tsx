@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,9 +16,11 @@ import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AvatarCircle } from './AvatarCircle';
 import { formatCount, formatRelativeTime } from './feedFormat';
 import { PostDeepfakeCheck } from './PostDeepfakeCheck';
+import { confirmDelete } from './dialogs';
 import { PostMediaView } from './PostMediaView';
 import { useDeps } from './deps';
 import { useAuthStore } from './useAuthStore';
+import { goBack } from './goBack';
 
 type Outcome<T> =
   | { kind: 'ok'; data: T }
@@ -86,7 +87,7 @@ export function PostDetailScreen({
     <View style={styles.screen}>
       <View style={styles.topBar}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={() => goBack(router, '/home')}
           style={styles.back}
           accessibilityRole="button"
         >
@@ -104,22 +105,17 @@ export function PostDetailScreen({
             </Pressable>
             <Pressable
               onPress={() => {
-                Alert.alert('Delete post', 'Delete this post permanently?', [
-                  { text: 'Cancel', style: 'cancel' },
-                  {
-                    text: 'Delete',
-                    style: 'destructive',
-                    onPress: () => {
-                      void (async () => {
-                        const out = await deps.deletePost(postId);
-                        if (out.kind === 'ok') router.back();
-                        else if (out.kind === 'rejected')
-                          router.replace('/login');
-                        else setError('Could not delete post.');
-                      })();
-                    },
-                  },
-                ]);
+                void (async () => {
+                  const agreed = await confirmDelete(
+                    'Delete post',
+                    'Delete this post permanently?',
+                  );
+                  if (!agreed) return;
+                  const out = await deps.deletePost(postId);
+                  if (out.kind === 'ok') goBack(router, '/home');
+                  else if (out.kind === 'rejected') router.replace('/login');
+                  else setError('Could not delete post.');
+                })();
               }}
               accessibilityRole="button"
               accessibilityLabel="Delete post"
