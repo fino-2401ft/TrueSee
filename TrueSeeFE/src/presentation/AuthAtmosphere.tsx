@@ -31,7 +31,7 @@ export function AuthAtmosphere({
           <View style={styles.imageScrim} pointerEvents="none" />
         </BlurTargetView>
         <AuthBlurProvider targetRef={blurTargetRef}>
-          <View style={styles.content}>{children}</View>
+          <View style={styles.authContent}>{children}</View>
         </AuthBlurProvider>
       </View>
     );
@@ -93,5 +93,12 @@ const createStyles = (colors: Palette) =>
     },
     content: {
       flex: 1,
+    },
+    // Keeps the form readable in a wide browser window.
+    authContent: {
+      flex: 1,
+      width: '100%',
+      maxWidth: 480,
+      alignSelf: 'center',
     },
   });

@@ -1,4 +1,5 @@
 import type { StoredSession } from '../domain/auth';
+import { createMemorySessionStore } from './memorySessionStore';
 
 export const SESSION_KEY = 'truesee.auth.session';
 
@@ -32,23 +33,6 @@ function tryLoadSecureStore(): SecureStoreModule | null {
   } catch {
     return null;
   }
-}
-
-function createMemorySessionStore(): SessionStore {
-  let memory: StoredSession | null = null;
-  return {
-    save(session) {
-      memory = session;
-      return Promise.resolve();
-    },
-    load() {
-      return Promise.resolve(memory);
-    },
-    clear() {
-      memory = null;
-      return Promise.resolve();
-    },
-  };
 }
 
 function createNativeSecureSessionStore(

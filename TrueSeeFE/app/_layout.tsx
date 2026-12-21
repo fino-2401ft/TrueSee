@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { registerGlobals } from '@livekit/react-native';
 import { createAuthStore } from '../src/application/authStore';
 import { createRegister } from '../src/application/register';
 import { createSignIn } from '../src/application/signIn';
@@ -24,7 +23,10 @@ import {
   createAccessTokenProvider,
   createAuthorizedFetch,
 } from '../src/infrastructure/authorizedFetch';
-import { createSecureSessionStore } from '../src/infrastructure/secureSessionStore';
+import {
+  createPlatform,
+  preparePlatform,
+} from '../src/infrastructure/platform';
 import { createHealthClient } from '../src/infrastructure/healthClient';
 import { createFollowsApi } from '../src/infrastructure/followsApi';
 import { createPostsApi } from '../src/infrastructure/postsApi';
@@ -38,19 +40,10 @@ import { createNotificationsUseCases } from '../src/application/notifications';
 import { createConversationsApi } from '../src/infrastructure/conversationsApi';
 import { createMessagesApi } from '../src/infrastructure/messagesApi';
 import { createChatSocket } from '../src/infrastructure/chatSocket';
-import { createSqliteMessengerStore } from '../src/infrastructure/sqliteMessengerStore';
 import { createNetInfoConnectivity } from '../src/infrastructure/netInfoConnectivity';
-import { createExpoMediaPicker } from '../src/infrastructure/expoMediaPicker';
-import { createCloudinaryUploader } from '../src/infrastructure/cloudinaryUpload';
 import { createDeepfakeDetection } from '../src/application/deepfakeDetection';
 import { createDeepfakeHistory } from '../src/application/deepfakeHistory';
 import { createPostDeepfakeChecks } from '../src/application/postDeepfakeChecks';
-import { createExpoKeptFiles } from '../src/infrastructure/expoKeptFiles';
-import { createExpoPostMediaFiles } from '../src/infrastructure/expoPostMediaFiles';
-import { createExpoTempFiles } from '../src/infrastructure/expoTempFiles';
-import { createExpoVideoFrames } from '../src/infrastructure/expoVideoFrames';
-import { createMlKitFaceCropper } from '../src/infrastructure/mlKitFaceCropper';
-import { createOnnxFakeScorer } from '../src/infrastructure/onnxFakeScorer';
 import { createPostMediaUpload } from '../src/application/postMediaUpload';
 import { createMessengerListUseCases } from '../src/application/messengerList';
 import { createMessengerThreadUseCases } from '../src/application/messengerThread';
@@ -58,7 +51,6 @@ import { createMessengerMediaUseCases } from '../src/application/messengerMedia'
 import { createMessengerSync } from '../src/application/messengerSync';
 import { createStoriesUseCases } from '../src/application/stories';
 import { createStoryQueue } from '../src/application/storyQueue';
-import { createExpoStoryFiles } from '../src/infrastructure/expoStoryFiles';
 import { createStoriesApi } from '../src/infrastructure/storiesApi';
 import { createCallsApi } from '../src/infrastructure/callsApi';
 import { createCallsUseCases } from '../src/application/calls';
@@ -78,7 +70,7 @@ import {
   useThemedStyles,
 } from '../src/theme/useTheme';
 
-registerGlobals();
+preparePlatform();
 
 function buildDeps(): AppDeps | { misconfigured: string } {
   const config = readConfig();
@@ -86,7 +78,8 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     return { misconfigured: config.variable };
   }
   const authStore = createAuthStore();
-  const sessionStore = createSecureSessionStore();
+  const platform = createPlatform();
+  const { sessionStore, localStore, mediaPicker, mediaUploader } = platform;
   const authApi = createAuthApi(config.config.apiBaseUrl);
   const usersApi = createUsersApi(config.config.apiBaseUrl);
   const followsApi = createFollowsApi(config.config.apiBaseUrl);
@@ -103,7 +96,6 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     config.config.apiBaseUrl,
     createAccessTokenProvider({ authApi, sessionStore }),
   );
-  const sqliteMessenger = createSqliteMessengerStore();
   const authorizedFetch = createAuthorizedFetch({ authApi, sessionStore });
   const healthClient = createHealthClient(config.config.apiBaseUrl);
   const checkBackendStatus = createCheckBackendStatus(healthClient);
@@ -114,20 +106,13 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     return s.status === 'signedIn' ? (s.user?.id ?? null) : null;
   };
   const connectivity = createNetInfoConnectivity();
-  const mediaPicker = createExpoMediaPicker();
-  const mediaUploader = createCloudinaryUploader();
-  const tempFiles = createExpoTempFiles();
   const deepfake = createDeepfakeDetection({
     picker: mediaPicker,
-    frames: createExpoVideoFrames(),
-    faces: createMlKitFaceCropper(tempFiles),
-    scorer: createOnnxFakeScorer(),
-    tempFiles,
-    postFiles: createExpoPostMediaFiles(),
+    ...platform.deepfake,
   });
   const deepfakeHistory = createDeepfakeHistory({
-    store: sqliteMessenger,
-    files: createExpoKeptFiles('deepfake-history'),
+    store: localStore,
+    files: platform.deepfakeHistoryFiles,
     getUserId,
   });
   const getAuthor = () => {
@@ -149,7 +134,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     uploadsApi,
     picker: mediaPicker,
     uploader: mediaUploader,
-    store: sqliteMessenger,
+    store: localStore,
     getUserId,
     getAuthor,
   });
@@ -174,8 +159,8 @@ function buildDeps(): AppDeps | { misconfigured: string } {
       authorizedFetch,
       storiesApi,
       uploadMedia: uploadPostMedia,
-      store: sqliteMessenger,
-      files: createExpoStoryFiles(),
+      store: localStore,
+      files: platform.storyFiles,
       connectivity,
       getUserId,
     }),
@@ -183,7 +168,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
   const postsSync = createPostsSync(
     authorizedFetch,
     postsApi,
-    sqliteMessenger,
+    localStore,
     getUserId,
     connectivity,
     uploadPostMedia,
@@ -201,7 +186,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     authorizedFetch,
     messagesApi,
     chatSocket,
-    sqliteMessenger,
+    localStore,
     getUserId,
     connectivity,
   );
@@ -214,7 +199,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
   const messengerSync = createMessengerSync(
     authorizedFetch,
     messagesApi,
-    sqliteMessenger,
+    localStore,
     getUserId,
     connectivity,
   );
