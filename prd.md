@@ -1,9 +1,15 @@
 # PRD --- Social Network & Messaging Platform
 
-**Phiên bản:** 1.3  
-**Trạng thái:** Baseline đã chốt quyết định sản phẩm --- Dùng cho Cursor Agent  
+**Phiên bản:** 1.4  
+**Trạng thái:** As-Built Sync (Đồng bộ với bản bàn giao Milestone 4 --- giữ nguyên lịch sử Baseline v1.3)  
 **Ngôn ngữ:** Tiếng Việt  
-**Định hướng:** Ứng dụng mobile mạng xã hội và nhắn tin, làm theo từng phase nhỏ. Nhận dạng deepfake dùng hai model pretrained: nhỏ trên thiết bị (offline) và lớn trên server (online); người dùng chọn model; clip tối đa 10 giây; đây là phase cuối, không làm cùng các phase nền tảng.
+**Định hướng:** Ứng dụng mobile mạng xã hội và nhắn tin, làm theo từng phase nhỏ. Nhận dạng deepfake dùng mô hình pretrained on-device (`truesee_b0.onnx`, đã triển khai) và tùy chọn server Large (Planned); clip tối đa 10 giây. Đã mở rộng thêm Stories 24h (`Spec 008`), Adaptive Hybrid Recommendations (`Spec 009`), Fastlane Android CI/CD và Render Cloud.
+
+### Thay đổi so với 1.3 (Đồng bộ thực tế triển khai)
+
+- Mở rộng phạm vi có kiểm soát sau các phase nền tảng: bổ sung **Stories 24h** (`Spec 008`) và **Adaptive Hybrid Filtering Recommendations (`For You` & `People You May Know`)** (`Spec 009`), cùng pipeline **Fastlane Android CI/CD** & triển khai backend **Render Cloud**.
+- Cập nhật trạng thái Phase 15 Deepfake: **On-device Small (`truesee_b0.onnx`, EfficientNet-B0 B0-mix FP32) đã hoàn thành & kiểm định**; **Server Large giữ trạng thái Planned / Deferred** theo [`docs/deepfake-model-strategy.md`](./docs/deepfake-model-strategy.md) (chưa có module/endpoint server Large trong `TrueSeeBE/src/`).
+- Đồng bộ mô hình dữ liệu mục 8.1 khớp 100% với `TrueSeeBE/prisma/schema.prisma` (21 models), bổ sung danh sách REST endpoints thực tế tại mục 10.1 và cập nhật trạng thái `[x]` / `[ ] (Planned)` tại mục 13.
 
 ### Thay đổi so với 1.2
 
@@ -189,9 +195,9 @@ Phase 14 không được bắt đầu trước khi phase 11 đạt tiêu chí th
 - Mã hóa đầu cuối (E2EE) cho tin nhắn, bài viết, media hoặc cuộc gọi.
 - Kết bạn hai chiều, lời mời kết bạn, hoặc duyệt người theo dõi.
 - Gọi nhóm, livestream, hội nghị nhiều người.
-- Story, reels, hoặc một sản phẩm video ngắn riêng. Giới hạn 30 giây chỉ áp dụng cho video đính kèm bài viết và chat.
+- Reels hoặc một sản phẩm video ngắn độc lập (riêng **Stories 24h** đã được mở rộng có kiểm soát trong `Spec 008`). Giới hạn 30 giây chỉ áp dụng cho video đính kèm bài viết, story và chat.
 - Video tải lên dài hơn 30 giây.
-- Thuật toán đề xuất nội dung.
+- Offline ML training pipeline / embeddings store cho hệ thống gợi ý (riêng **Adaptive Hybrid Filtering** tính toán thời gian thực trên PostgreSQL đã được bổ sung trong `Spec 009`).
 - Báo cáo nội dung và moderation nâng cao, trừ khi một phase sau được xác nhận riêng.
 - Đồng bộ đa thiết bị nâng cao và xử lý xung đột phức tạp.
 - Huấn luyện hoặc fine-tune model AI trong các phase nền tảng.
@@ -600,6 +606,8 @@ Không làm cuộc gọi bằng cách upload stream lên Cloudinary. Không làm
 
 #### FR-AI-01 --- Phân tích clip tối đa 10 giây (Phase 15)
 
+> **Trạng thái thực tế (v1.4):** Phần **On-device (Small)** đã hoàn thành (`TrueSeeFE/assets/models/truesee_b0.onnx`, EfficientNet-B0 B0-mix FP32 `16.03 MB`, ML Kit face cropper, `16` khung hình, `≥ 3` khung có mặt, ngưỡng `Real < 0.09` / `Fake > 0.61`, hỗ trợ cả video `≤ 10s` chọn từ máy lẫn kiểm tra ảnh/video trực tiếp trên bài viết). Phần **Server (Large)** và hộp thoại consent upload giữ ở trạng thái **Planned / Deferred** — chưa có endpoint trong `TrueSeeBE/src/` và không có nút/UI giả lập trong ứng dụng.
+
 Chỉ làm khi người dùng xác nhận bắt đầu phase 15. Các phase trước không tạo API, model, màn hình hoặc nút giả cho tính năng này.
 
 - Người dùng chọn một video trên máy để phân tích.
@@ -754,142 +762,171 @@ Prisma truy cập PostgreSQL. Controller không chứa business logic dài.
 
 Đây là hướng entity, chưa phải schema Prisma cuối cùng. Trước migration, rà lại quan hệ, constraint và index. Chỉ tạo bảng phục vụ phase đang làm.
 
-### 8.1. Server PostgreSQL
+### 8.1. Server PostgreSQL (Đã đồng bộ 21 models với `TrueSeeBE/prisma/schema.prisma`)
 
 #### User
 
 - `id`
 - `email` unique
-- `username` unique
 - `passwordHash`
-- `displayName`
+- `username` unique nullable
+- `displayName` nullable
 - `avatarUrl` nullable
+- `coverUrl` nullable
 - `bio` nullable
-- `isActive`
-- `createdAt`
-- `updatedAt`
+- `category`, `location`, `website`, `work` nullable (phục vụ hồ sơ & gợi ý người dùng)
+- `isVerified` boolean
+- `postsCountBoost`, `followersCountBoost`, `followingCountBoost` int default `0`
+- `createdAt`, `updatedAt`
+
+#### AuthSession
+
+- `id`, `userId`
+- `accessTokenHash` unique, `accessExpiresAt`
+- `refreshTokenHash` unique, `refreshExpiresAt`
+- `createdAt`, `rotatedAt` nullable, `revokedAt` nullable
+- `revokedReason`: `LOGOUT` hoặc `SUPERSEDED`
+
+#### FailedSignInAttempt
+
+- `id`, `email`, `attemptedAt` (hỗ trợ giới hạn đăng nhập thất bại)
 
 #### Follow
 
 - `followerId`: người bấm theo dõi
 - `followingId`: người được theo dõi
 - `createdAt`
-- Khóa duy nhất `(followerId, followingId)`
+- Khóa chính `(followerId, followingId)`
 - `followerId` khác `followingId`
 
 Không có bảng lời mời theo dõi.
 
 #### Post
 
-- `id`
-- `authorId`
-- `clientPostId`
-- `content` nullable nếu có media
+- `id`, `authorId`
+- `clientPostId` nullable (unique theo `(authorId, clientPostId)`)
+- `text`
 - `visibility`: `PUBLIC` hoặc `FOLLOWERS`, mặc định `PUBLIC`
-- `createdAt`
-- `updatedAt`
-- Unique `(authorId, clientPostId)`
+- `engagementBoostLikes`, `engagementBoostComments`, `engagementBoostShares` int default `0`
+- `createdAt`, `updatedAt`
 
 Không có cột quyền riêng tư trên `User` để quyết định quyền xem bài. Quyền riêng tư được lưu tại `Post.visibility`.
 
 #### PostMedia
 
-- `id`
-- `postId`
+- `id`, `postId`
 - `mediaType`: `IMAGE` hoặc `VIDEO`
-- `cloudinaryPublicId`
 - `url`
-- `thumbnailUrl` nullable
-- `width` và `height` nullable
-- `duration` nullable, bắt buộc với `VIDEO` và không lớn hơn 30 giây
+- `durationSeconds` nullable (bắt buộc với `VIDEO` và `<= 30s`)
+- `createdAt`
 
 #### PostLike
 
-- `id`
-- `postId`
-- `userId`
-- `createdAt`
+- `postId`, `userId`, `createdAt`
+- Khóa chính `(postId, userId)`
+
+#### PostComment
+
+- `id`, `postId`, `userId`
+- `parentId` nullable (hỗ trợ bình luận lồng nhau / replies)
+- `content`
+- `createdAt`, `updatedAt`
+
+#### PostShare
+
+- `id`, `postId`, `userId`, `createdAt`
 - Unique `(postId, userId)`
 
-#### Comment
+#### Notification
 
-- `id`
-- `postId`
-- `authorId`
-- `content`
-- `createdAt`
-- `updatedAt`
+- `id`, `recipientId`, `actorId`
+- `type`: `LIKE`, `COMMENT`, `SHARE`, hoặc `FOLLOW`
+- `postId` nullable, `commentId` nullable
+- `previewText` nullable, `readAt` nullable, `createdAt`
 
 #### Conversation
 
 - `id`
 - `type`: `DIRECT` hoặc `GROUP`
-- `name` nullable với `DIRECT`, bắt buộc với `GROUP`
-- `ownerId` nullable với `DIRECT`, bắt buộc với `GROUP`
-- `createdAt`
-- `updatedAt`
+- `title` nullable với `DIRECT`, bắt buộc với `GROUP`
+- `directKey` unique nullable (đảm bảo duy nhất hội thoại 1-1)
+- `createdById`
+- `createdAt`, `updatedAt`
 
-#### ConversationParticipant
+#### ConversationMember
 
-- `conversationId`
-- `userId`
-- `joinedAt`
-- `leftAt` nullable
-- Unique `(conversationId, userId)` cho thành viên đang active, hoặc constraint tương đương không cho hai dòng active trùng
+- `id`, `conversationId`, `userId`
+- `role`: `OWNER`, `ADMIN`, hoặc `MEMBER`
+- `joinedAt`, `leftAt` nullable
+- `lastReadAt` nullable, `lastDeliveredAt` nullable
+- Unique `(conversationId, userId)`
 
-Hội thoại `GROUP` khi tạo phải có ít nhất 3 participant đang active.
+Hội thoại `GROUP` khi tạo phải có ít nhất 3 thành viên đang active.
 
 #### Message
 
-- `id`
-- `conversationId`
-- `senderId`
-- `clientMessageId`
-- `type`: `TEXT`, `IMAGE` hoặc `VIDEO`
-- `content` nullable với tin chỉ có media
-- `createdAt`
-- `updatedAt`
-- Unique `(senderId, clientMessageId)`
+- `id`, `conversationId`, `senderId`
+- `clientMessageId` (unique theo `(senderId, clientMessageId)`)
+- `kind`: `TEXT`, `IMAGE`, hoặc `VIDEO`
+- `body` nullable với tin chỉ có media
+- `createdAt`, `updatedAt`
 
 #### MessageMedia
 
-- `id`
-- `messageId`
-- `mediaType`
-- `cloudinaryPublicId`
-- `url`
-- `thumbnailUrl` nullable
-- `fileName` nullable
-- `fileSize` nullable
-- `mimeType` nullable
-- `duration` nullable, bắt buộc với video và không lớn hơn 30 giây
+- `id`, `messageId`
+- `cloudinaryPublicId`, `secureUrl`, `resourceType`
+- `width` nullable, `height` nullable
+- `durationSeconds` nullable (bắt buộc với video và `<= 30s`)
+- `sortOrder`
+
+#### MessageDeliveryReceipt
+
+- `messageId`, `userId`, `deliveredAt`
+- Khóa chính `(messageId, userId)`
+
+#### MessageReadReceipt
+
+- `messageId`, `userId`, `readAt`
+- Khóa chính `(messageId, userId)`
 
 #### DevicePushToken
 
 Tạo ở phase 13.
 
-- `id`
-- `userId`
-- `token`
-- `platform`
-- `createdAt`
-- `updatedAt`
+- `id`, `userId`
+- `token` unique
+- `platform`: `ANDROID` hoặc `IOS`
+- `createdAt`, `updatedAt`
 
 #### Call
 
 Tạo ở phase 14.
 
-- `id`
-- `conversationId`
-- `initiatorId`
-- `roomName`
-- `callType`: `AUDIO` hoặc `VIDEO`
-- `status`
-- `startedAt` nullable
-- `endedAt` nullable
-- `createdAt`
+- `id`, `conversationId`, `callerId`, `calleeId`
+- `mediaType`: `VOICE` hoặc `VIDEO`
+- `status`: `RINGING`, `CONNECTING`, `CONNECTED`, `ENDED`, `REJECTED`, `MISSED`, `FAILED`
+- `livekitRoomName` unique
+- `startedAt` nullable, `endedAt` nullable
+- `createdAt`, `updatedAt`
 
 Không lưu file media cuộc gọi.
+
+#### Story (`Spec 008`)
+
+- `id`, `authorId`, `clientStoryId` (unique theo `(authorId, clientStoryId)`)
+- `mediaType`: `IMAGE` hoặc `VIDEO`, `mediaUrl`, `durationSeconds` nullable
+- `caption` nullable, `location` nullable
+- `createdAt`, `expiresAt` (hiển thị 24h)
+
+#### StoryView (`Spec 008`)
+
+- `storyId`, `userId`, `createdAt`
+- Khóa chính `(storyId, userId)`
+
+#### StoryReaction (`Spec 008`)
+
+- `storyId`, `userId`, `emoji`, `createdAt`
+- Khóa chính `(storyId, userId)`
 
 ### 8.2. SQLite local
 
@@ -1101,20 +1138,27 @@ Trong một hội thoại, tin nhắn không được gửi đảo thứ tự. B
 
 Tên endpoint là gợi ý. Với mỗi phase, viết contract của các endpoint phase đó trước hoặc cùng lúc với code. Không cần hoàn thiện contract của phase chưa làm.
 
-### 10.1. REST endpoints
+### 10.1. REST endpoints (Đã đồng bộ với `TrueSeeBE/src/**/*.controller.ts`)
+
+#### Health (Phase 1)
+
+- `GET /api/v1/health` (public — trả `{status, database}`)
 
 #### Auth (Phase 2)
 
 - `POST /api/v1/auth/register`
 - `POST /api/v1/auth/login`
-- `POST /api/v1/auth/refresh` nếu dùng refresh token
+- `POST /api/v1/auth/refresh`
 - `POST /api/v1/auth/logout`
 - `GET /api/v1/auth/me`
 
-#### Users và hồ sơ (Phase 3)
+#### Users và hồ sơ (Phase 3 & 9)
 
 - `GET /api/v1/users/:id`
 - `PATCH /api/v1/users/me` chỉ cập nhật thông tin hồ sơ; không cập nhật visibility bài viết
+- `GET /api/v1/users/search?q=`
+- `GET /api/v1/users/:id/posts?cursor=` cùng quy tắc lọc quyền
+- `GET /api/v1/users/:id/shares`
 
 `GET /users/:id` luôn trả username, tên, avatar và bio cho người đã đăng nhập. Không trả trường privacy cấp tài khoản. Danh sách bài của hồ sơ phải lọc từng bài theo `Post.visibility` và quan hệ follow hiện tại.
 
@@ -1129,60 +1173,79 @@ Theo dõi chính mình trả lỗi. Theo dõi lần hai trả trạng thái đã
 
 #### Posts (Phase 5–8)
 
-- `GET /api/v1/posts` feed đã lọc quyền
+- `GET /api/v1/posts/feed` feed đã lọc quyền
 - `POST /api/v1/posts` nhận `clientPostId` và `visibility` (mặc định `PUBLIC`)
 - `GET /api/v1/posts/:id` trả 403 hoặc 404 nếu không được xem
 - `PATCH /api/v1/posts/:id` sửa nội dung và `visibility` của chính bài viết
 - `DELETE /api/v1/posts/:id`
-- `GET /api/v1/users/:id/posts?cursor=` cùng quy tắc lọc quyền
-- `POST /api/v1/posts/sync` cho batch bài pending, nếu chọn đồng bộ theo lô
 
 Bài không được xem thì không trả nội dung và không trả URL media.
 
-#### Tương tác và tìm kiếm (Phase 9)
+#### Tương tác (Phase 9 & Spec 005)
 
-- `POST /api/v1/posts/:id/likes`
-- `DELETE /api/v1/posts/:id/likes`
+- `POST /api/v1/posts/:id/like`
+- `DELETE /api/v1/posts/:id/like`
 - `GET /api/v1/posts/:id/comments`
 - `POST /api/v1/posts/:id/comments`
+- `POST /api/v1/posts/:id/share`
 - `PATCH /api/v1/comments/:id`
 - `DELETE /api/v1/comments/:id`
-- `GET /api/v1/users/search?q=`
+
+#### Stories 24h (`Spec 008`)
+
+- `POST /api/v1/stories`
+- `GET /api/v1/stories`
+- `DELETE /api/v1/stories/:id`
+- `POST /api/v1/stories/:id/view`
+- `PUT /api/v1/stories/:id/reaction`
+- `DELETE /api/v1/stories/:id/reaction`
+
+#### Adaptive Hybrid Recommendations (`Spec 009`)
+
+- `GET /api/v1/recommendations/feed` (`For You` — adaptive hybrid scoring, lọc quyền trực tiếp bằng SQL)
+- `GET /api/v1/recommendations/users` (`People You May Know` — 2-hop mutuals, co-likes, profile overlap, popularity)
 
 #### Uploads (Phase 6 trở đi)
 
-- `POST /api/v1/uploads/signature` hoặc endpoint cấp thông tin upload an toàn.
-- Client upload thẳng Cloudinary bằng tham số đã ký.
-- `POST /api/v1/uploads/complete` nếu backend cần xác nhận metadata.
-- Server từ chối video có `duration` lớn hơn 30 hoặc thiếu `duration`. Mã lỗi ổn định, ví dụ `VIDEO_DURATION_EXCEEDED`.
+- `POST /api/v1/uploads/signature` cấp chữ ký upload an toàn trực tiếp lên Cloudinary.
+- Server từ chối video có `duration` lớn hơn 30 hoặc thiếu `duration`.
 
-#### Conversations và messages (Phase 10 và 12)
+#### Conversations và messages (Phase 10–12)
 
 - `GET /api/v1/conversations`
-- `POST /api/v1/conversations/direct`
-- `POST /api/v1/conversations/group` với tên và danh sách thành viên; tổng số thành viên đang active lúc tạo phải ít nhất 3, tính cả người tạo
+- `GET /api/v1/conversations/eligible-peers`
+- `POST /api/v1/conversations` (tạo hội thoại `DIRECT` hoặc `GROUP`; nhóm cần tối thiểu 3 thành viên đang active tính cả người tạo)
+- `GET /api/v1/conversations/:id`
 - `PATCH /api/v1/conversations/:id` đổi tên nhóm
 - `POST /api/v1/conversations/:id/members`
 - `DELETE /api/v1/conversations/:id/members/:userId`
-- `POST /api/v1/conversations/:id/leave`
-- `POST /api/v1/conversations/:id/transfer-owner`
+- `POST /api/v1/conversations/:id/transfer-ownership`
+- `POST /api/v1/conversations/:id/read`
 - `GET /api/v1/conversations/:id/messages?cursor=`
 - `POST /api/v1/conversations/:id/messages`
-- `POST /api/v1/messages/sync` nếu đồng bộ theo lô
 - `GET /api/v1/messages/sync?cursor=`
+- `POST /api/v1/messages/:id/delivered`
 
 #### Calls (Phase 14)
 
 - `POST /api/v1/calls`
-- `POST /api/v1/calls/:id/join-token`
+- `GET /api/v1/calls`
+- `POST /api/v1/calls/:id/accept`
+- `POST /api/v1/calls/:id/reject`
+- `POST /api/v1/calls/:id/decline`
 - `POST /api/v1/calls/:id/end`
+- `POST /api/v1/calls/:id/connected`
+- `GET /api/v1/calls/:id/token`
 
-#### Notifications (Phase 13)
+#### Notifications & Devices (Phase 13 & Spec 005/008)
 
+- `GET /api/v1/notifications`
+- `POST /api/v1/notifications/read-all`
+- `POST /api/v1/notifications/:id/read`
 - `POST /api/v1/devices/push-tokens`
 - `DELETE /api/v1/devices/push-tokens/:id`
 
-Phase 15 được phép có endpoint model Large để nhận clip tối đa 10 giây, nhưng chỉ được gọi khi người dùng chọn Large và đồng ý rõ ràng. Mặc định là On-device (Small).
+Phase 15 endpoint model **Large** (server) hiện ở trạng thái **Planned / Deferred** — chưa có trong `TrueSeeBE/src/`.
 
 ### 10.2. Socket.IO events
 
@@ -1309,131 +1372,136 @@ Một phase chỉ xong khi các mục của phase đó đạt và người dùng
 
 ### Phase 1 --- Nền tảng
 
-- [ ] Đã đọc repository và không ghi đè phần đang có nếu chưa cần.
-- [ ] App mobile và backend chạy được ở local.
-- [ ] Prisma migration chạy được.
-- [ ] Có `.env.example`, không commit `.env`.
-- [ ] Có hướng dẫn chạy local.
+- [x] Đã đọc repository và không ghi đè phần đang có nếu chưa cần (`specs/001-local-foundation/`).
+- [x] App mobile và backend chạy được ở local.
+- [x] Prisma migration chạy được (CI chạy `prisma:migrate` 2 lần liên tiếp để kiểm tra idempotent).
+- [x] Có `.env.example`, không commit `.env`.
+- [x] Có hướng dẫn chạy local (`run.md`, `README.md`).
 
 ### Phase 2 --- Xác thực
 
-- [ ] Đăng ký, đăng nhập, đăng xuất thành công trên app.
-- [ ] API riêng tư từ chối khi chưa đăng nhập.
-- [ ] Password không lưu plain text.
-- [ ] Token không nằm trong SQLite dạng không mã hóa.
+- [x] Đăng ký, đăng nhập, đăng xuất thành công trên app (`specs/002-user-auth/`).
+- [x] API riêng tư từ chối khi chưa đăng nhập (`AccessTokenGuard`).
+- [x] Password không lưu plain text (Argon2id).
+- [x] Token không nằm trong SQLite dạng không mã hóa (`SecureStore`, lưu SHA-256 trên server).
 
 ### Phase 3 --- Hồ sơ
 
-- [ ] Xem và sửa hồ sơ của mình.
-- [ ] Người khác vẫn thấy username, tên, avatar và bio.
-- [ ] Không có trường privacy cấp tài khoản trong model User.
+- [x] Xem và sửa hồ sơ của mình (`specs/003-user-profile/`).
+- [x] Người khác vẫn thấy username, tên, avatar và bio.
+- [x] Không có trường privacy cấp tài khoản trong model `User`.
 
 ### Phase 4 --- Theo dõi
 
-- [ ] Theo dõi có hiệu lực ngay, không có bước duyệt.
-- [ ] Bỏ theo dõi được.
-- [ ] Không theo dõi chính mình và không tạo follow trùng.
-- [ ] Thấy số lượng và danh sách follower, following.
+- [x] Theo dõi có hiệu lực ngay, không có bước duyệt (`specs/004-user-follow/`).
+- [x] Bỏ theo dõi được.
+- [x] Không theo dõi chính mình và không tạo follow trùng.
+- [x] Thấy số lượng và danh sách follower, following.
 
 ### Phase 5 --- Bài text và feed
 
-- [ ] Tạo, sửa, xóa bài text của mình.
-- [ ] Feed phân trang.
-- [ ] Feed và chi tiết bài tôn trọng quyền `PUBLIC` và `FOLLOWERS`.
-- [ ] Người không được xem không nhận nội dung bài từ API.
+- [x] Tạo, sửa, xóa bài text của mình.
+- [x] Feed phân trang.
+- [x] Feed và chi tiết bài tôn trọng quyền `PUBLIC` và `FOLLOWERS`.
+- [x] Người không được xem không nhận nội dung bài từ API.
 
 ### Phase 6 --- Ảnh bài viết
 
-- [ ] Đăng được ảnh lên Cloudinary và hiện trên feed.
-- [ ] App không chứa secret Cloudinary.
-- [ ] File không được ghi vào PostgreSQL.
+- [x] Đăng được ảnh lên Cloudinary và hiện trên feed.
+- [x] App không chứa secret Cloudinary (signed upload qua `POST /uploads/signature`).
+- [x] File không được ghi vào PostgreSQL.
 
 ### Phase 7 --- Video bài viết
 
-- [ ] Đăng được video có thời lượng từ 30 giây trở xuống.
-- [ ] Video dài hơn 30 giây hoặc không đọc được thời lượng bị từ chối ở client và server.
+- [x] Đăng được video có thời lượng từ 30 giây trở xuống.
+- [x] Video dài hơn 30 giây hoặc không đọc được thời lượng bị từ chối ở client và server.
 
 ### Phase 8 --- Đăng bài offline
 
-- [ ] Tạo bài offline, thấy ngay trên feed của mình.
-- [ ] Force-close rồi mở lại vẫn còn bài pending.
-- [ ] Có mạng thì tự đồng bộ.
-- [ ] Retry không tạo bài trùng.
-- [ ] Đổi tài khoản không thấy bài pending của nhau.
-- [ ] Media pending còn đến khi upload thành công hoặc người dùng xử lý lỗi.
-- [ ] Bài tạo offline giữ đúng `visibility` sau khi mở lại app và sau khi đồng bộ.
+- [x] Tạo bài offline, thấy ngay trên feed của mình (`syncRunner.ts`, `sync_queue`).
+- [x] Force-close rồi mở lại vẫn còn bài pending.
+- [x] Có mạng thì tự đồng bộ.
+- [x] Retry không tạo bài trùng (`clientPostId`).
+- [x] Đổi tài khoản không thấy bài pending của nhau.
+- [x] Media pending còn đến khi upload thành công hoặc người dùng xử lý lỗi.
+- [x] Bài tạo offline giữ đúng `visibility` sau khi mở lại app và sau khi đồng bộ.
 
 ### Phase 9 --- Tương tác và tìm kiếm
 
-- [ ] Like và unlike không tạo dữ liệu trùng.
-- [ ] Comment hiện đúng và chỉ chủ comment sửa hoặc xóa comment của mình.
-- [ ] Không like hoặc comment bài không có quyền xem.
-- [ ] Tìm được người dùng theo username hoặc tên.
+- [x] Like và unlike không tạo dữ liệu trùng (`specs/005-share-notifications/`).
+- [x] Comment hiện đúng và chỉ chủ comment sửa hoặc xóa comment của mình.
+- [x] Không like hoặc comment bài không có quyền xem.
+- [x] Tìm được người dùng theo username hoặc tên.
 
 ### Phase 10 --- Chat 1-1 online
 
-- [ ] Tạo hoặc mở hội thoại 1-1.
-- [ ] Gửi và nhận text realtime.
-- [ ] Gửi và nhận ảnh.
-- [ ] Gửi và nhận video không quá 30 giây. Video dài hơn bị từ chối.
-- [ ] Lịch sử nằm trên server và có phân trang.
-- [ ] Có trạng thái sending, sent và failed.
+- [x] Tạo hoặc mở hội thoại 1-1 (`specs/006-messenger-group-chat/`).
+- [x] Gửi và nhận text realtime (Socket.IO `/chat`).
+- [x] Gửi và nhận ảnh.
+- [x] Gửi và nhận video không quá 30 giây. Video dài hơn bị từ chối.
+- [x] Lịch sử nằm trên server và có phân trang.
+- [x] Có trạng thái sending, sent và failed.
 
 ### Phase 11 --- Chat 1-1 offline
 
-- [ ] Gửi text offline và thấy ngay.
-- [ ] Force-close rồi mở lại vẫn còn tin pending.
-- [ ] Có mạng thì tự đồng bộ.
-- [ ] Retry không tạo tin trùng.
-- [ ] Tin đến trong lúc offline được tải bù sau reconnect.
-- [ ] Dữ liệu nhiều tài khoản không trộn.
-- [ ] Media pending được giữ đến khi upload thành công hoặc người dùng xử lý lỗi.
+- [x] Gửi text offline và thấy ngay.
+- [x] Force-close rồi mở lại vẫn còn tin pending.
+- [x] Có mạng thì tự đồng bộ.
+- [x] Retry không tạo tin trùng (`clientMessageId`).
+- [x] Tin đến trong lúc offline được tải bù sau reconnect (`GET /messages/sync`).
+- [x] Dữ liệu nhiều tài khoản không trộn.
+- [x] Media pending được giữ đến khi upload thành công hoặc người dùng xử lý lỗi.
 
 Phase 14 chưa được bắt đầu khi phase 11 chưa được xác nhận.
 
 ### Phase 12 --- Chat nhóm
 
-- [ ] Tạo nhóm với ít nhất 3 thành viên đang active, tính cả người tạo.
-- [ ] Chủ nhóm thêm, xóa thành viên và đổi tên.
-- [ ] Thành viên rời nhóm được.
-- [ ] Người ngoài nhóm không đọc và không gửi tin.
-- [ ] Gửi text, ảnh và video tối đa 30 giây.
-- [ ] Tin nhóm gửi offline tự đồng bộ và không bị trùng khi retry.
-- [ ] Không có gọi nhóm.
+- [x] Tạo nhóm với ít nhất 3 thành viên đang active, tính cả người tạo.
+- [x] Chủ nhóm thêm, xóa thành viên và đổi tên.
+- [x] Thành viên rời nhóm được.
+- [x] Người ngoài nhóm không đọc và không gửi tin.
+- [x] Gửi text, ảnh và video tối đa 30 giây.
+- [x] Tin nhóm gửi offline tự đồng bộ và không bị trùng khi retry.
+- [x] Không có gọi nhóm.
 
 ### Phase 13 --- Thông báo
 
-- [ ] Có push cho tin nhắn mới, gồm nhóm.
-- [ ] Không đẩy thông báo cho người gửi.
-- [ ] Bấm thông báo mở đúng hội thoại.
-- [ ] Có thông báo like hoặc comment.
-- [ ] Token được đăng ký và thu hồi.
+- [x] Có push cho tin nhắn mới, gồm nhóm (`truesee-push` + FCM HTTP v1, `specs/008-catchup-social-fcm/`).
+- [x] Không đẩy thông báo cho người gửi.
+- [x] Bấm thông báo mở đúng hội thoại.
+- [x] Có thông báo like hoặc comment (và share/follow).
+- [x] Token được đăng ký và thu hồi (`POST/DELETE /devices/push-tokens`).
 
 ### Phase 14 --- Gọi 1-1
 
-- [ ] Gọi thoại và gọi video 1-1 khi online, trên thiết bị thật nếu môi trường cho phép.
-- [ ] Có xử lý quyền camera và microphone.
-- [ ] Có xử lý mất mạng và kết thúc cuộc gọi.
-- [ ] Không lưu file cuộc gọi.
-- [ ] Không giới hạn cuộc gọi ở 30 giây.
+- [x] Gọi thoại và gọi video 1-1 khi online trên thiết bị Android thật (`specs/007-voice-video-calls/`, LiveKit).
+- [x] Có xử lý quyền camera và microphone.
+- [x] Có xử lý mất mạng và kết thúc cuộc gọi.
+- [x] Không lưu file cuộc gọi (chỉ lưu metadata trong `Call`).
+- [x] Không giới hạn cuộc gọi ở 30 giây.
 
 ### Phase 15 --- Deepfake hybrid (Small on-device + Large server, người dùng chọn)
 
-- [ ] Chỉ chạy khi phase này được xác nhận bắt đầu.
-- [ ] Clip dài hơn 10 giây bị từ chối.
-- [ ] Có hai model: On-device (Small) và Server (Large); người dùng chọn được.
-- [ ] Mặc định là On-device (Small); Small chạy được khi mất mạng.
-- [ ] Server (Large) chỉ chạy khi online, người dùng chọn Large, và đồng ý upload rõ ràng.
-- [ ] Không upload clip nếu người dùng từ chối; offline thì Large không khả dụng.
-- [ ] Kết quả kèm model đã chạy; không trở thành nhãn của một tài khoản.
-- [ ] Các phase trước không còn sót UI hoặc API giả của tính năng này.
+- [x] Chỉ triển khai sau các phase nền tảng (`docs/deepfake-model-strategy.md`, `models/README.md`).
+- [x] Clip dài hơn 10 giây bị từ chối trước khi chạy phân tích.
+- [x] On-device (Small) `truesee_b0.onnx` chạy offline trên thiết bị Android, kèm kiểm tra ảnh/video trực tiếp trên bài viết.
+- [ ] *(Planned — chưa triển khai ở bản hiện tại)* Tùy chọn **Server (Large)** và endpoint backend có consent upload từng clip.
+- [ ] *(Planned — chưa triển khai ở bản hiện tại)* UI chuyển đổi giữa Small và Large khi có mạng.
+- [x] Kết quả kèm thông tin model đã chạy; không trở thành nhãn của một tài khoản.
+- [x] Không còn sót UI hoặc API giả lập của tính năng này.
 
 ### Phase 16 --- Hardening
 
-- [ ] Có unit test cho sync bài viết, sync tin nhắn và idempotency.
-- [ ] Có tài liệu API của các phase đã làm.
-- [ ] Không commit secrets.
-- [ ] Có hướng dẫn chạy và bản build mobile kiểm thử được.
+- [x] Có unit & integration test cho sync bài viết, sync tin nhắn, idempotency và recommendations (`CI` xanh trên GitHub Actions).
+- [x] Có tài liệu API (`specs/*/contracts/*.openapi.yaml`, Swagger dev) và ma trận SDD.
+- [x] Không commit secrets (`.env`, `google-services.json`, keystore đều tách ngoài Git).
+- [x] Có hướng dẫn chạy (`run.md`) và bản build **Android** ký số (`Fastlane` → GitHub Release `milestone-4`).
+- [ ] *(Deferred)* Build & xác minh runtime trên **iOS** (chưa có macOS/Xcode runner).
+
+### Mở rộng sau Phase 15 (`Spec 008` Stories & `Spec 009` Hybrid Recommendations)
+
+- [x] **Stories 24h (`specs/008-catchup-social-fcm/`):** đăng ảnh/video (kể cả offline), lượt xem (`StoryView`), thả cảm xúc (`StoryReaction`).
+- [x] **Adaptive Hybrid Filtering (`specs/009-hybrid-recommendations/`):** bảng tin `For You` (`GET /api/v1/recommendations/feed`, `α = min(0.65, signals/20)`, `cold_start` ↔ `hybrid`, lọc quyền `FOLLOWERS` trực tiếp trong SQL) và `People You May Know` (`GET /api/v1/recommendations/users`), kèm seed demo `npm run prisma:seed:demo`.
 
 ------------------------------------------------------------------------
 
