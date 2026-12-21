@@ -122,6 +122,8 @@ export function MessengerListScreen(): React.JSX.Element {
       }, 0);
       const unsubscribe = deps.subscribeChatSocket({
         onMessageNew: () => void load(),
+        onConversationRead: () => void load(),
+        onReconnect: () => void load(),
       });
       return () => {
         clearTimeout(t);

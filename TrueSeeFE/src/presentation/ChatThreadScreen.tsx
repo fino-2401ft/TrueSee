@@ -21,6 +21,7 @@ import type { SendOutcome } from '../application/messengerThread';
 import { formatMessageClock } from './feedFormat';
 import { buildThreadRows, type ThreadRow } from './threadRows';
 import { CALLS_SUPPORTED } from './callSupport';
+import { isSendKey } from './enterToSend';
 import { AvatarCircle } from './AvatarCircle';
 import { useDeps } from './deps';
 import { useAuthStore } from './useAuthStore';
@@ -148,19 +149,31 @@ export function ChatThreadScreen({
     return () => clearTimeout(timer);
   }, [refreshCalls]);
 
-  // Whatever arrived while the app was in the background.
+  /** A chat in a hidden browser tab is open, but nobody is reading it. */
+  const markRead = useCallback(async () => {
+    if (AppState.currentState === 'background') return;
+    await deps.markConversationRead(conversationId);
+  }, [conversationId, deps]);
+
+  // Whatever arrived while the app was in the background or disconnected.
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return;
+    const refresh = (): void => {
       void refreshCalls();
       void deps.loadMessages(conversationId).then((result) => {
         if (result.kind !== 'ok') return;
         result.data.forEach(mergeMessage);
-        void deps.markConversationRead(conversationId);
+        void markRead();
       });
+    };
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
     });
-    return () => sub.remove();
-  }, [conversationId, deps, mergeMessage, refreshCalls]);
+    const unsubscribe = deps.subscribeChatSocket({ onReconnect: refresh });
+    return () => {
+      sub.remove();
+      unsubscribe();
+    };
+  }, [conversationId, deps, markRead, mergeMessage, refreshCalls]);
 
   useEffect(() => {
     let cancelled = false;
@@ -169,7 +182,7 @@ export function ChatThreadScreen({
       const conv = await deps.getConversation(conversationId);
       if (cancelled) return;
       if (conv.kind === 'ok') setConversation(conv.data);
-      await deps.markConversationRead(conversationId);
+      await markRead();
       const hist = await deps.loadMessages(conversationId);
       if (cancelled) return;
       if (hist.kind === 'ok' || hist.kind === 'offline') {
@@ -192,7 +205,7 @@ export function ChatThreadScreen({
         });
         if (message.senderId !== myId) {
           void deps.ackMessageDelivered(message.id);
-          void deps.markConversationRead(conversationId);
+          void markRead();
         }
       },
       onMessageSent: (message) => {
@@ -227,7 +240,7 @@ export function ChatThreadScreen({
       unsubscribe();
       deps.leaveChatConversation(conversationId);
     };
-  }, [conversationId, deps, mergeCall, mergeMessage, myId]);
+  }, [conversationId, deps, markRead, mergeCall, mergeMessage, myId]);
 
   // Messages sent or abandoned by background sync while this screen is open.
   useEffect(() => {
@@ -637,6 +650,9 @@ export function ChatThreadScreen({
             placeholderTextColor={colors.textPlaceholder}
             style={styles.input}
             multiline
+            onKeyPress={(event) => {
+              if (isSendKey(event)) void onSend();
+            }}
           />
           <Pressable hitSlop={8} accessibilityLabel="Emoji">
             <Ionicons
@@ -650,6 +666,8 @@ export function ChatThreadScreen({
           <Pressable
             onPress={() => void onSend()}
             disabled={sending}
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
             style={[styles.sendBtn, sending && styles.sendDisabled]}
           >
             <Ionicons name="send" size={18} color={colors.white} />
@@ -659,6 +677,8 @@ export function ChatThreadScreen({
             onPress={() => void onThumbsUp()}
             hitSlop={8}
             disabled={sending}
+            accessibilityRole="button"
+            accessibilityLabel="Send a thumbs up"
           >
             <Ionicons name="thumbs-up" size={26} color={colors.messengerBlue} />
           </Pressable>

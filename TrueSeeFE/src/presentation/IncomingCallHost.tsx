@@ -42,12 +42,6 @@ export function IncomingCallHost(): React.JSX.Element | null {
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(AppState.currentState === 'active');
 
-  // Mounted only while signed in, so the socket never outlives the account.
-  useEffect(() => {
-    deps.connectChatSocket();
-    return () => deps.disconnectChatSocket();
-  }, [deps]);
-
   const clear = useCallback((callId: string) => {
     setIncoming((cur) => (cur?.id === callId ? null : cur));
   }, []);

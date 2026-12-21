@@ -14,6 +14,10 @@ export type ChatSocketHandlers = {
   onMessageNew?: (message: ChatMessage) => void;
   onMessageSent?: (message: ChatMessage) => void;
   onReceipt?: (payload: ReceiptPayload) => void;
+  /** This member read a chat, here or on their other device. */
+  onConversationRead?: (payload: { conversationId: string }) => void;
+  /** Connected again: events may have been missed in between. */
+  onReconnect?: () => void;
   onCallIncoming?: (call: CallRecord) => void;
   onCallAccepted?: (call: CallRecord) => void;
   onCallRejected?: (call: CallRecord) => void;
@@ -88,12 +92,15 @@ export function createChatSocket(
         forceNew: true,
       });
       socket = next;
+      let connectedBefore = false;
       next.on('connect', () => {
         retryMs = RETRY_MIN_MS;
         // The server forgets room membership when a connection drops.
         for (const conversationId of joined) {
           next.emit('conversation:join', { conversationId });
         }
+        if (connectedBefore) notify((h) => h.onReconnect?.());
+        connectedBefore = true;
       });
       next.on('connect_error', () => retryAfterRefusal(next));
       next.on('disconnect', () => retryAfterRefusal(next));
@@ -105,6 +112,9 @@ export function createChatSocket(
       });
       next.on('message:receipt', (payload: ReceiptPayload) => {
         notify((h) => h.onReceipt?.(payload));
+      });
+      next.on('conversation:read', (payload: { conversationId: string }) => {
+        notify((h) => h.onConversationRead?.(payload));
       });
       next.on('call:incoming', (call: CallRecord) => {
         notify((h) => h.onCallIncoming?.(call));

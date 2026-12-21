@@ -6,6 +6,7 @@ import { createWebAuthApi } from './webAuthApi';
 import { createWebDatabase } from './webDatabase';
 import { browserFiles, createWebStoryFiles } from './webFiles';
 import { createWebMediaPicker, createWebUploader } from './webMedia';
+import { createWebTabs } from './webTabs';
 import { createBrowserSessionStore } from './webSessionStore';
 
 /** Runs once, before the first screen. */
@@ -27,6 +28,7 @@ export function createPlatform(apiBaseUrl: string): AppPlatform {
     // The session comes from the server, not from this device.
     restoreTimeoutMs: AUTH_TIMEOUT_MS + 1_000,
     localStore: createIndexedDbStore(database, browserFiles),
+    tabs: createWebTabs(),
     mediaPicker: createWebMediaPicker(browserFiles),
     mediaUploader: createWebUploader(browserFiles),
     storyFiles: createWebStoryFiles(database, browserFiles),

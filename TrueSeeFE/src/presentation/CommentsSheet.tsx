@@ -18,6 +18,7 @@ import { space, type, type Palette } from '../theme/tokens';
 import { useColors, useThemedStyles } from '../theme/useTheme';
 import { AvatarCircle } from './AvatarCircle';
 import { formatCount, formatRelativeTime } from './feedFormat';
+import { isSendKey } from './enterToSend';
 
 type Outcome<T> =
   | { kind: 'ok'; data: T }
@@ -73,7 +74,6 @@ export function CommentsSheet({
   const [draft, setDraft] = useState('');
   const [replyTo, setReplyTo] = useState<PostComment | null>(null);
   const [sending, setSending] = useState(false);
-  const [liked, setLiked] = useState<Record<string, number>>({});
   const myLabel = user?.displayName ?? user?.username ?? 'You';
 
   const load = useCallback(async (): Promise<void> => {
@@ -87,11 +87,6 @@ export function CommentsSheet({
     }
     if (out.kind === 'ok') {
       setItems(out.data.items);
-      const seeds: Record<string, number> = {};
-      out.data.items.forEach((c, i) => {
-        seeds[c.id] = 18 - (i % 7) * 2;
-      });
-      setLiked(seeds);
     }
   }, [listComments, onSessionRejected, post]);
 
@@ -129,7 +124,6 @@ export function CommentsSheet({
     }
     if (out.kind !== 'ok') return;
     setItems((prev) => [...prev, out.data]);
-    setLiked((prev) => ({ ...prev, [out.data.id]: 0 }));
     setDraft('');
     setReplyTo(null);
     onCommented(post.id);
@@ -188,13 +182,6 @@ export function CommentsSheet({
                     comment={thread.comment}
                     isAuthor={thread.comment.userId === post?.author.id}
                     isMine={thread.comment.userId === user?.id}
-                    likeCount={liked[thread.comment.id] ?? 0}
-                    onLike={() =>
-                      setLiked((prev) => ({
-                        ...prev,
-                        [thread.comment.id]: (prev[thread.comment.id] ?? 0) + 1,
-                      }))
-                    }
                     onReply={() => {
                       setReplyTo(thread.comment);
                       setDraft(`@${commentName(thread.comment)} `);
@@ -247,13 +234,6 @@ export function CommentsSheet({
                         isAuthor={reply.userId === post?.author.id}
                         isMine={reply.userId === user?.id}
                         nested
-                        likeCount={liked[reply.id] ?? 0}
-                        onLike={() =>
-                          setLiked((prev) => ({
-                            ...prev,
-                            [reply.id]: (prev[reply.id] ?? 0) + 1,
-                          }))
-                        }
                         onReply={() => {
                           setReplyTo(reply);
                           setDraft(`@${commentName(reply)} `);
@@ -323,6 +303,9 @@ export function CommentsSheet({
                   value={draft}
                   onChangeText={setDraft}
                   multiline
+                  onKeyPress={(event) => {
+                    if (isSendKey(event)) void onSend();
+                  }}
                 />
                 <View style={styles.inputIcons}>
                   <Ionicons
@@ -371,8 +354,6 @@ function CommentRow({
   isAuthor,
   isMine,
   nested,
-  likeCount,
-  onLike,
   onReply,
   onEdit,
   onDelete,
@@ -381,13 +362,10 @@ function CommentRow({
   isAuthor: boolean;
   isMine?: boolean;
   nested?: boolean;
-  likeCount: number;
-  onLike: () => void;
   onReply: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
 }): React.JSX.Element {
-  const colors = useColors();
   const styles = useThemedStyles(createStyles);
   const name = commentName(comment);
   return (
@@ -413,14 +391,6 @@ function CommentRow({
           <Text style={styles.commentBody}>{comment.content}</Text>
         </View>
         <View style={styles.commentActions}>
-          <Pressable
-            onPress={onLike}
-            style={styles.likeBtn}
-            accessibilityRole="button"
-          >
-            <Ionicons name="thumbs-up" size={14} color={colors.messengerBlue} />
-            <Text style={styles.likeCount}>{likeCount}</Text>
-          </Pressable>
           <Pressable onPress={onReply} accessibilityRole="button">
             <Text style={styles.replyLink}>Reply</Text>
           </Pressable>
@@ -571,16 +541,6 @@ const createStyles = (colors: Palette) =>
       gap: 14,
       marginTop: 6,
       paddingLeft: 4,
-    },
-    likeBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-    },
-    likeCount: {
-      fontSize: 12,
-      fontWeight: '600',
-      color: colors.messengerBlue,
     },
     replyLink: {
       fontSize: 12,

@@ -193,12 +193,13 @@ export class ConversationsRepository {
     });
   }
 
+  /** True when there was something new to read. */
   async markRead(params: {
     conversationId: string;
     userId: string;
     readAt: Date;
     upToCreatedAt: Date;
-  }): Promise<void> {
+  }): Promise<boolean> {
     const { conversationId, userId, readAt, upToCreatedAt } = params;
     await this.prisma.conversationMember.updateMany({
       where: { conversationId, userId, leftAt: null },
@@ -212,8 +213,8 @@ export class ConversationsRepository {
       },
       select: { id: true },
     });
-    if (messages.length === 0) return;
-    await this.prisma.messageReadReceipt.createMany({
+    if (messages.length === 0) return false;
+    const created = await this.prisma.messageReadReceipt.createMany({
       data: messages.map((m) => ({
         messageId: m.id,
         userId,
@@ -221,6 +222,7 @@ export class ConversationsRepository {
       })),
       skipDuplicates: true,
     });
+    return created.count > 0;
   }
 
   rename(

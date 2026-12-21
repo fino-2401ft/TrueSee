@@ -45,6 +45,10 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
         ])
         .emit('message:new', message);
     });
+    // The member's other device updates its unread count.
+    conversations.setReadBroadcaster((userId, event) =>
+      this.emitToUser(userId, 'conversation:read', event),
+    );
   }
 
   /**
@@ -96,7 +100,8 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
         client.userId,
       );
       await client.join(`conversation:${body.conversationId}`);
-      await this.conversations.markRead(client.userId, body.conversationId, {});
+      // Joining is not reading: a socket also joins again after a lost
+      // connection, when nobody may be looking at the chat.
       return { ok: true };
     } catch {
       return { ok: false };

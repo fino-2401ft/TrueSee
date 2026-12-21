@@ -31,9 +31,9 @@ Each step ends with a report and waits for the owner.
 
 ## Step 4: Chat and offline (US4)
 
-- [ ] T031 One tab drains the queue (FR-007)
-- [ ] T032 `conversation:read` event and client handling (FR-008)
-- [ ] T033 End-to-end check: offline message, two devices, no duplicate (SC-003)
+- [X] T031 One tab drains the queue (FR-007)
+- [X] T032 `conversation:read` event and client handling (FR-008)
+- [X] T033 End-to-end check: offline message, two devices, no duplicate (SC-003)
 
 ## Step 5: Calls (US5)
 

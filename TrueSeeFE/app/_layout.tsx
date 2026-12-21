@@ -79,8 +79,14 @@ function buildDeps(): AppDeps | { misconfigured: string } {
   }
   const authStore = createAuthStore();
   const platform = createPlatform(config.config.apiBaseUrl);
-  const { authApi, sessionStore, localStore, mediaPicker, mediaUploader } =
-    platform;
+  const {
+    authApi,
+    sessionStore,
+    localStore,
+    tabs,
+    mediaPicker,
+    mediaUploader,
+  } = platform;
   const usersApi = createUsersApi(config.config.apiBaseUrl);
   const followsApi = createFollowsApi(config.config.apiBaseUrl);
   const postsApi = createPostsApi(config.config.apiBaseUrl);
@@ -163,6 +169,7 @@ function buildDeps(): AppDeps | { misconfigured: string } {
       files: platform.storyFiles,
       connectivity,
       getUserId,
+      tabs,
     }),
   });
   const postsSync = createPostsSync(
@@ -172,6 +179,8 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     getUserId,
     connectivity,
     uploadPostMedia,
+    undefined,
+    tabs,
   );
   const pushReg = createPushRegistration(authorizedFetch, devicesApi);
   const notificationsUseCases = createNotificationsUseCases(
@@ -202,6 +211,8 @@ function buildDeps(): AppDeps | { misconfigured: string } {
     localStore,
     getUserId,
     connectivity,
+    undefined,
+    tabs,
   );
 
   async function listUserShares(
@@ -363,7 +374,10 @@ function RootNavigator({ deps }: { deps: AppDeps }): React.JSX.Element {
     const stopMsg = deps.startMessengerSync();
     const stopPosts = deps.startPostsSync();
     const stopStories = deps.stories.startSync();
+    // Only while signed in, so the socket never outlives the account.
+    deps.connectChatSocket();
     return () => {
+      deps.disconnectChatSocket();
       stopMsg();
       stopPosts();
       stopStories();

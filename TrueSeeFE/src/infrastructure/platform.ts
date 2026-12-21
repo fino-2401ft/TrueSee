@@ -1,4 +1,5 @@
 import { registerGlobals } from '@livekit/react-native';
+import { singleTab } from '../application/tabs';
 import type { AppPlatform } from './platformTypes';
 import { createAuthApi } from './authApi';
 import { createCloudinaryUploader } from './cloudinaryUpload';
@@ -26,6 +27,7 @@ export function createPlatform(apiBaseUrl: string): AppPlatform {
     sessionStore: createSecureSessionStore(),
     restoreTimeoutMs: 3_000,
     localStore: createSqliteMessengerStore(),
+    tabs: singleTab,
     mediaPicker: createExpoMediaPicker(),
     mediaUploader: createCloudinaryUploader(),
     storyFiles: createExpoStoryFiles(),

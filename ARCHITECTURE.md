@@ -91,6 +91,10 @@ and a BroadcastChannel gives the new access token to the others.
 `__tests__/infrastructure/localStore.test.ts` runs the same tests on both; change them together. Files
 of waiting posts and stories are stored as Blobs, since a `blob:` address ends with the page.
 
+**Several tabs.** Tabs share one queue, so `Tabs` (`src/application/tabs.ts`) lets one of them drain it
+at a time and tells the others what was sent. A chat in a hidden tab is not marked read. When a member
+reads a chat, the server sends `conversation:read` to their other device.
+
 **Serving.** With `WEB_DIST_DIR` set, NestJS also serves the exported web app, on the same origin as
 the API. Other origins must be listed in `WEB_ORIGINS`; REST (CORS) and the `/chat` socket both check
 that list.

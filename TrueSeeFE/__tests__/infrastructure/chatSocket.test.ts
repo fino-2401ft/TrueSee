@@ -62,6 +62,25 @@ describe('chat socket', () => {
     expect(screen).toHaveBeenCalledTimes(1);
   });
 
+  it('tells screens to catch up after a reconnect, not at first', () => {
+    const socket = open();
+    const onReconnect = jest.fn();
+    socket.subscribe({ onReconnect });
+    fake.receive('connect');
+    expect(onReconnect).not.toHaveBeenCalled();
+    fake.receive('disconnect');
+    fake.receive('connect');
+    expect(onReconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes on that a chat was read on another device', () => {
+    const socket = open();
+    const onConversationRead = jest.fn();
+    socket.subscribe({ onConversationRead });
+    fake.receive('conversation:read', { conversationId: 'c1' });
+    expect(onConversationRead).toHaveBeenCalledWith({ conversationId: 'c1' });
+  });
+
   it('asks for the current token on every connection', async () => {
     open();
     const options = jest.mocked(io).mock.calls[0]?.[1] as unknown as {

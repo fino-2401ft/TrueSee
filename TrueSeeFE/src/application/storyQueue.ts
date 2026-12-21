@@ -13,8 +13,8 @@ import {
 import type { SyncQueueItem } from '../domain/syncQueue';
 import type { Connectivity } from './connectivity';
 import type { UploadPostMedia } from './postMediaUpload';
-import { createEmitter } from './syncEvents';
 import { createSyncRunner } from './syncRunner';
+import { singleTab, type Tabs } from './tabs';
 
 export type StoryQueueStore = Pick<
   SqliteMessengerStore,
@@ -43,6 +43,13 @@ export interface StoryQueueDeps {
   files: StoryFiles;
   connectivity: Connectivity;
   getUserId: () => string | null;
+  tabs?: Tabs;
+}
+
+/** A waiting story was sent (`serverId` is set) or could not be sent. */
+interface StoryQueueChange {
+  id: string;
+  serverId?: string;
 }
 
 interface QueuedStory {
@@ -91,16 +98,19 @@ function toStory(item: SyncQueueItem, mediaUrl: string): Story {
  */
 export function createStoryQueue(deps: StoryQueueDeps) {
   const { authorizedFetch, storiesApi, uploadMedia, store, files } = deps;
-  const changes = createEmitter<void>();
-  /** Deleted while being sent: to be deleted on the server once it arrives. */
-  const cancelled = new Set<string>();
+  const tabs = deps.tabs ?? singleTab;
+  const changes = tabs.emitter<StoryQueueChange>('stories');
   /** Screens may still show a story under its client id after it was sent. */
   const serverIds = new Map<string, string>();
+  changes.subscribe(({ id, serverId }) => {
+    if (serverId) serverIds.set(id, serverId);
+  });
 
   const runner = createSyncRunner({
     store,
     connectivity: deps.connectivity,
     getUserId: deps.getUserId,
+    tabs,
     handler: {
       opTypes: ['STORY_CREATE'],
       async send(_userId, item): Promise<AuthorizedOutcome<unknown>> {
@@ -128,18 +138,20 @@ export function createStoryQueue(deps: StoryQueueDeps) {
         };
         return authorizedFetch((token) => storiesApi.create(token, body));
       },
-      async onSent(_userId, item, data) {
+      async onSent(userId, item, data) {
         const { id } = data as Story;
-        if (cancelled.delete(item.id)) {
+        // Deleted while it was being sent, maybe in another tab.
+        const deleted = !(await find(userId, item.id));
+        if (deleted) {
           await authorizedFetch((token) => storiesApi.remove(token, id));
-        } else serverIds.set(item.id, id);
+        }
         // Before telling the screens, or they would list the story twice.
         await store.removeQueueItem(item.id);
         files.discard(parse(item).localUri);
-        changes.emit();
+        changes.emit({ id: item.id, serverId: deleted ? undefined : id });
       },
-      onGaveUp() {
-        changes.emit();
+      onGaveUp(_userId, item) {
+        changes.emit({ id: item.id });
         return Promise.resolve();
       },
     },
@@ -196,7 +208,6 @@ export function createStoryQueue(deps: StoryQueueDeps) {
     async remove(userId: string, id: string): Promise<boolean> {
       const item = await find(userId, id);
       if (!item) return false;
-      if (item.status === 'in_flight') cancelled.add(id);
       await store.removeQueueItem(id);
       files.discard(parse(item).localUri);
       return true;

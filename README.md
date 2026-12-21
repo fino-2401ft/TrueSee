@@ -252,9 +252,9 @@ npm run web:build        # static files in TrueSeeFE/dist
 `WEB_DIST_DIR=../TrueSeeFE/dist` and open `http://localhost:3000`. Use Edge, Chrome or Firefox for
 local work: Safari refuses the sign-in cookie without HTTPS.
 
-Signing in, the feed, posts, comments, stories, profiles, search and notifications work, also for posts
-and stories written offline while the page stays open. Chat is not finished, and calls and the deepfake
-check are not available in the browser yet. Progress: [`specs/010-web-client/tasks.md`](./specs/010-web-client/tasks.md).
+Signing in, the feed, posts, comments, stories, profiles, search, notifications and chat work, in step
+with the phone. Posts, stories and messages written offline are sent later if the page stays open. Calls
+and the deepfake check are not available in the browser yet. Progress: [`specs/010-web-client/tasks.md`](./specs/010-web-client/tasks.md).
 
 ## 5. Quality checks
 

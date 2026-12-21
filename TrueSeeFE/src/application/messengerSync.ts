@@ -7,8 +7,8 @@ import {
   type SendMessageInput,
 } from '../domain/message';
 import type { Connectivity } from './connectivity';
-import { createEmitter } from './syncEvents';
 import { createSyncRunner } from './syncRunner';
+import { singleTab, type Tabs } from './tabs';
 
 /** What background sync did to a message written offline. */
 export type QueuedMessageEvent =
@@ -44,8 +44,9 @@ export function createMessengerSync(
   getUserId: () => string | null,
   connectivity: Connectivity,
   now?: () => number,
+  tabs: Tabs = singleTab,
 ) {
-  const events = createEmitter<QueuedMessageEvent>();
+  const events = tabs.emitter<QueuedMessageEvent>('messages');
 
   async function saveMessage(userId: string, message: ChatMessage) {
     const localStatus = deriveLocalStatus(message, userId);
@@ -101,6 +102,7 @@ export function createMessengerSync(
     connectivity,
     getUserId,
     now,
+    tabs,
     catchUp,
     handler: {
       opTypes: ['MESSAGE_SEND', 'MESSAGE_RETRY'],

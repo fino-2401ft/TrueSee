@@ -2,6 +2,7 @@ import type { DeepfakeDetectionDeps } from '../application/deepfakeDetection';
 import type { KeptFiles } from '../application/deepfakeHistory';
 import type { MediaPicker, MediaUploader } from '../application/mediaPorts';
 import type { StoryFiles } from '../application/storyQueue';
+import type { Tabs } from '../application/tabs';
 import type { AuthApi } from './authApi';
 import type { SessionStore } from './secureSessionStore';
 import type { SqliteMessengerStore } from './sqliteMessengerStore';
@@ -14,6 +15,8 @@ export interface AppPlatform {
   restoreTimeoutMs: number;
   /** Local messages, posts and the sync queue. */
   localStore: SqliteMessengerStore;
+  /** Other open copies of the app that use the same local store. */
+  tabs: Tabs;
   mediaPicker: MediaPicker;
   mediaUploader: MediaUploader;
   storyFiles: StoryFiles;
