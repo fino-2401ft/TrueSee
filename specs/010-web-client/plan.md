@@ -36,6 +36,7 @@ Domain, application and most of presentation are reused. Browser differences sit
 | `@expo/metro-runtime` | ~58.0.17 | Metro web runtime, required by Expo Router | MIT |
 | `onnxruntime-web` | 1.24.3 | Runs the deepfake and face models in the browser; same version as on the phone | MIT |
 | `@livekit/components-react` | 2.9.26 | Call room and video in the browser; already installed by `@livekit/react-native` | Apache-2.0 |
+| `@playwright/test` | 1.66.1 (tests only) | Browser tests in Chromium, Firefox and WebKit | Apache-2.0 |
 | `fake-indexeddb` | 6.2.9 (tests only) | Runs the local store tests on IndexedDB in Jest | Apache-2.0 |
 
 The YuNet model file (`face_detection_yunet_2023mar.onnx`, OpenCV Zoo, MIT) is in `assets/models`.
@@ -54,7 +55,7 @@ Later steps list their own packages here before installing them.
 | VI Deepfake | Pass | Same model and thresholds as the phone; scores compared below |
 | VII Tests first | Pass so far | Web platform tests |
 | VIII Quality | Pass | Type-check, lint, format |
-| IX Performance | Open | Bundle size and load time are measured in step 7 |
+| IX Performance | Pass | Measured below |
 | X Documentation | Pass | This folder, ARCHITECTURE.md, README.md |
 | XI Agent conduct | Pass | Dependencies and scope approved 2026-12-21 |
 
@@ -80,6 +81,23 @@ Seven of nine verdicts are the same. The other two go from Uncertain to Fake, wh
 none goes between Real and Fake. The owner decided on 2026-12-22 to reuse the phone's model and
 thresholds without recalibration. Only one clip here is real, so this does not show how often the
 browser calls a real clip fake. A check took 7 to 11 s, against 15 to 26 s on the phone.
+
+## Browsers, size and load time (T061, SC-004)
+
+Checked 2026-12-22 on Windows with Edge and Playwright 1.66.1.
+
+| Flow | Edge / Chromium | Firefox | WebKit |
+| --- | --- | --- | --- |
+| Sign-up, reload, sign-out, posts, chat | Pass | Pass | Pass |
+| Photo post through Cloudinary, deepfake check of that photo | Pass | Pass | Pass |
+| Deepfake check of clip aevrfsexku (phone: 79%) | 80%, 8 s | 77%, 17 s | Not checked: this WebKit build plays no video |
+| Calls | Pass (Edge) | Not checked | Not checked |
+
+Safari itself, on a Mac or an iPhone, is not checked.
+
+The sign-in page loads 2.1 MB uncompressed: 2.5 s on 10 Mbit/s with 40 ms delay, 1.1 s the next time.
+Render's edge compresses responses, which makes the scripts about a quarter of that size. The deepfake
+model and its runtime (28 MB) load only when a check starts.
 
 ## Risks
 

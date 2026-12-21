@@ -82,3 +82,64 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+
+  web:
+    name: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: truesee
+          POSTGRES_PASSWORD: truesee_ci_password
+          POSTGRES_DB: truesee_web
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U truesee -d truesee_web"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      EXPO_PUBLIC_API_BASE_URL: http://10.0.2.2:3000/api/v1
+      EXPO_PUBLIC_APP_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            TrueSeeBE/package-lock.json
+            TrueSeeFE/package-lock.json
+      - run: npm ci
+        working-directory: TrueSeeBE
+      - run: npm ci
+        working-directory: TrueSeeFE
+      - run: npm run web:build
+        working-directory: TrueSeeFE
+      - run: npm run build
+        working-directory: TrueSeeBE
+      - run: npx playwright install --with-deps
+        working-directory: TrueSeeFE
+      - name: Start the backend with the web app
+        working-directory: TrueSeeBE
+        env:
+          NODE_ENV: test
+          PORT: 3000
+          DATABASE_URL: postgresql://truesee:truesee_ci_password@localhost:5432/truesee_web
+          WEB_DIST_DIR: ../TrueSeeFE/dist
+        run: |
+          npm run prisma:migrate
+          npm run start:prod > backend.log 2>&1 &
+          curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://localhost:3000/api/v1/health
+      - run: npm run test:e2e
+        working-directory: TrueSeeFE
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: web-e2e
+          path: |
+            TrueSeeFE/playwright-report
+            TrueSeeBE/backend.log

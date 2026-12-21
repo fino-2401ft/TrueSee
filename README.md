@@ -120,6 +120,7 @@ TrueSee/
     ├── app.config.ts              # Dynamic Expo config + inline release signing plugin
     ├── assets/models/             # On-device EfficientNet-B0 ONNX model (truesee_b0.onnx)
     ├── fastlane/                  # Fastfile & Appfile (build_release_apk / build_release_aab)
+    ├── modules/truesee-network/   # Local native Android module (IPv4 first, connect timeout)
     ├── modules/truesee-push/      # Local native Android module (FCM background calls/messages)
     └── src/
         ├── domain/                # Pure business types & rules (0 UI/SDK imports)
@@ -237,7 +238,7 @@ npm run android          # builds and installs the development build
 `npm ci` applies the native patches in `TrueSeeFE/patches/` automatically. After changing `.env`,
 restart the bundler (`npm start`) so updated `EXPO_PUBLIC_*` values are inlined.
 
-## 4b. Web version (in progress)
+## 4b. Web version
 
 The web app is built from the same code as the mobile app (`TrueSeeFE/`):
 
@@ -257,6 +258,26 @@ with the phone. Posts, stories and messages written offline are sent later if th
 deepfake check runs in the browser with the phone's model, and the clip is not uploaded. Voice and video
 calls work between browsers and phones while the page is open; they need the `LIVEKIT_*` settings, and
 HTTPS outside `localhost`. Progress: [`specs/010-web-client/tasks.md`](./specs/010-web-client/tasks.md).
+
+**Browser tests.** With the backend on port 3000 serving the built web app, run
+`npx playwright install` once and then `npm run test:e2e` in `TrueSeeFE/`. They cover sign-up, posts,
+chat and the deepfake screen in Chromium, Firefox and WebKit (the engine of Safari). They create
+accounts, so use a local database. `E2E_BACKEND_PORT` sets another port, and `E2E_CLIP=<file>` also
+checks a real clip.
+
+**Putting it online (not done yet).** The backend serves the web app, so there is one service and no
+CORS setting. On Render:
+
+1. Tell the team, then deploy the backend with migration `20261222000000_session_client_type`. It only
+   adds a column; phones stay signed in.
+2. Leave **Root Directory** empty, because the build needs both folders. Build command:
+   `npm --prefix TrueSeeFE ci && npm --prefix TrueSeeFE run web:build && npm --prefix TrueSeeBE ci --include=dev && npm --prefix TrueSeeBE run build && npm --prefix TrueSeeBE run prisma:migrate`.
+   Start command: `cd TrueSeeBE && npm run start:prod`.
+3. Set `WEB_DIST_DIR=../TrueSeeFE/dist`, and the `LIVEKIT_*`, `CLOUDINARY_*` and
+   `FIREBASE_SERVICE_ACCOUNT` variables.
+4. Publish a new APK: older ones keep ringing after a call is answered in the browser.
+
+To go back, clear `WEB_DIST_DIR`: the API keeps working without the web app.
 
 ## 5. Quality checks
 

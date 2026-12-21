@@ -10,7 +10,7 @@ Each step ends with a report and waits for the owner.
 - [X] T004 Add `platform.web.ts`, `pushNotifications.web.ts` and `CallScreen.web.tsx` (FR-009)
 - [X] T005 Limit the width of the sign-in and sign-up forms
 - [X] T006 Test that the web platform loads without native modules
-- [X] T007 Install the Android app from this branch and check sign-in, chat, a call and the deepfake check; done on a Galaxy S22 Ultra (Android 16) against a local server. Not checked: ringing while the app is closed, which needs the Firebase keys. Found: on Wi-Fi with broken IPv6 remote pictures can stay empty, because React Native sets no connect timeout
+- [X] T007 Install the Android app from this branch and check sign-in, chat, a call and the deepfake check; done on a Galaxy S22 Ultra (Android 16) against a local server. Found and fixed: on Wi-Fi with broken IPv6 remote pictures stayed empty (`modules/truesee-network`)
 
 ## Step 2: Sessions on two devices (US2)
 
@@ -38,7 +38,7 @@ Each step ends with a report and waits for the owner.
 ## Step 5: Calls (US5)
 
 - [X] T040 Browser call screen
-- [X] T041 Stop ringing on the other device; checked between two browsers and between a browser and a real phone with the app open; the `CALL_TAKEN` push to a closed app is not checked yet
+- [X] T041 Stop ringing on the other device; checked between two browsers and between a browser and a real phone, with the app open and closed
 
 ## Step 6: Deepfake check (US6)
 
@@ -47,6 +47,6 @@ Each step ends with a report and waits for the owner.
 
 ## Step 7: Release
 
-- [ ] T060 Web build in CI and Playwright smoke tests (SC-001)
-- [ ] T061 Browser matrix, bundle size and load time (SC-004)
-- [ ] T062 Deploy and update the documentation
+- [X] T060 Web build in CI and Playwright smoke tests (SC-001); the same steps pass locally, the CI job itself runs after the first push
+- [X] T061 Browser matrix, bundle size and load time (SC-004); results and gaps in plan.md, Safari on a Mac or iPhone still open
+- [ ] T062 Deploy and update the documentation; documentation done, deployment waits for the owner

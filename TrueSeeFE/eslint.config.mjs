@@ -15,6 +15,7 @@ export default tseslint.config(
       'coverage/',
       'public/',
       'scripts/',
+      'e2e/https-proxy.mjs',
       'eslint.config.mjs',
       'jest.config.js',
       'babel.config.js',

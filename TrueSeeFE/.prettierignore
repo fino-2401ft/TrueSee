@@ -6,3 +6,5 @@ coverage/
 public/ort/
 package-lock.json
 google-services.json
+test-results/
+playwright-report/
