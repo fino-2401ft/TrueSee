@@ -1,6 +1,9 @@
 import type { CallRecord } from '../../src/domain/call';
 import { THREAD_PAGE_SIZE, type ChatMessage } from '../../src/domain/message';
-import { buildThreadRows } from '../../src/presentation/threadRows';
+import {
+  buildThreadRows,
+  mergeLoadedHistory,
+} from '../../src/presentation/threadRows';
 
 const at = (minute: number): string =>
   new Date(2026, 11, 18, 9, minute).toISOString();
@@ -84,5 +87,26 @@ describe('buildThreadRows', () => {
     const rows = ids(buildThreadRows(page, [call('old', 1), call('new', 12)]));
     expect(rows).not.toContain('call-old');
     expect(rows).toContain('call-new');
+  });
+});
+
+describe('mergeLoadedHistory', () => {
+  it('keeps a message that arrived while the history loaded', () => {
+    const merged = mergeLoadedHistory(
+      [message('hello', 1)],
+      [message('second', 2)],
+    );
+    expect(merged.map((m) => m.id)).toEqual(['hello', 'second']);
+  });
+
+  it('takes the loaded copy of a message the screen already had', () => {
+    const sending: ChatMessage = {
+      ...message('mine', 1),
+      id: 'local-1',
+      localStatus: 'sending',
+    };
+    expect(mergeLoadedHistory([message('mine', 1)], [sending])).toEqual([
+      message('mine', 1),
+    ]);
   });
 });

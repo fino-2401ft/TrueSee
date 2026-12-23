@@ -10,6 +10,22 @@ export type ThreadRow =
 type Entry = { at: string; message?: ChatMessage; call?: CallRecord };
 
 /**
+ * The loaded history, then what the screen got while it loaded (a socket message, a
+ * send) that the history does not have yet: replacing the list would lose those.
+ */
+export function mergeLoadedHistory(
+  history: ChatMessage[],
+  current: ChatMessage[],
+): ChatMessage[] {
+  const ids = new Set(history.map((m) => m.id));
+  const clientIds = new Set(history.map((m) => m.clientMessageId));
+  const newer = current.filter(
+    (m) => !ids.has(m.id) && !clientIds.has(m.clientMessageId),
+  );
+  return [...history, ...newer];
+}
+
+/**
  * Messages and finished calls in one timeline, with a pill for each day.
  * Messages keep their order: a queued one has the phone's own clock.
  */
