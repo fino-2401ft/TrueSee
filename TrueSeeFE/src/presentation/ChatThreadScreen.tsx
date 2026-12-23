@@ -19,7 +19,11 @@ import type { ConversationSummary } from '../domain/conversation';
 import type { ChatMessage } from '../domain/message';
 import type { SendOutcome } from '../application/messengerThread';
 import { formatMessageClock } from './feedFormat';
-import { buildThreadRows, type ThreadRow } from './threadRows';
+import {
+  buildThreadRows,
+  mergeLoadedHistory,
+  type ThreadRow,
+} from './threadRows';
 import { isSendKey } from './enterToSend';
 import { AvatarCircle } from './AvatarCircle';
 import { useDeps } from './deps';
@@ -185,7 +189,7 @@ export function ChatThreadScreen({
       const hist = await deps.loadMessages(conversationId);
       if (cancelled) return;
       if (hist.kind === 'ok' || hist.kind === 'offline') {
-        setMessages(hist.data);
+        setMessages((prev) => mergeLoadedHistory(hist.data, prev));
       } else if (hist.kind === 'error') {
         setError(hist.message);
       }

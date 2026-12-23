@@ -40,15 +40,18 @@ const server = createServer(tls, (req, res) => {
   req.pipe(upstream);
 });
 
-server.on('upgrade', (req, socket) => {
+server.on('upgrade', (req, socket, browserHead) => {
   const upstream = forward(req);
-  upstream.on('upgrade', (answer, peer, head) => {
+  upstream.on('upgrade', (answer, peer, backendHead) => {
     const lines = [`HTTP/1.1 101 ${answer.statusMessage}`];
     for (let i = 0; i < answer.rawHeaders.length; i += 2) {
       lines.push(`${answer.rawHeaders[i]}: ${answer.rawHeaders[i + 1]}`);
     }
     socket.write(`${lines.join('\r\n')}\r\n\r\n`);
-    peer.write(head);
+    // Bytes that came with the handshake go on to the other side. The backend's first
+    // socket.io packet often arrives here; sent back to the backend, it closed the socket.
+    socket.write(backendHead);
+    peer.write(browserHead);
     peer.pipe(socket).pipe(peer);
     peer.on('error', () => socket.destroy());
     socket.on('error', () => peer.destroy());
