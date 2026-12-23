@@ -50,9 +50,18 @@ const SENT_WHAT: Record<MessageKind, string> = {
 
 type MessageBroadcaster = (message: MessageDto, memberIds: string[]) => void;
 
+export interface DeliveredReceipt {
+  conversationId: string;
+  messageId: string;
+  userId: string;
+  at: string;
+}
+type DeliveredBroadcaster = (receipt: DeliveredReceipt) => void;
+
 @Injectable()
 export class MessagesService {
   private broadcast: MessageBroadcaster = () => undefined;
+  private broadcastDelivered: DeliveredBroadcaster = () => undefined;
 
   constructor(
     private readonly repository: MessagesRepository,
@@ -63,6 +72,11 @@ export class MessagesService {
   /** The realtime gateway sets this; it depends on this service. */
   setBroadcaster(broadcast: MessageBroadcaster): void {
     this.broadcast = broadcast;
+  }
+
+  /** The sender sees "Delivered" at once, however the receiver acknowledged it. */
+  setDeliveredBroadcaster(broadcast: DeliveredBroadcaster): void {
+    this.broadcastDelivered = broadcast;
   }
 
   toDto(message: MessageWithRelations, viewerId: string): MessageDto {
@@ -277,6 +291,12 @@ export class MessagesService {
       return this.toDtoWithMembers(message, viewerId);
     }
     await this.repository.ackDelivered(messageId, viewerId);
+    this.broadcastDelivered({
+      conversationId: message.conversationId,
+      messageId,
+      userId: viewerId,
+      at: new Date().toISOString(),
+    });
     const refreshed = await this.repository.findById(messageId);
     return refreshed ? this.toDtoWithMembers(refreshed, viewerId) : null;
   }

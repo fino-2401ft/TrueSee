@@ -43,10 +43,23 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
         ])
         .emit('message:new', message);
     });
-    // The member's other device updates its unread count.
-    conversations.setReadBroadcaster((userId, event) =>
-      this.emitToUser(userId, 'conversation:read', event),
+    messages.setDeliveredBroadcaster((receipt) =>
+      this.emitReceipt({ ...receipt, type: 'delivered' }),
     );
+    conversations.setReadBroadcaster((userId, event) => {
+      // The member's other device updates its unread count.
+      this.emitToUser(userId, 'conversation:read', event);
+      // The senders in the open chat see "Read" without a reload.
+      if (event.upToMessageId) {
+        this.emitReceipt({
+          conversationId: event.conversationId,
+          messageId: event.upToMessageId,
+          type: 'read',
+          userId,
+          at: event.readAt,
+        });
+      }
+    });
   }
 
   /**
@@ -159,41 +172,24 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection {
   ): Promise<{ ok: boolean }> {
     if (!client.userId || !body.messageId) return { ok: false };
     try {
-      const dto = await this.messages.ackDelivered(
-        client.userId,
-        body.messageId,
-      );
-      if (dto) {
-        this.server
-          .to(`conversation:${dto.conversationId}`)
-          .emit('message:receipt', {
-            messageId: dto.id,
-            conversationId: dto.conversationId,
-            type: 'delivered',
-            userId: client.userId,
-            at: new Date().toISOString(),
-          });
-      }
+      // The service announces the receipt, as it does for the HTTP route.
+      await this.messages.ackDelivered(client.userId, body.messageId);
       return { ok: true };
     } catch {
       return { ok: false };
     }
   }
 
-  emitReceipt(
-    conversationId: string,
-    payload: {
-      messageId: string;
-      type: 'delivered' | 'read';
-      userId: string;
-      at: string;
-      readSummary?: unknown;
-    },
-  ): void {
-    this.server.to(`conversation:${conversationId}`).emit('message:receipt', {
-      conversationId,
-      ...payload,
-    });
+  private emitReceipt(receipt: {
+    conversationId: string;
+    messageId: string;
+    type: 'delivered' | 'read';
+    userId: string;
+    at: string;
+  }): void {
+    this.server
+      .to(`conversation:${receipt.conversationId}`)
+      .emit('message:receipt', receipt);
   }
 
   /** Personal room events (incoming calls, list bumps). */
