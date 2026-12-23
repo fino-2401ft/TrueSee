@@ -278,6 +278,7 @@ export function PostsScreen({
   const requestSeqRef = useRef(0);
   const loadingMoreRef = useRef(false);
   const skipNextRefreshRef = useRef(false);
+  const [pulling, setPulling] = useState(false);
   const myAvatarUrl = user?.avatarUrl ?? null;
   const myLabel = user?.displayName ?? user?.username ?? 'You';
 
@@ -521,6 +522,12 @@ export function PostsScreen({
         keyExtractor={(item) => item.id}
         ListHeaderComponent={header}
         contentContainerStyle={styles.list}
+        // Pull down for posts written since, here or on another device.
+        refreshing={pulling}
+        onRefresh={() => {
+          setPulling(true);
+          void refresh().finally(() => setPulling(false));
+        }}
         onEndReachedThreshold={0.3}
         onEndReached={() => {
           if (loadingMoreRef.current) return;
