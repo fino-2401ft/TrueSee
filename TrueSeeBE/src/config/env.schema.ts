@@ -26,7 +26,7 @@ const originList = z
 
 const envSchema = z
   .object({
-    NODE_ENV: z.enum(['development', 'test']),
+    NODE_ENV: z.enum(['development', 'test', 'production']),
     PORT: intInRange(1, 65535, 3000),
     HOST: z.string().min(1).default('0.0.0.0'),
     DATABASE_URL: z

@@ -21,8 +21,13 @@ permissions:
   contents: write
 
 jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
   build-and-release-android:
     name: Build & Publish Signed Android Release
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -76,18 +81,22 @@ jobs:
           SECRET_API_BASE_URL: ${{ secrets.EXPO_PUBLIC_API_BASE_URL }}
           SECRET_GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
-          if [ -z "$SECRET_API_BASE_URL" ]; then
-            echo "::warning::EXPO_PUBLIC_API_BASE_URL secret is not set; using placeholder URL."
-            API_URL="https://api.example.com/api/v1"
-          else
-            API_URL="${SECRET_API_BASE_URL%/}"
-            API_URL="${API_URL%/health}"
-            API_URL="${API_URL%/}"
-          fi
+          # Without these the APK reaches no server, or gets no notifications and calls while closed.
+          missing=0
+          for name in SECRET_API_BASE_URL SECRET_GOOGLE_SERVICES; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing ${name#SECRET_} secret. Configure it in GitHub Settings -> Secrets and variables -> Actions."
+              missing=1
+            fi
+          done
+          [ "$missing" = 0 ] || exit 1
+          API_URL="${SECRET_API_BASE_URL%/}"
+          API_URL="${API_URL%/health}"
+          API_URL="${API_URL%/}"
           printf 'EXPO_PUBLIC_API_BASE_URL=%s\nEXPO_PUBLIC_APP_ENV=development\n' "$API_URL" > .env
-          if [ -n "$SECRET_GOOGLE_SERVICES" ]; then
-            printf '%s' "$SECRET_GOOGLE_SERVICES" | base64 --decode > google-services.json
-          fi
+          printf '%s' "$SECRET_GOOGLE_SERVICES" | base64 --decode > google-services.json
+          node -e "JSON.parse(require('fs').readFileSync('google-services.json','utf8')).client[0]" \
+            || { echo "::error::GOOGLE_SERVICES_JSON_BASE64 is not a base64-encoded google-services.json."; exit 1; }
 
       - name: Generate Android native project (expo prebuild)
         run: npx expo prebuild --platform android --no-install

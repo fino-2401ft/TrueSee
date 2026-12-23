@@ -49,4 +49,4 @@ Each step ends with a report and waits for the owner.
 
 - [X] T060 Web build in CI and Playwright smoke tests (SC-001); the same steps pass locally, the CI job itself runs after the first push
 - [X] T061 Browser matrix, bundle size and load time (SC-004); results in plan.md
-- [ ] T062 Deploy and update the documentation; documentation and `vercel.json` done; the owner deploys to Vercel. Google Chrome 159 passes the main flows and calls; Safari is not needed (owner, 2026-12-22)
+- [X] T062 Deploy and update the documentation; live at https://truesee.vercel.app since 2026-12-22, checked in Google Chrome (sign-in, chat, video call, deepfake). Google Chrome 159 passes the main flows and calls; Safari is not needed (owner, 2026-12-22)
