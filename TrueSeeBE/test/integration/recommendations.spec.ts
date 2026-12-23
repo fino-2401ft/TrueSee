@@ -226,4 +226,32 @@ describe('hybrid recommendations', () => {
     expect(mutualItem?.mutualCount).toBe(1);
     expect(mutualItem?.reason).toContain('mutual connection');
   });
+
+  it('excludes unnamed incomplete users and surfaces reciprocal followers as "Follows you"', async () => {
+    const { user: ghostUser } = await app
+      .get(SessionService)
+      .createUserWithSession(`${randomUUID()}@example.test`, 'unused');
+    const reciprocal = await createPerson();
+    await prisma.follow.create({
+      data: { followerId: reciprocal.id, followingId: coldViewer.id },
+    });
+
+    try {
+      const res = await request(app.getHttpServer() as App)
+        .get('/api/v1/recommendations/users?limit=30')
+        .set('Authorization', `Bearer ${coldViewer.token}`)
+        .expect(200);
+      const body = res.body as RecommendedUsersResponseDto;
+      const ids = body.items.map((u) => u.id);
+
+      expect(ids).not.toContain(ghostUser.id);
+      const recItem = body.items.find((u) => u.id === reciprocal.id);
+      expect(recItem).toBeDefined();
+      expect(recItem?.reason).toBe('Follows you');
+    } finally {
+      await prisma.user.deleteMany({
+        where: { id: { in: [ghostUser.id, reciprocal.id] } },
+      });
+    }
+  });
 });

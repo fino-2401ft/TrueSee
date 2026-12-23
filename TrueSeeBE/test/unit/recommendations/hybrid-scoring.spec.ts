@@ -238,5 +238,52 @@ describe('hybrid-scoring', () => {
       });
       expect(sharedOnly.reason).toBe('Shared interests');
     });
+
+    it('boosts reciprocal followers with "Follows you" while keeping mutual connections highest priority', () => {
+      const neutral = scoreUserCandidate({
+        viewerProfile: { category: null, location: null, work: null },
+        candidate: {
+          category: null,
+          location: null,
+          work: null,
+          mutualCount: 0,
+          coLikedPostsCount: 0,
+          followersCount: 1,
+          followsViewer: false,
+          postsCount: 0,
+        },
+      });
+      const follower = scoreUserCandidate({
+        viewerProfile: { category: null, location: null, work: null },
+        candidate: {
+          category: null,
+          location: null,
+          work: null,
+          mutualCount: 0,
+          coLikedPostsCount: 0,
+          followersCount: 1,
+          followsViewer: true,
+          postsCount: 3,
+        },
+      });
+      const followerWithMutuals = scoreUserCandidate({
+        viewerProfile: { category: null, location: null, work: null },
+        candidate: {
+          category: null,
+          location: null,
+          work: null,
+          mutualCount: 2,
+          coLikedPostsCount: 0,
+          followersCount: 1,
+          followsViewer: true,
+          postsCount: 3,
+        },
+      });
+
+      expect(follower.score).toBeGreaterThan(neutral.score);
+      expect(follower.reason).toBe('Follows you');
+      expect(followerWithMutuals.score).toBeGreaterThan(follower.score);
+      expect(followerWithMutuals.reason).toBe('2 mutual connections');
+    });
   });
 });

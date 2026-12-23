@@ -180,6 +180,8 @@ export class RecommendationsService {
             mutualCount: candidate.mutualCount,
             coLikedPostsCount: candidate.coLikedPostsCount,
             followersCount: candidate.followersCount,
+            followsViewer: candidate.followsViewer,
+            postsCount: candidate.postsCount,
           },
         });
         return {

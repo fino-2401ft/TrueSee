@@ -95,6 +95,8 @@ export interface UserScoringCandidate extends UserProfileMetadata {
   mutualCount: number;
   coLikedPostsCount: number;
   followersCount: number;
+  followsViewer?: boolean;
+  postsCount?: number;
 }
 
 export interface UserScoringInput {
@@ -278,11 +280,19 @@ export function scoreUserCandidate(input: UserScoringInput): UserScoringResult {
     Math.log1p(Math.max(0, candidate.followersCount)) / Math.log(101),
   );
 
-  const rawScore =
+  const base =
     0.45 * mutualScore +
     0.25 * coLikeScore +
     0.2 * metaScore +
     0.1 * popularityScore;
+  const followsViewerBonus = candidate.followsViewer ? 0.25 : 0;
+  const activityBonus =
+    0.05 *
+    Math.min(
+      1,
+      Math.log1p(Math.max(0, candidate.postsCount ?? 0)) / Math.log(11),
+    );
+  const rawScore = Math.min(1, base + followsViewerBonus + activityBonus);
   const score = Number(rawScore.toFixed(6));
 
   let reason = 'Suggested for you';
@@ -291,6 +301,8 @@ export function scoreUserCandidate(input: UserScoringInput): UserScoringResult {
       candidate.mutualCount === 1
         ? '1 mutual connection'
         : `${candidate.mutualCount} mutual connections`;
+  } else if (candidate.followsViewer) {
+    reason = 'Follows you';
   } else if (metaMatches > 0 || candidate.coLikedPostsCount > 0) {
     reason = 'Shared interests';
   } else if (candidate.followersCount >= 5) {

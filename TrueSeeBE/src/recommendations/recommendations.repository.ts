@@ -53,8 +53,10 @@ export interface CandidateUserRow {
   work: string | null;
   isVerified: boolean;
   followersCount: number;
+  postsCount: number;
   mutualCount: number;
   coLikedPostsCount: number;
+  followsViewer: boolean;
 }
 
 @Injectable()
@@ -261,6 +263,7 @@ export class RecommendationsRepository {
     const users = await this.prisma.user.findMany({
       where: {
         id: { notIn: excludeIds },
+        OR: [{ displayName: { not: null } }, { username: { not: null } }],
       },
       take: limit,
       orderBy: [{ createdAt: 'desc' }],
@@ -275,15 +278,18 @@ export class RecommendationsRepository {
         work: true,
         isVerified: true,
         _count: {
-          select: { followers: true },
+          select: { followers: true, posts: true },
         },
       },
     });
 
-    if (users.length === 0) return [];
-    const candidateIds = users.map((u) => u.id);
+    const namedUsers = users.filter(
+      (u) => Boolean(u.displayName?.trim()) || Boolean(u.username?.trim()),
+    );
+    if (namedUsers.length === 0) return [];
+    const candidateIds = namedUsers.map((u) => u.id);
 
-    const [mutualRows, coLikeRows] = await Promise.all([
+    const [mutualRows, coLikeRows, followsViewerRows] = await Promise.all([
       followedIds.size > 0
         ? this.prisma.follow.findMany({
             where: {
@@ -302,6 +308,13 @@ export class RecommendationsRepository {
             select: { userId: true },
           })
         : Promise.resolve([]),
+      this.prisma.follow.findMany({
+        where: {
+          followerId: { in: candidateIds },
+          followingId: viewerId,
+        },
+        select: { followerId: true },
+      }),
     ]);
 
     const mutualCounts = new Map<string, number>();
@@ -315,8 +328,11 @@ export class RecommendationsRepository {
     for (const r of coLikeRows) {
       coLikeCounts.set(r.userId, (coLikeCounts.get(r.userId) ?? 0) + 1);
     }
+    const followsViewerSet = new Set(
+      followsViewerRows.map((r) => r.followerId),
+    );
 
-    return users.map((u) => ({
+    return namedUsers.map((u) => ({
       id: u.id,
       username: u.username,
       displayName: u.displayName,
@@ -327,8 +343,10 @@ export class RecommendationsRepository {
       work: u.work,
       isVerified: u.isVerified,
       followersCount: u._count.followers,
+      postsCount: u._count.posts,
       mutualCount: mutualCounts.get(u.id) ?? 0,
       coLikedPostsCount: coLikeCounts.get(u.id) ?? 0,
+      followsViewer: followsViewerSet.has(u.id),
     }));
   }
 }
