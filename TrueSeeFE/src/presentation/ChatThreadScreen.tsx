@@ -224,17 +224,21 @@ export function ChatThreadScreen({
       },
       onReceipt: (payload) => {
         if (payload.conversationId !== conversationId) return;
+        if (payload.type === 'read') {
+          // This member reading on another device changes nothing here.
+          if (payload.userId === myId) return;
+          // One read covers every earlier message, and a group needs its reader count.
+          void deps.loadMessages(conversationId).then((result) => {
+            if (result.kind === 'ok') result.data.forEach(mergeMessage);
+          });
+          return;
+        }
         setMessages((prev) =>
-          prev.map((m) => {
-            if (m.id !== payload.messageId) return m;
-            if (payload.type === 'delivered') {
-              return {
-                ...m,
-                localStatus: m.localStatus === 'read' ? 'read' : 'delivered',
-              };
-            }
-            return { ...m, localStatus: 'read' };
-          }),
+          prev.map((m) =>
+            m.id === payload.messageId && m.localStatus !== 'read'
+              ? { ...m, localStatus: 'delivered' }
+              : m,
+          ),
         );
       },
     });

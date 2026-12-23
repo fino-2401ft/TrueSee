@@ -208,7 +208,12 @@ export class UsersService {
       data.bio = normalizeBio(input.bio);
     }
 
-    if (input.avatarUrl !== undefined) {
+    // Clients send the whole form back. An avatar that did not change is not checked
+    // again: one set before uploads went to Cloudinary would block every other edit.
+    if (
+      input.avatarUrl !== undefined &&
+      input.avatarUrl !== current.avatarUrl
+    ) {
       if (input.avatarUrl === null) {
         data.avatarUrl = null;
       } else {

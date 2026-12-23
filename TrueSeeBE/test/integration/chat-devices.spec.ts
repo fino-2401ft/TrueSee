@@ -154,6 +154,38 @@ describe('chat on two devices of one member', () => {
     expect(events).toEqual([]);
   });
 
+  it('tells the sender in the open chat that the message arrived and was read', async () => {
+    const receipts: { type: string; userId: string; messageId: string }[] = [];
+    friendSocket.on('message:receipt', (r: (typeof receipts)[number]) => {
+      receipts.push(r);
+    });
+    await friendSocket.emitWithAck('conversation:join', { conversationId });
+    const sent = await http()
+      .post(`/api/v1/conversations/${conversationId}/messages`)
+      .set('Authorization', `Bearer ${friend.token}`)
+      .send({ clientMessageId: randomUUID(), kind: 'TEXT', body: 'hi' });
+    const messageId = (sent.body as { id: string }).id;
+
+    // The app acknowledges over HTTP, not over the socket.
+    const delivered = await http()
+      .post(`/api/v1/messages/${messageId}/delivered`)
+      .set('Authorization', `Bearer ${member.phone}`);
+    expect(delivered.status).toBe(204);
+    await received('friend message:receipt');
+    await read(member.phone);
+    for (let i = 0; i < 100 && receipts.length < 2; i += 1) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    expect(receipts).toEqual([
+      expect.objectContaining({
+        type: 'delivered',
+        userId: member.id,
+        messageId,
+      }),
+      expect.objectContaining({ type: 'read', userId: member.id, messageId }),
+    ]);
+  });
+
   it('does not mark a chat read when a socket joins again', async () => {
     await send(friend.token);
     const joined = (await web.emitWithAck('conversation:join', {

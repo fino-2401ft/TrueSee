@@ -48,7 +48,12 @@ function directKeyFor(a: string, b: string): string {
 
 export type ReadBroadcaster = (
   userId: string,
-  event: { conversationId: string; readAt: string },
+  event: {
+    conversationId: string;
+    readAt: string;
+    /** The newest message the reader has now seen, if the chat has any. */
+    upToMessageId: string | null;
+  },
 ) => void;
 
 @Injectable()
@@ -394,14 +399,19 @@ export class ConversationsService {
   ): Promise<void> {
     await this.assertActiveMember(conversationId, viewerId);
     let upToCreatedAt = new Date();
+    let upToMessageId: string | null = null;
     if (input.upToMessageId) {
       const found = await this.repository.findMessage(input.upToMessageId);
       if (found && found.conversationId === conversationId) {
         upToCreatedAt = found.createdAt;
+        upToMessageId = found.id;
       }
     } else {
       const last = await this.repository.lastMessage(conversationId);
-      if (last) upToCreatedAt = last.createdAt;
+      if (last) {
+        upToCreatedAt = last.createdAt;
+        upToMessageId = last.id;
+      }
     }
     const readAt = new Date();
     const hadUnread = await this.repository.markRead({
@@ -414,6 +424,7 @@ export class ConversationsService {
       this.broadcastRead?.(viewerId, {
         conversationId,
         readAt: readAt.toISOString(),
+        upToMessageId,
       });
     }
   }
