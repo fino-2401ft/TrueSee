@@ -13,7 +13,7 @@ Validated once at startup (Zod schema). Any violation aborts startup and names t
 
 | Variable | Type / allowed values | Required | Default | Notes |
 | --- | --- | --- | --- | --- |
-| `NODE_ENV` | `development` \| `test` | yes | — | Phase 1 environments only (research R16) |
+| `NODE_ENV` | `development` \| `test` \| `production` | yes | — | Phase 1 environments only (research R16); `production` added 2026-12-23 for the live server, where API docs stay hidden |
 | `PORT` | integer 1–65535 | no | `3000` | |
 | `HOST` | string | no | `0.0.0.0` | LAN access for physical devices |
 | `DATABASE_URL` | `postgresql://` URL | yes | — | Never logged (FR-008) |

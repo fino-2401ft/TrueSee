@@ -55,3 +55,7 @@ Thumbs.db
 *.swp
 .idea/
 .vscode/
+
+# Local APK copies and Gradle caches of local modules
+/release/
+.gradle/

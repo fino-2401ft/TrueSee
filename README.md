@@ -265,7 +265,8 @@ chat and the deepfake screen in Chromium, Firefox and WebKit (the engine of Safa
 accounts, so use a local database. `E2E_BACKEND_PORT` sets another port, and `E2E_CLIP=<file>` also
 checks a real clip.
 
-**Putting it online: Vercel for the web app, Render for the API (not done yet).**
+**Online: Vercel for the web app, Render for the API.** Live at <https://truesee.vercel.app> since
+2026-12-22.
 [`TrueSeeFE/vercel.json`](./TrueSeeFE/vercel.json) holds all web settings. Vercel passes `/api` on to
 Render, so the sign-in cookie belongs to the web address. The chat socket goes straight to Render.
 
@@ -275,7 +276,8 @@ Render, so the sign-in cookie belongs to the web address. The chat socket goes s
    settings as they are; no environment variables are needed.
 3. On Render, set `WEB_ORIGINS=https://<your-app>.vercel.app` (no `/` at the end; separate several
    with commas). Without it chat and incoming calls do not work. Preview deployments have other
-   addresses, so use the production address.
+   addresses, so use the production address. Set `NODE_ENV=production` too, so the API docs at
+   `/api/docs` are not public.
 4. Publish a new APK: older ones keep ringing after a call is answered in the browser.
 
 If the API moves, change its address in both places in `vercel.json`. The backend can also serve the web
@@ -345,8 +347,8 @@ Required **GitHub Repository Secrets** (`Settings → Secrets and variables → 
 | `ANDROID_KEYSTORE_PASSWORD` | Yes | Store password for the release keystore |
 | `ANDROID_KEY_ALIAS` | Yes | Alias inside the release keystore |
 | `ANDROID_KEY_PASSWORD` | Yes | Key password for that alias |
-| `EXPO_PUBLIC_API_BASE_URL` | Recommended | Live backend URL ending in `/api/v1` (e.g. `https://truesee.onrender.com/api/v1`) |
-| `GOOGLE_SERVICES_JSON_BASE64` | Optional | Base64-encoded `google-services.json` for FCM push notifications |
+| `EXPO_PUBLIC_API_BASE_URL` | Yes | Live backend URL ending in `/api/v1` (e.g. `https://truesee.onrender.com/api/v1`) |
+| `GOOGLE_SERVICES_JSON_BASE64` | Yes | Base64-encoded `google-services.json`; without it the APK gets no notifications or calls while closed |
 
 Trigger a new signed release from the terminal:
 

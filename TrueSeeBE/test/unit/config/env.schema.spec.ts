@@ -61,6 +61,15 @@ describe('parseEnv', () => {
     });
   });
 
+  it('accepts production, which hides the API docs and logs JSON', () => {
+    const result = parseEnv({ ...valid, NODE_ENV: 'production' });
+
+    expect(result.ok && result.env).toMatchObject({
+      NODE_ENV: 'production',
+      LOG_FORMAT: 'json',
+    });
+  });
+
   it('defaults LOG_FORMAT to json outside development', () => {
     const result = parseEnv({ ...valid, NODE_ENV: 'test' });
 
@@ -78,7 +87,7 @@ describe('parseEnv', () => {
   );
 
   it.each([
-    ['NODE_ENV', 'production'],
+    ['NODE_ENV', 'staging'],
     ['PORT', '0'],
     ['PORT', '65536'],
     ['PORT', 'abc'],
